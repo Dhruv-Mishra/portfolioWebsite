@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, type FormEvent, type PointerEvent } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect, type FormEvent, type PointerEvent } from 'react';
 import { Pin, AlertTriangle, Undo2, Trash2, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -53,6 +53,13 @@ const TEXTAREA_LINED_STYLE = {
   paddingTop: '26px',
 } as const;
 
+/** Tactile dot-grid drawing pad style — hoisted to avoid per-render allocation. */
+const SKETCH_PAD_STYLE = {
+  touchAction: 'none',
+  backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--c-ink) 14%, transparent) 0.75px, transparent 0.75px)',
+  backgroundSize: '12px 12px',
+} as const;
+
 type FormState = 'idle' | 'submitting' | 'flying' | 'error';
 
 function GuestbookSuccessToast() {
@@ -89,7 +96,7 @@ export default function GuestbookForm() {
   const [sketchColor, setSketchColor] = useState<GuestbookSketchColor>(0);
   const [sketchStrokes, setSketchStrokes] = useState<GuestbookSketchStroke[]>([]);
   const [activeStroke, setActiveStroke] = useState<GuestbookSketchStroke | null>(null);
-  const [encodedSketch, setEncodedSketch] = useState('');
+  const encodedSketch = useMemo(() => encodeGuestbookSketch(sketchStrokes), [sketchStrokes]);
   const [state, setState] = useState<FormState>('idle');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [inlineError, setInlineError] = useState<{ field: 'message' | 'name'; message: string } | null>(null);
@@ -170,14 +177,44 @@ export default function GuestbookForm() {
     return { x, y };
   }, []);
 
+  const commitActiveSketchStroke = useCallback(() => {
+    const current = activeStrokeRef.current;
+    if (!current) return;
+    activeStrokeRef.current = null;
+    setActiveStroke(null);
+
+    if (current.points.length < 2) return;
+    let travel = 0;
+    for (let i = 1; i < current.points.length; i += 1) {
+      travel += Math.hypot(
+        current.points[i].x - current.points[i - 1].x,
+        current.points[i].y - current.points[i - 1].y,
+      );
+    }
+    if (travel < 1.5) return;
+
+    const simplified = simplifyPoints(current.points);
+    if (simplified.length < 2) return;
+
+    setSketchStrokes((prev) => {
+      if (prev.length >= MAX_SKETCH_STROKES) return prev;
+      return [...prev, { color: current.color, points: simplified }];
+    });
+  }, []);
+
   const handleSketchPointerDown = useCallback((e: PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
     if (state === 'submitting' || state === 'flying') return;
     if (sketchStrokes.length >= MAX_SKETCH_STROKES) return;
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
     const pt = getSketchPoint(e);
     if (!pt) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const next: GuestbookSketchStroke = { color: sketchColor, points: [pt, pt] };
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Synthetic or detached pointer events may reject capture.
+    }
+    const next: GuestbookSketchStroke = { color: sketchColor, points: [pt] };
     activeStrokeRef.current = next;
     setActiveStroke(next);
   }, [getSketchPoint, sketchColor, sketchStrokes.length, state]);
@@ -185,49 +222,31 @@ export default function GuestbookForm() {
   const handleSketchPointerMove = useCallback((e: PointerEvent<SVGSVGElement>) => {
     const current = activeStrokeRef.current;
     if (!current) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      commitActiveSketchStroke();
+      return;
+    }
+    e.preventDefault();
     const pt = getSketchPoint(e);
     if (!pt) return;
     const last = current.points[current.points.length - 1];
-    if (Math.hypot(pt.x - last.x, pt.y - last.y) < 1.2) return;
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) < 0.8) return;
     const next: GuestbookSketchStroke = {
       color: current.color,
       points: [...current.points, pt],
     };
     activeStrokeRef.current = next;
     setActiveStroke(next);
-  }, [getSketchPoint]);
-
-  const commitActiveSketchStroke = useCallback(() => {
-    const current = activeStrokeRef.current;
-    if (!current) return;
-    activeStrokeRef.current = null;
-    setActiveStroke(null);
-
-    const simplified = simplifyPoints(current.points);
-    if (simplified.length < 2) return;
-
-    setSketchStrokes((prev) => {
-      if (prev.length >= MAX_SKETCH_STROKES) return prev;
-      const next = [...prev, { color: current.color, points: simplified }];
-      setEncodedSketch(encodeGuestbookSketch(next));
-      return next;
-    });
-  }, []);
+  }, [commitActiveSketchStroke, getSketchPoint]);
 
   const handleSketchUndo = useCallback(() => {
-    setSketchStrokes((prev) => {
-      if (prev.length === 0) return prev;
-      const next = prev.slice(0, -1);
-      setEncodedSketch(encodeGuestbookSketch(next));
-      return next;
-    });
+    setSketchStrokes((prev) => (prev.length === 0 ? prev : prev.slice(0, -1)));
   }, []);
 
   const handleSketchClear = useCallback(() => {
     activeStrokeRef.current = null;
     setActiveStroke(null);
     setSketchStrokes([]);
-    setEncodedSketch('');
   }, []);
 
   const handleSubmit = useCallback(async (
@@ -309,7 +328,6 @@ export default function GuestbookForm() {
         activeStrokeRef.current = null;
         setActiveStroke(null);
         setSketchStrokes([]);
-        setEncodedSketch('');
         setSketchOpen(false);
         setState('idle');
         setFormKey((k) => k + 1);
@@ -393,6 +411,8 @@ export default function GuestbookForm() {
           <div className="relative min-h-[96px]">
             <textarea
               ref={textareaRef}
+              id="guestbook-message"
+              name="message"
               value={message}
               onChange={handleMessageChange}
               placeholder="Leave a note on the wall ~"
@@ -440,7 +460,7 @@ export default function GuestbookForm() {
             <p
               id="guestbook-inline-error"
               role="alert"
-              className="flex items-center gap-1 mt-1 font-hand text-xs text-rose-600 dark:text-rose-400"
+              className="flex items-center gap-1 mt-1 font-hand text-xs text-rose-700 [[data-notes=sticky].dark_&]:text-rose-300"
             >
               <AlertTriangle size={12} aria-hidden="true" />
               {inlineError.message}
@@ -507,10 +527,10 @@ export default function GuestbookForm() {
             {sketchOpen ? (
               <div
                 id="guestbook-sketch-pad"
-                className="mt-2 rounded-md border border-dashed border-[var(--c-ink)]/25 bg-[var(--c-paper)]/35 p-2.5"
+                className="mt-2 rounded-lg border border-dashed border-[color-mix(in_srgb,var(--c-ink)_28%,transparent)] bg-[color-mix(in_srgb,var(--c-ink)_5%,transparent)] p-3 select-none"
               >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Doodle ink color">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2" role="radiogroup" aria-label="Doodle ink color">
                     {GUESTBOOK_SKETCH_PALETTE.map((swatch) => {
                       const selected = sketchColor === swatch.index;
                       return (
@@ -520,13 +540,14 @@ export default function GuestbookForm() {
                           role="radio"
                           aria-checked={selected}
                           aria-label={swatch.label}
+                          title={swatch.label}
                           disabled={isDisabled}
                           onClick={() => setSketchColor(swatch.index)}
                           className={cn(
-                            'size-6 rounded-full border-2 transition-transform focus-ring',
+                            'size-6 rounded-full border-2 transition-transform focus-ring cursor-pointer',
                             selected
-                              ? 'scale-110 border-[var(--c-ink)] shadow-sm'
-                              : 'border-transparent opacity-75 hover:opacity-100',
+                              ? 'scale-110 border-[var(--c-ink)] ring-2 ring-[color-mix(in_srgb,var(--c-ink)_28%,transparent)] shadow-sm'
+                              : 'border-[color-mix(in_srgb,var(--c-ink)_22%,transparent)] opacity-80 hover:opacity-100',
                           )}
                           style={{ backgroundColor: swatch.swatchBg }}
                         />
@@ -535,15 +556,16 @@ export default function GuestbookForm() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="font-code text-[10px] text-[var(--c-ink)]/55">
-                      {sketchStrokes.length}/{MAX_SKETCH_STROKES}
+                    <span className="font-code text-[11px] text-[var(--c-ink-muted)]">
+                      {sketchStrokes.length} / {MAX_SKETCH_STROKES}
                     </span>
                     <button
                       type="button"
                       onClick={handleSketchUndo}
                       disabled={isDisabled || sketchStrokes.length === 0}
                       aria-label="Undo last stroke"
-                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                      title="Undo last stroke"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[color-mix(in_srgb,var(--c-ink)_24%,transparent)] text-[var(--c-ink)] hover:bg-[color-mix(in_srgb,var(--c-ink)_8%,transparent)] disabled:opacity-35 focus-ring cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Undo2 size={13} aria-hidden="true" />
                     </button>
@@ -552,53 +574,68 @@ export default function GuestbookForm() {
                       onClick={handleSketchClear}
                       disabled={isDisabled || sketchStrokes.length === 0}
                       aria-label="Clear doodle"
-                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                      title="Clear doodle"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[color-mix(in_srgb,var(--c-ink)_24%,transparent)] text-[var(--c-ink)] hover:bg-[color-mix(in_srgb,var(--c-ink)_8%,transparent)] disabled:opacity-35 focus-ring cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
-                <svg
-                  ref={sketchSvgRef}
-                  viewBox={`0 0 ${SKETCH_WIDTH} ${SKETCH_HEIGHT}`}
-                  onPointerDown={handleSketchPointerDown}
-                  onPointerMove={handleSketchPointerMove}
-                  onPointerUp={commitActiveSketchStroke}
-                  onPointerCancel={commitActiveSketchStroke}
-                  role="img"
-                  aria-label="Mini doodle drawing pad"
-                  className={cn(
-                    'block aspect-[2/1] w-full rounded border border-[var(--c-ink)]/20 bg-[var(--c-paper)]/65',
-                    'touch-none select-none',
-                    sketchStrokes.length >= MAX_SKETCH_STROKES ? 'cursor-not-allowed' : 'cursor-crosshair',
-                  )}
-                >
-                  {sketchStrokes.map((stroke, idx) => (
-                    <polyline
-                      key={idx}
-                      points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill="none"
-                      stroke={GUESTBOOK_SKETCH_PALETTE[stroke.color].color}
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                  {activeStroke ? (
-                    <polyline
-                      points={activeStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-                      fill="none"
-                      stroke={GUESTBOOK_SKETCH_PALETTE[activeStroke.color].color}
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                <div className="relative">
+                  <svg
+                    ref={sketchSvgRef}
+                    viewBox={`0 0 ${SKETCH_WIDTH} ${SKETCH_HEIGHT}`}
+                    onPointerDown={handleSketchPointerDown}
+                    onPointerMove={handleSketchPointerMove}
+                    onPointerUp={commitActiveSketchStroke}
+                    onPointerCancel={commitActiveSketchStroke}
+                    onLostPointerCapture={commitActiveSketchStroke}
+                    onDragStart={(e) => e.preventDefault()}
+                    style={SKETCH_PAD_STYLE}
+                    role="img"
+                    aria-label="Mini doodle drawing pad"
+                    className={cn(
+                      'block aspect-[2/1] w-full rounded-md border border-[color-mix(in_srgb,var(--c-ink)_26%,transparent)]',
+                      'bg-[color-mix(in_srgb,var(--material-tint,var(--c-paper))_72%,#ffffff)] [[data-notes=sticky].dark_&]:bg-[color-mix(in_srgb,var(--material-tint)_85%,#ffffff)]',
+                      'shadow-inner touch-none select-none',
+                      sketchStrokes.length >= MAX_SKETCH_STROKES ? 'cursor-not-allowed' : 'cursor-crosshair',
+                    )}
+                  >
+                    {sketchStrokes.map((stroke, idx) => (
+                      <polyline
+                        key={idx}
+                        points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                        fill="none"
+                        stroke={GUESTBOOK_SKETCH_PALETTE[stroke.color].color}
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                    {activeStroke ? (
+                      <polyline
+                        points={activeStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                        fill="none"
+                        stroke={GUESTBOOK_SKETCH_PALETTE[activeStroke.color].color}
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ) : null}
+                  </svg>
+                  {sketchStrokes.length === 0 && !activeStroke ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center font-hand text-sm text-[var(--c-ink-muted)] opacity-65 select-none"
+                    >
+                      sketch a tiny doodle here ~
+                    </span>
                   ) : null}
-                </svg>
+                </div>
 
                 {sketchStrokes.length >= MAX_SKETCH_STROKES ? (
-                  <p className="mt-1 font-code text-[10px] text-[var(--c-ink)]/60">
+                  <p className="mt-1.5 font-code text-[11px] text-[var(--c-ink-muted)]">
                     Stroke limit reached ({MAX_SKETCH_STROKES}/{MAX_SKETCH_STROKES}). Undo or clear to draw more.
                   </p>
                 ) : null}

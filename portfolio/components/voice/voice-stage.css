@@ -157,9 +157,6 @@
 }
 .voice-scratchpad-chip[data-status="error"] { border-color: rgb(225 29 72 / .55); }
 .voice-scratchpad-popover {
-  right: var(--voice-dock-right);
-  bottom: calc(var(--voice-dock-bottom) + 4.25rem);
-  z-index: 2;
   width: min(19rem, calc(100vw - 2rem));
   padding: .75rem .85rem;
   border: 1px solid var(--c-ink-faint);
@@ -206,6 +203,9 @@
     right: var(--voice-dock-right);
     bottom: calc(var(--voice-dock-bottom) + 3.55rem);
     max-width: min(16rem, calc(100vw - 2rem));
+  }
+  .voice-live-captions[data-scratchpad-open="true"] .voice-dock-transcript {
+    display: none;
   }
 }
 

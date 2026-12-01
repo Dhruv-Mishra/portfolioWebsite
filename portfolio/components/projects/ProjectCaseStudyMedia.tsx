@@ -10,6 +10,7 @@ import { Z_INDEX } from '@/lib/designTokens';
 import { useAppHaptics } from '@/lib/haptics';
 import { SITE } from '@/lib/links';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
+import { cn } from '@/lib/utils';
 import {
   CONTROL_PROJECT_VIDEO_EVENT,
   attachSiteActionResult,
@@ -106,7 +107,11 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
   });
 
   useEffect(() => {
-    if (view !== 'video') return;
+    if (view !== 'video') {
+      playGeneration.current += 1;
+      videoRef.current?.pause();
+      return;
+    }
     autoplay();
     const video = videoRef.current;
     return () => {
@@ -167,7 +172,7 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
     <div className="case-study-media-block">
       <div className="project-sheet-media">
         <div className="project-sheet-media-frame">
-          {videoSources && view === 'video' ? (
+          {videoSources ? (
             <>
               <video
                 ref={videoRef}
@@ -178,11 +183,11 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
                 onPause={() => { setIsPlaying(false); setShowPlay(true); }}
                 preload="metadata"
                 poster={getProjectThumbnail(project)}
-                className="h-full w-full object-cover"
+                className={cn('h-full w-full object-cover', view !== 'video' && 'hidden')}
               >
                 {videoSources.map((source) => <source key={source.src} src={source.src} type={source.type} />)}
               </video>
-              {showPlay ? (
+              {view === 'video' && showPlay ? (
                 <button
                   type="button"
                   onClick={() => { tap(); void play(); }}
@@ -197,28 +202,31 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
                   </span>
                 </button>
               ) : null}
-              <div className="project-video-controls" style={{ zIndex: Z_INDEX.crease }}>
-                <button
-                  type="button"
-                  onClick={() => { tap(); if (videoRef.current?.paused) void play(); else pause(true); }}
-                  aria-label={isPlaying ? 'Pause preview video' : 'Play preview video'}
-                  data-clickable
-                  className="project-media-control focus-ring"
-                >
-                  {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMuted(!mutedRef.current)}
-                  aria-label={muted ? 'Unmute video' : 'Mute video'}
-                  data-clickable
-                  className="project-media-control focus-ring"
-                >
-                  {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-                </button>
-              </div>
+              {view === 'video' ? (
+                <div className="project-video-controls" style={{ zIndex: Z_INDEX.crease }}>
+                  <button
+                    type="button"
+                    onClick={() => { tap(); if (videoRef.current?.paused) void play(); else pause(true); }}
+                    aria-label={isPlaying ? 'Pause preview video' : 'Play preview video'}
+                    data-clickable
+                    className="project-media-control focus-ring"
+                  >
+                    {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted(!mutedRef.current)}
+                    aria-label={muted ? 'Unmute video' : 'Mute video'}
+                    data-clickable
+                    className="project-media-control focus-ring"
+                  >
+                    {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+                  </button>
+                </div>
+              ) : null}
             </>
-          ) : (
+          ) : null}
+          {!videoSources || view === 'image' ? (
             <Image
               src={project.image}
               alt={`${project.name} screenshot`}
@@ -226,7 +234,7 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
               unoptimized
               className="object-cover"
             />
-          )}
+          ) : null}
         </div>
       </div>
 

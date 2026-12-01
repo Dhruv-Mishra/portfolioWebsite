@@ -468,6 +468,7 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
             focus={{ kind: 'project', id: project.slug }}
             chatPrompt={`Tell me about ${project.name} — how did you build it and what were the hardest trade-offs?`}
             label={`Ask AI Dhruv about ${project.name}`}
+            onBeforeAction={onClose}
           />
         </div>
       </article>

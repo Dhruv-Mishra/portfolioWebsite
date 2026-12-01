@@ -245,7 +245,7 @@ html:not([data-reduced-motion]) .chat-dots > span { animation: chat-dot 1.2s eas
   list-style: none;
   border: 1px dashed color-mix(in srgb, currentColor 26%, transparent);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--c-paper) 55%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
   display: flex;
   flex-direction: column;
   gap: .25rem;

@@ -714,7 +714,7 @@ html[data-route-pending] [data-route-loading-placeholder] {
 
 ::selection {
   background-color: var(--c-ink);
-  color: var(--c-paper);
+  color: var(--material-tint, var(--c-paper));
 }
 
 /* ─── Guestbook wall note entrance animation ─── */

@@ -189,9 +189,15 @@ export default function SketchbookDoodleOverlay({ open, onClose }: SketchbookDoo
   const isDark = resolvedTheme === 'dark';
   const swatches = isDark ? DARK_CHALK_SWATCHES : LIGHT_INK_SWATCHES;
 
+  const [prevOpen, setPrevOpen] = useState(open);
   const [isDrawingMode, setIsDrawingMode] = useState(true);
   const [colorIndex, setColorIndex] = useState<ColorIndex>(0);
   const [strokes, setStrokes] = useState<DoodleStroke[]>(() => loadStoredStrokes());
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setIsDrawingMode(true);
+  }
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeStrokeRef = useRef<DoodleStroke | null>(null);
@@ -257,27 +263,6 @@ export default function SketchbookDoodleOverlay({ open, onClose }: SketchbookDoo
     };
   }, []);
 
-  const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingMode) return;
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getNormalizedPoint(e);
-    activeStrokeRef.current = { color: colorIndex, points: [pt, pt] };
-    redraw();
-  }, [colorIndex, getNormalizedPoint, isDrawingMode, redraw]);
-
-  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const active = activeStrokeRef.current;
-    if (!active) return;
-    const pt = getNormalizedPoint(e);
-    const last = active.points[active.points.length - 1];
-    const dx = (pt.x - last.x) * window.innerWidth;
-    const dy = (pt.y - last.y) * window.innerHeight;
-    if (dx * dx + dy * dy < 6) return;
-    active.points.push(pt);
-    redraw();
-  }, [getNormalizedPoint, redraw]);
-
   const finishStroke = useCallback(() => {
     const active = activeStrokeRef.current;
     if (!active) return;
@@ -288,6 +273,36 @@ export default function SketchbookDoodleOverlay({ open, onClose }: SketchbookDoo
     };
     setStrokes((prev) => [...prev, finalized].slice(-MAX_STORED_STROKES));
   }, []);
+
+  const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingMode) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Synthetic or detached pointer events may reject capture.
+    }
+    const pt = getNormalizedPoint(e);
+    activeStrokeRef.current = { color: colorIndex, points: [pt, pt] };
+    redraw();
+  }, [colorIndex, getNormalizedPoint, isDrawingMode, redraw]);
+
+  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const active = activeStrokeRef.current;
+    if (!active) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      finishStroke();
+      return;
+    }
+    const pt = getNormalizedPoint(e);
+    const last = active.points[active.points.length - 1];
+    const dx = (pt.x - last.x) * window.innerWidth;
+    const dy = (pt.y - last.y) * window.innerHeight;
+    if (dx * dx + dy * dy < 6) return;
+    active.points.push(pt);
+    redraw();
+  }, [finishStroke, getNormalizedPoint, redraw]);
 
   const handleUndo = useCallback(() => {
     setStrokes((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev));
@@ -309,6 +324,7 @@ export default function SketchbookDoodleOverlay({ open, onClose }: SketchbookDoo
         onPointerMove={handlePointerMove}
         onPointerUp={finishStroke}
         onPointerCancel={finishStroke}
+        onLostPointerCapture={finishStroke}
         style={CANVAS_STYLE}
         className={cn(
           'fixed inset-0 h-[100dvh] w-full select-none',

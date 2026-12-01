@@ -9,6 +9,8 @@ import SocialSidebar from './SocialSidebar';
 const FeedbackNote = dynamic(() => import('./FeedbackNote'), { ssr: false });
 // Mobile-only chrome; desktop visitors never download it.
 const SiteDock = dynamic(() => import('./SiteDock'), { ssr: false });
+// Client-only page doodles; kept out of SSR HTML and filtered to active viewport, density, and theme.
+const SketchbookDecor = dynamic(() => import('./SketchbookDecorClient'), { ssr: false });
 
 /** Hoisted paper noise overlay style — avoids re-allocation per render */
 const PAPER_NOISE_STYLE = {
@@ -27,7 +29,7 @@ const GRID_PATTERN_STYLE = {
 const BINDING_STYLE = { zIndex: Z_INDEX.binding } as const;
 const BASE_STYLE = { zIndex: Z_INDEX.base } as const;
 
-export default function SketchbookLayout({ children, doodles }: { children: React.ReactNode; doodles?: React.ReactNode }) {
+export default function SketchbookLayout({ children }: { children: React.ReactNode }) {
     const [feedbackOpen, setFeedbackOpen] = useState(false);
     const [feedbackLoaded, setFeedbackLoaded] = useState(false);
     const isMobile = useIsMobile();
@@ -83,7 +85,7 @@ export default function SketchbookLayout({ children, doodles }: { children: Reac
                     style={BASE_STYLE}
                     aria-hidden="true"
                 >
-                    {doodles}
+                    <SketchbookDecor />
                 </div>
 
                 {/* Crease Shadow near spiral — width derived from --c-spiral-w */}

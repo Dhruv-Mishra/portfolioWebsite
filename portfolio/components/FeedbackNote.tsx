@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { m } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import { Bug, Lightbulb, Heart, MessageSquare, Send, X, CheckCircle, AlertTriangle, Trash2 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAppHaptics } from '@/lib/haptics';
@@ -22,8 +20,6 @@ import {
   type SubmitFeedbackEventDetail,
 } from '@/lib/siteActionEvents';
 import { isFeedbackCategory } from '@/lib/siteTools';
-
-requestMotion();
 
 // ─── Types ──────────────────────────────────────────────────────────────
 type FeedbackCategory = 'bug' | 'idea' | 'kudos' | 'other';
@@ -79,29 +75,13 @@ const TEXTAREA_LINED_STYLE = {
   paddingTop: '26px',
 } as const;
 
-// ─── Paper Airplane fly-away animation ──────────────────────────────────
-const AIRPLANE_INITIAL = { opacity: 0, scale: 0.5, y: 0, x: 0, rotate: 0 };
-const AIRPLANE_ANIMATE = {
-  opacity: [0, 1, 1, 0],
-  scale: [0.5, 1.2, 1, 0.8],
-  y: [0, -10, -60, -120],
-  x: [0, 5, 30, 80],
-  rotate: [0, -10, -20, -45],
-};
-const AIRPLANE_TRANSITION = { duration: 1.2, ease: 'easeOut' as const };
-
-/** Hoisted spring for category tab buttons */
-const CATEGORY_TAB_SPRING = { type: 'spring' as const, stiffness: 400, damping: 25 };
-
 const PaperAirplaneSuccess = () => (
-  <m.div
-    initial={AIRPLANE_INITIAL}
-    animate={AIRPLANE_ANIMATE}
-    transition={AIRPLANE_TRANSITION}
-    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl pointer-events-none z-30"
+  <div
+    className="absolute top-1/2 left-1/2 text-4xl pointer-events-none z-30 animate-paper-airplane"
+    aria-hidden="true"
   >
     ✈️
-  </m.div>
+  </div>
 );
 
 // ═════════════════════════════════════════════════
@@ -339,10 +319,8 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
             <div className="p-4 pt-7 pb-4 md:p-5 md:pt-9 md:pb-5">
               {/* Success state */}
               {state === 'success' ? (
-                <m.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-8 relative"
+                <div
+                  className="text-center py-8 relative animate-feedback-pop"
                   role="status"
                   aria-live="assertive"
                 >
@@ -350,7 +328,7 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                   <CheckCircle size={40} className="mx-auto text-green-600 dark:text-green-400 mb-3" />
                   <p className="text-xl font-bold text-[var(--c-heading)]">Note sent!</p>
                   <p className="text-sm text-[var(--c-ink)] opacity-60 mt-1">Thanks for the feedback ~</p>
-                </m.div>
+                </div>
               ) : (
                 <>
                   {/* Heading */}
@@ -364,15 +342,14 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                     {CATEGORIES.map((cat) => {
                       const active = category === cat.id;
                       return (
-                        <m.button
+                        <button
                           key={cat.id}
+                          type="button"
                           role="tab"
                           aria-selected={active}
                           onClick={() => handleCategorySelect(cat.id)}
-                          animate={{ scale: active ? 1.08 : 1 }}
-                          transition={CATEGORY_TAB_SPRING}
                           className={cn(
-                            "min-h-11 min-w-0 px-3 py-2 rounded-full border-2 font-hand font-bold text-sm",
+                            "min-h-11 min-w-0 px-3 py-2 rounded-full border-2 font-hand font-bold text-sm feedback-category-tab",
                             cat.classes,
                             active
                               ? "shadow-md opacity-100 border-[var(--c-grid)]/50"
@@ -382,7 +359,7 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                         >
                           <cat.icon size={14} className="inline mr-1 -mt-0.5" />
                           {cat.label}
-                        </m.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -460,55 +437,49 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                     </p>
                     <div className="flex items-center gap-2">
                       {message.length > 0 && (
-                        <m.button
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          whileHover={{ scale: 1.08 }}
-                          whileTap={{ scale: 0.92 }}
+                        <button
+                          type="button"
                           onClick={handleClearDraft}
                           className={cn(
                             "flex min-h-11 items-center gap-1 px-2.5 py-1.5 rounded-md",
                             "border-2 border-dashed border-[var(--c-grid)]/40",
                             "text-[var(--c-ink)] opacity-50 hover:opacity-80",
-                            "font-hand text-xs transition-opacity",
+                            "font-hand text-xs animate-feedback-pop sketch-scale-btn",
                           )}
                           title="Clear text"
                         >
                           <Trash2 size={13} />
                           Clear
-                        </m.button>
+                        </button>
                       )}
-                      <m.button
-                        whileHover={{ scale: 1.05, rotate: -1 }}
-                        whileTap={{ scale: 0.92 }}
+                      <button
+                        type="button"
                         onClick={() => { void handleSubmit(); }}
                         disabled={!message.trim() || state === 'submitting'}
                         className={cn(
                           "flex min-h-11 items-center gap-1.5 px-4 py-1.5 rounded-md",
                           "bg-[var(--c-ink)] text-[var(--c-paper)]",
                           "font-hand font-bold text-sm",
-                          "shadow-sm transition-opacity",
+                          "shadow-sm sketch-tilt-btn",
                           "disabled:opacity-30 disabled:cursor-not-allowed",
                           state === 'submitting' && "animate-pulse",
                         )}
                       >
                         <Send size={14} />
                         {state === 'submitting' ? 'Sending...' : 'Send'}
-                      </m.button>
+                      </button>
                     </div>
                   </div>
 
                   {/* Error message */}
                   {errorMsg && (
-                    <m.p
-                      initial={{ opacity: 0, y: -5 }}
-                      animate={{ opacity: 1, y: 0 }}
+                    <p
                       role="alert"
-                      className="flex items-center gap-1 text-sm text-red-600 dark:text-red-400 mt-1"
+                      className="flex items-center gap-1 text-sm text-red-600 dark:text-red-400 mt-1 animate-inline-error"
                     >
                       <AlertTriangle size={14} />
                       {errorMsg}
-                    </m.p>
+                    </p>
                   )}
                 </>
               )}

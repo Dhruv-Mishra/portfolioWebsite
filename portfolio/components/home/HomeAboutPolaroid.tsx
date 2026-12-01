@@ -34,7 +34,7 @@ export default function HomeAboutPolaroid() {
       >
         <span className="print-gloss block">
           <Image
-            src={ABOUT_PHOTO.src}
+            src={ABOUT_PHOTO.thumbSrc}
             alt={ABOUT_PHOTO.alt}
             width={128}
             height={128}

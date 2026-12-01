@@ -312,7 +312,7 @@ html[data-torn="on"]:not([data-notes="sticky"]) [data-torn-host] {
   filter: var(--shadow-torn);
 }
 
-/* ── Doodles and props (components/SketchbookDoodles.tsx) ──────────────────── */
+/* ── Doodles and props (components/SketchbookDecorClient.tsx) ─────────────── */
 
 .decor {
   position: absolute;
@@ -391,12 +391,23 @@ html:not([data-reduced-motion]) [data-route-scroll-content] {
   animation: page-settle 420ms var(--ease-paper) backwards;
 }
 
+/* Paper doodles settle gently post-hydration without an abrupt pop. */
+@keyframes decor-fade-in {
+  from { opacity: 0; }
+}
+html:not(.dark):not([data-reduced-motion]) .decor {
+  animation: decor-fade-in 180ms ease-out backwards;
+}
+
 /* Origami and paper props drift a little, as if a window were open. */
 @keyframes decor-drift {
   from { translate: 0 0; rotate: var(--rot, 0deg); }
   to { translate: 0 -5px; rotate: calc(var(--rot, 0deg) + 2deg); }
 }
 html:not([data-reduced-motion]) .decor[data-drift] { animation: decor-drift 6.5s ease-in-out infinite alternate; }
+html:not(.dark):not([data-reduced-motion]) .decor[data-drift] {
+  animation: decor-fade-in 180ms ease-out backwards, decor-drift 6.5s ease-in-out infinite alternate;
+}
 
 /* ── Real-world touches on site chrome ─────────────────────────────────────── */
 

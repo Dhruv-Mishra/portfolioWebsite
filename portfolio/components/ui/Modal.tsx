@@ -2,14 +2,11 @@
 
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { m, AnimatePresence, usePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { cn } from '@/lib/utils';
-import { ANIMATION_TOKENS, INTERACTION_TOKENS, Z_INDEX } from '@/lib/designTokens';
+import { ANIMATION_TOKENS, Z_INDEX } from '@/lib/designTokens';
 import { soundManager } from '@/lib/soundManager';
-
-requestMotion();
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -36,6 +33,8 @@ interface ModalProps {
 }
 
 const subscribeToClient = () => () => undefined;
+/** Safety ceiling above the 460ms card-flight return animation. */
+const MODAL_EXIT_SAFETY_MS = 800;
 
 interface ModalContentProps extends Omit<ModalProps, 'isOpen'> {
   modalRef: React.RefObject<HTMLDivElement | null>;
@@ -53,31 +52,29 @@ function ModalContent({
   modalRef,
 }: ModalContentProps) {
   const [isPresent, safeToRemove] = usePresence();
-  const removeFromPresence = useEffectEvent(() => safeToRemove?.());
+  const removeFromPresence = useEffectEvent(() => safeToRemove());
 
   useEffect(() => {
     if (isPresent) return;
-    const exitDelayMs = ANIMATION_TOKENS.duration.normal * 1000 + 100;
-    const timer = window.setTimeout(removeFromPresence, exitDelayMs);
-    return () => window.clearTimeout(timer);
+    const exitDelayMs = ANIMATION_TOKENS.duration.normal * 1000;
+    const timer = setTimeout(removeFromPresence, exitDelayMs);
+    return () => clearTimeout(timer);
   }, [isPresent]);
 
   useDialogFocus({
     containerRef: modalRef,
-    isOpen: true,
+    isOpen: isPresent,
     onClose,
   });
 
+  const presenceState = isPresent ? 'entered' : 'exiting';
+
   return (
     <>
-      <m.div
-        key="modal-backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: ANIMATION_TOKENS.duration.normal }}
+      <div
+        data-presence-state={presenceState}
         onClick={onClose}
-        className={cn("fixed inset-0", backdropClassName)}
+        className={cn("fixed inset-0 presence-backdrop", backdropClassName)}
         style={{ zIndex: Z_INDEX.modal }}
         aria-hidden="true"
       />
@@ -95,14 +92,10 @@ function ModalContent({
             paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           }}
         >
-          <m.div
+          <div
             ref={modalRef}
-            key="modal-card"
-            initial={INTERACTION_TOKENS.entrance.fadeScaleRotate.initial}
-            animate={INTERACTION_TOKENS.entrance.fadeScaleRotate.animate}
-            exit={INTERACTION_TOKENS.exit.fadeScaleRotate}
-            transition={{ type: 'spring', ...ANIMATION_TOKENS.spring.gentle }}
-            className={cn("relative mx-3 md:mx-auto will-change-transform", className)}
+            data-presence-state={presenceState}
+            className={cn("relative mx-3 md:mx-auto will-change-transform presence-modal-card", className)}
             style={style}
             role="dialog"
             aria-modal="true"
@@ -113,7 +106,7 @@ function ModalContent({
             onClick={(event) => event.stopPropagation()}
           >
             {children}
-          </m.div>
+          </div>
         </div>
       </div>
     </>
@@ -171,7 +164,7 @@ export function Modal({
   if (!isClient) return null;
 
   return createPortal(
-    <AnimatePresence>
+    <Presence exitDurationMs={MODAL_EXIT_SAFETY_MS}>
       {isOpen && (
         <ModalContent
           key="modal-content"
@@ -187,7 +180,7 @@ export function Modal({
           {children}
         </ModalContent>
       )}
-    </AnimatePresence>,
+    </Presence>,
     document.body,
   );
 }

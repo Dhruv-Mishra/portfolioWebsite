@@ -21,9 +21,8 @@
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import Link from 'next/link';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { matrixToastBus } from '@/lib/matrixToastBus';
 import { useMatrixEscaped } from '@/hooks/useStickers';
 import { MATRIX_PUZZLE_KEYS, readSessionFlag, writeSessionFlag } from '@/lib/matrixPuzzle';
@@ -32,13 +31,39 @@ import { useAppHaptics } from '@/lib/haptics';
 import { soundManager } from '@/lib/soundManager';
 import { FONT_STACKS, MATRIX_COLORS, Z_INDEX } from '@/lib/designTokens';
 
-requestMotion();
-
-const TOAST_INITIAL = { opacity: 0, y: 40, rotate: -4, scale: 0.9 } as const;
-const TOAST_ANIMATE = { opacity: 1, y: 0, rotate: -2, scale: 1 } as const;
-const TOAST_EXIT = { opacity: 0, y: 40, rotate: -4, scale: 0.9 } as const;
-const TOAST_SPRING = { type: 'spring' as const, stiffness: 400, damping: 15 };
 const TOAST_AUTO_DISMISS_MS = 4200;
+const TOAST_EXIT_MS = 220;
+
+const EscapeToastCard = memo(function EscapeToastCard({ onTap }: { onTap: () => void }) {
+  const [isPresent] = usePresence();
+  return (
+    <div
+      data-presence-state={isPresent ? 'entered' : 'exiting'}
+      className="pointer-events-auto relative w-[300px] rounded-sm bg-[#02180e] text-emerald-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] border border-emerald-400/70 font-hand presence-toast-slide"
+    >
+      <TapeStrip size="sm" />
+      <Link
+        href="/stickers"
+        onClick={onTap}
+        className="flex items-start gap-3 px-4 pt-5 pb-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+        aria-label="Achievement unlocked: Escape the Matrix. Open the sticker album."
+      >
+        <EscapeSigil size={48} />
+        <div className="flex-1 min-w-0">
+          <p className="italic text-[11px] leading-tight opacity-80 font-code tracking-[0.18em] uppercase">
+            Achievement · Unlocked
+          </p>
+          <p className="font-bold text-base md:text-lg leading-tight mt-0.5 truncate">
+            Escaped the Matrix
+          </p>
+          <p className="text-[11px] leading-tight opacity-70 mt-1">
+            Tap to open the sticker album →
+          </p>
+        </div>
+      </Link>
+    </div>
+  );
+});
 
 function EscapeToastListenerImpl(): React.ReactElement | null {
   const [visible, setVisible] = useState(false);
@@ -95,39 +120,9 @@ function EscapeToastListenerImpl(): React.ReactElement | null {
       aria-live="polite"
       aria-atomic="true"
     >
-      <AnimatePresence>
-        {visible ? (
-          <m.div
-            key="escape-achievement-toast"
-            initial={TOAST_INITIAL}
-            animate={TOAST_ANIMATE}
-            exit={TOAST_EXIT}
-            transition={TOAST_SPRING}
-            className="pointer-events-auto relative w-[300px] rounded-sm bg-[#02180e] text-emerald-200 shadow-[0_0_30px_rgba(16,185,129,0.35)] border border-emerald-400/70 font-hand"
-          >
-            <TapeStrip size="sm" />
-            <Link
-              href="/stickers"
-              onClick={onTap}
-              className="flex items-start gap-3 px-4 pt-5 pb-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-              aria-label="Achievement unlocked: Escape the Matrix. Open the sticker album."
-            >
-              <EscapeSigil size={48} />
-              <div className="flex-1 min-w-0">
-                <p className="italic text-[11px] leading-tight opacity-80 font-code tracking-[0.18em] uppercase">
-                  Achievement · Unlocked
-                </p>
-                <p className="font-bold text-base md:text-lg leading-tight mt-0.5 truncate">
-                  Escaped the Matrix
-                </p>
-                <p className="text-[11px] leading-tight opacity-70 mt-1">
-                  Tap to open the sticker album →
-                </p>
-              </div>
-            </Link>
-          </m.div>
-        ) : null}
-      </AnimatePresence>
+      <Presence exitDurationMs={TOAST_EXIT_MS}>
+        {visible ? <EscapeToastCard key="escape-achievement-toast" onTap={onTap} /> : null}
+      </Presence>
     </div>
   );
 }

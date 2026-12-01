@@ -212,7 +212,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                 <p className="mt-1.5 line-clamp-3 font-body text-[length:var(--t-small)] leading-[var(--lh-body)] text-[var(--c-ink)] md:text-[0.9375rem]">
                   {slide.summary}
                 </p>
-                <p className="mt-2 font-code text-[length:var(--t-chip)] text-[var(--c-ink-muted)]">{slide.stack}</p>
+                <p className="mt-2 [font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[length:var(--t-chip)] text-[var(--c-ink-muted)]">{slide.stack}</p>
               </div>
             </article>
           );

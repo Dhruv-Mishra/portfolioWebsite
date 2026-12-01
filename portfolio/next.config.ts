@@ -135,7 +135,6 @@ const nextConfig: NextConfig = {
     // path import so unused exports never land in the bundle. Next already
     // includes lucide-react by default; list the other client barrels here.
     optimizePackageImports: [
-      'framer-motion',
       'next-themes',
       'clsx',
       'tailwind-merge',

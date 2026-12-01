@@ -1,7 +1,7 @@
 "use client";
 import { Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
-import { usePresence } from 'framer-motion';
+import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
 import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/components/MediaCarousel';
 import { MarkedText } from '@/components/ui/MarkedText';

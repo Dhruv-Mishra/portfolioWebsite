@@ -25,6 +25,12 @@
   --ease-paper-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 
+  /* Damped-spring linear() easings matching previous spring physics (stiffness/damping/mass). */
+  --ease-spring-gentle: linear(0, 0.0386, 0.1296, 0.2452, 0.3671, 0.4841, 0.5899, 0.6816, 0.7584, 0.821, 0.8707, 0.9093, 0.9386, 0.9602, 0.9759, 0.9868, 0.9942, 0.999, 1.0019, 1.0035, 1.0042, 1.0043, 1.0041, 1.0036, 1);
+  --ease-spring-snappy: linear(0, 0.0725, 0.2393, 0.4398, 0.6337, 0.7977, 0.9221, 1.0064, 1.0556, 1.0774, 1.0801, 1.071, 1.0561, 1.0398, 1.0248, 1.0125, 1.0036, 0.9978, 0.9947, 0.9935, 0.9937, 0.9946, 0.9959, 0.9972, 1);
+  --ease-spring-bouncy: linear(0, 0.1992, 0.6101, 0.9959, 1.2256, 1.2789, 1.2084, 1.0904, 0.9875, 0.9312, 0.9231, 0.9464, 0.9798, 1.007, 1.0205, 1.021, 1.0136, 1.0042, 0.9972, 0.994, 0.9943, 0.9966, 0.9992, 1.001, 1);
+  --ease-spring-toast: linear(0, 0.0866, 0.2839, 0.5155, 0.7307, 0.9018, 1.0193, 1.0862, 1.1123, 1.1099, 1.091, 1.0652, 1.0394, 1.0178, 1.0021, 0.9924, 0.9879, 0.9871, 0.9887, 0.9914, 0.9944, 0.9971, 0.9992, 1.0005, 1);
+
   --color-paper: var(--c-paper);
   --color-ink: var(--c-ink);
   --color-grid: var(--c-grid);
@@ -1414,6 +1420,347 @@ html:not([data-pref-sketch="on"]) .border-dashed {
   }
 }
 
+/* ─── Compositor-thread Presence & UI motion primitives ─── */
+@keyframes presence-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes presence-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes presence-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.85) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-1deg);
+  }
+}
+
+@keyframes presence-modal-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-1deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96) rotate(1deg);
+  }
+}
+
+@keyframes presence-paper-pin-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0) scale(0.92) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-0.8deg);
+  }
+}
+
+@keyframes presence-paper-pin-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-0.8deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) scale(0.96) rotate(1deg);
+  }
+}
+
+@keyframes presence-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.9) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-2deg);
+  }
+}
+
+@keyframes presence-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-2deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.9) rotate(-4deg);
+  }
+}
+
+@keyframes presence-superuser-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes presence-superuser-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.95);
+  }
+}
+
+@keyframes presence-listening-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes presence-listening-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes presence-guestbook-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0) rotate(8deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(3deg);
+  }
+}
+
+@keyframes presence-guestbook-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(3deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) rotate(8deg);
+  }
+}
+
+@keyframes banner-mount-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes feedback-airplane-flight {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.5) rotate(0deg);
+  }
+  33% {
+    opacity: 1;
+    transform: translate3d(5px, -10px, 0) scale(1.2) rotate(-10deg);
+  }
+  66% {
+    opacity: 1;
+    transform: translate3d(30px, -60px, 0) scale(1) rotate(-20deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(80px, -120px, 0) scale(0.8) rotate(-45deg);
+  }
+}
+
+@keyframes feedback-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes inline-error-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes guestbook-form-refresh-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) rotate(-1deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-1deg);
+  }
+}
+
+@keyframes superuser-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(calc(var(--dx, 0px) * 0.45), calc(var(--dy, 0px) * 0.4 - 30px), 0) scale(1.1) rotate(calc(var(--rot, 0deg) * 0.6));
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(calc(var(--dx, 0px) * 0.85), calc(var(--dy, 0px) * 0.8), 0) scale(1) rotate(var(--rot, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), calc(var(--dy, 0px) + 140px), 0) scale(0.8) rotate(var(--rot, 0deg));
+  }
+}
+
+.presence-backdrop {
+  animation: presence-fade-in var(--dur-quick) ease-out both;
+}
+.presence-backdrop[data-presence-state="exiting"] {
+  animation: presence-fade-out var(--dur-quick) ease-in both;
+  pointer-events: none;
+}
+
+.presence-modal-card {
+  animation: presence-modal-in 420ms var(--ease-spring-gentle) both;
+}
+.presence-modal-card[data-presence-state="exiting"] {
+  animation: presence-modal-out var(--dur-quick) var(--ease-paper-in) both;
+  pointer-events: none;
+}
+
+.presence-paper-pin {
+  animation: presence-paper-pin-in 420ms var(--ease-spring-gentle) both;
+}
+.presence-paper-pin[data-presence-state="exiting"] {
+  animation: presence-paper-pin-out var(--dur-quick) var(--ease-paper-in) both;
+  pointer-events: none;
+}
+
+.presence-toast-slide {
+  animation: presence-toast-in 840ms var(--ease-spring-bouncy) both;
+}
+.presence-toast-slide[data-presence-state="exiting"] {
+  animation: presence-toast-out var(--dur-quick) var(--ease-paper-in) both;
+  pointer-events: none;
+}
+
+.presence-superuser-card {
+  animation: presence-superuser-in 700ms var(--ease-spring-toast) both;
+}
+.presence-superuser-card[data-presence-state="exiting"] {
+  animation: presence-superuser-out 220ms ease-out both;
+  pointer-events: none;
+}
+
+.presence-listening-surface {
+  animation: presence-listening-in 180ms ease-out both;
+}
+.presence-listening-surface[data-presence-state="exiting"] {
+  animation: presence-listening-out 180ms ease-out both;
+}
+
+.presence-guestbook-toast {
+  animation: presence-guestbook-toast-in 250ms ease-out both;
+}
+.presence-guestbook-toast[data-presence-state="exiting"] {
+  animation: presence-guestbook-toast-out 220ms ease-in both;
+}
+
+.animate-banner-in {
+  animation: banner-mount-in 300ms ease-out both;
+}
+
+.animate-paper-airplane {
+  translate: -50% -50%;
+  animation: feedback-airplane-flight 1.2s ease-out both;
+}
+
+.animate-feedback-pop {
+  animation: feedback-pop-in 220ms ease-out both;
+}
+
+.animate-inline-error {
+  animation: inline-error-in 180ms ease-out both;
+}
+
+.feedback-category-tab {
+  transition: transform 420ms var(--ease-spring-snappy), opacity 180ms ease, box-shadow 180ms ease;
+}
+.feedback-category-tab[aria-selected="true"] {
+  transform: scale(1.08);
+}
+
+.sketch-tilt-btn {
+  transition: transform 220ms var(--ease-spring-snappy), opacity 180ms ease;
+}
+.sketch-tilt-btn:not(:disabled):hover {
+  transform: scale(1.05) rotate(-1deg);
+}
+.sketch-tilt-btn:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+.sketch-scale-btn {
+  transition: transform 220ms var(--ease-spring-snappy), opacity 180ms ease;
+}
+.sketch-scale-btn:not(:disabled):hover {
+  transform: scale(1.08);
+}
+.sketch-scale-btn:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+.guestbook-form-refresh {
+  animation: guestbook-form-refresh-in 350ms ease-out 400ms both;
+}
+
+.guestbook-form-flying {
+  transform: translate3d(0, -200px, 0) rotate(8deg) scale(0.85) !important;
+  opacity: 0 !important;
+  transition:
+    transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+
+.superuser-confetti-dot {
+  animation: superuser-confetti-burst 1.25s ease-out var(--delay, 0ms) both;
+  will-change: transform, opacity;
+}
+
 /* Shared reduced-motion contract. `data-reduced-motion` is resolved once from the site preference and the OS
    setting (boot script + AdminPrefsController), so one selector covers both. Decorative entrances settle at
    their final visual state; puzzle/auth timing is intentionally outside this list. */
@@ -1434,6 +1781,23 @@ html[data-reduced-motion] {
     .sketch-tooltip,
     .animate-wall-note-in,
     .animate-listening-bar,
+    .animate-banner-in,
+    .animate-paper-airplane,
+    .animate-feedback-pop,
+    .animate-inline-error,
+    .guestbook-form-refresh,
+    .guestbook-form-flying,
+    .presence-backdrop,
+    .presence-modal-card,
+    .presence-paper-pin,
+    .presence-toast-slide,
+    .presence-superuser-card,
+    .presence-listening-surface,
+    .presence-guestbook-toast,
+    .feedback-category-tab,
+    .sketch-tilt-btn,
+    .sketch-scale-btn,
+    .superuser-confetti-dot,
     .terminal-cursor,
     .superuser-banner__glow,
     .superuser-banner__medal,
@@ -1447,8 +1811,58 @@ html[data-reduced-motion] {
     transition-duration: 0.01ms !important;
   }
 
-  html[data-reduced-motion] :where(.animate-hero-title, .animate-social-link, .animate-page-sheet, .animate-theme-icon, .sketch-tooltip, .animate-wall-note-in) {
+  html[data-reduced-motion] :where(.animate-hero-title,
+    .animate-social-link,
+    .animate-page-sheet,
+    .animate-theme-icon,
+    .sketch-tooltip,
+    .animate-wall-note-in,
+    .animate-banner-in,
+    .animate-feedback-pop,
+    .animate-inline-error,
+    .guestbook-form-refresh,
+    .presence-backdrop,
+    .presence-modal-card,
+    .presence-paper-pin,
+    .presence-toast-slide,
+    .presence-superuser-card,
+    .presence-listening-surface,
+    .presence-guestbook-toast) {
     opacity: 1 !important;
+  }
+
+  html[data-reduced-motion] :where(.presence-backdrop,
+    .presence-modal-card,
+    .presence-paper-pin,
+    .presence-toast-slide,
+    .presence-superuser-card,
+    .presence-listening-surface,
+    .presence-guestbook-toast)[data-presence-state="exiting"] {
+    opacity: 0 !important;
+  }
+
+  html[data-reduced-motion] .presence-modal-card {
+    transform: rotate(-1deg) !important;
+  }
+
+  html[data-reduced-motion] .presence-paper-pin {
+    transform: rotate(-0.8deg) !important;
+  }
+
+  html[data-reduced-motion] .presence-toast-slide {
+    transform: rotate(-2deg) !important;
+  }
+
+  html[data-reduced-motion] .presence-guestbook-toast {
+    transform: rotate(3deg) !important;
+  }
+
+  html[data-reduced-motion] :is(.animate-banner-in, .presence-superuser-card, .presence-listening-surface, .animate-feedback-pop, .animate-inline-error) {
+    transform: none !important;
+  }
+
+  html[data-reduced-motion] .superuser-confetti-dot {
+    display: none !important;
   }
 
   html[data-reduced-motion] .animate-hero-title {

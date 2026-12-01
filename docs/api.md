@@ -8,12 +8,12 @@ These endpoints serve the portfolio UI. They are not a versioned third-party API
 |---|---|---|
 | `POST /api/chat` | Generate a grounded chat reply | Accepts `messages`, an optional allowlisted `model`, and an optional JPEG, PNG, or WebP data URL under 180 KiB decoded. Replies include text, a signed assistant message, and optional validated UI action data. |
 | `POST /api/chat/suggestions` | Generate two follow-up prompts | Accepts recent user/assistant messages and returns `{ "suggestions": string[] }`; failure returns an empty list. |
-| `POST /api/voice/session` | Mint a Gemini Live session | Returns a short-lived, one-use token plus the client setup defaults. Accepts `lowNetwork`, a validated page snapshot, and an optional validated provider resume handle. |
+| `POST /api/voice/session` | Mint a Gemini Live session | Returns a short-lived, one-use token plus the client setup defaults. Accepts `lowNetwork`, a validated page snapshot (including allowlisted `focus` from `<AskAiButton />`), and an optional validated provider resume handle. |
 | `POST /api/voice/facts` | Retrieve live voice context | Accepts a site-fact query up to 240 characters and returns a compact fact snippet for a Live tool response. |
 | `GET /api/tts` | Read local TTS status | Returns queue, public settings, and voice revision when the active TTS role is local. |
 | `POST /api/tts` | Synthesize speech | Requires `text`. Normal responses are WAV; set `stream: true`, `?stream=1`, or `Accept: application/x-ndjson` for chunked PCM frames. |
-| `GET /api/guestbook` | Read approved guestbook entries | Returns approved entries from the configured GitHub repository. |
-| `POST /api/guestbook` | Submit a guestbook entry | Accepts a name and message; submission creates a pending GitHub Issue when configured. |
+| `GET /api/guestbook` | Read approved guestbook entries | Returns approved entries (including optional mini-sketch SVG data) from the configured GitHub repository. |
+| `POST /api/guestbook` | Submit a guestbook entry | Accepts a name, message, and optional quantized vector polyline `sketch`; submission creates a pending GitHub Issue when configured. |
 | `POST /api/feedback` | Submit website feedback | Accepts `bug`, `idea`, `kudos`, or `other`, plus a message and optional contact/page metadata. |
 
 `POST /api/chat` accepts an omitted model as the default selection. Unsupported model identifiers, oversized request bodies, invalid image types, and images sent to text-only models are rejected. See [AI and RAG](ai-and-rag.md) for the current allowlist.

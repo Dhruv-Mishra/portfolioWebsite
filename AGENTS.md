@@ -6,7 +6,7 @@ Scope: the whole repository.
 
 - The production app lives in [portfolio](portfolio). The workspace root only wraps common npm scripts.
 - Do not add a root `package-lock.json`; the real lockfile is [portfolio/package-lock.json](portfolio/package-lock.json).
-- Read the nearest directory-level `AGENTS.md` before editing a file. More specific files override this one.
+- Read the nearest directory-level `AGENTS.md` before editing a file. More specific files override this one. For the app's single-source-of-truth registry map (projects, engineering notes, routes, site tools, terminal commands, animations, guestbook, textures), see [portfolio/AGENTS.md](portfolio/AGENTS.md).
 - Keep public docs concise. Put operational detail in [portfolio/README.md](portfolio/README.md) or a focused docs file.
 
 ## Agent Workflow
@@ -54,5 +54,5 @@ Scope: the whole repository.
 ## Cleanup Rules
 
 - Safe cleanup targets are generated logs, temp screenshots, build transcripts, and local machine state.
-- Do not remove runtime markdown routes, `portfolio/content/facts/**/*.md`, or `portfolio/lib/facts.embeddings.json` as generic docs cleanup.
+- Do not remove runtime markdown routes, `portfolio/content/facts/**/*.md`, `portfolio/content/notes/**/*.md`, or `portfolio/lib/facts.embeddings.json` as generic docs cleanup.
 - Store curated README screenshots in [docs/screenshots](docs/screenshots), not under `portfolio/tmp`.

@@ -15,10 +15,9 @@
  * On mount:
  *   - markAlbumSeen() dismisses the badge pulse.
  *
- * Perf note: Cards use pure CSS animations (`sticker-card`, `sticker-card--unlocked`,
- * `sticker-card--locked`) defined in ./stickers.css. The banner uses
- * framer-motion for its one-shot reveal animation and CSS keyframes for the
- * persistent shimmer (see `.superuser-banner__card::after`).
+ * Perf note: Cards and banners use pure CSS animations (`sticker-card`,
+ * `sticker-card--unlocked`, `sticker-card--locked`, `.superuser-banner__card::after`)
+ * defined in ./stickers.css.
  */
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';

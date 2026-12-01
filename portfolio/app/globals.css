@@ -520,7 +520,7 @@ html[data-reading-font="clean"] {
     background-color: var(--note-paper);
   }
 
-  /* Hero animations - CSS instead of framer-motion for faster LCP */
+  /* Hero animations - pure CSS for faster LCP */
   .animate-hero-title {
     animation: heroTitleIn 0.2s ease-out forwards;
   }
@@ -603,7 +603,7 @@ html[data-reading-font="clean"] {
     }
   }
 
-  /* CSS theme icon swap animation (replaces framer-motion AnimatePresence) */
+  /* CSS theme icon swap animation */
   .animate-theme-icon {
     animation: themeIconIn 0.2s ease-out both;
   }

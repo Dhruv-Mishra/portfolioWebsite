@@ -4,7 +4,7 @@ The chat route accepts only model IDs defined in [the model registry](../portfol
 
 ## Current Model Registry
 
-The active catalog contains eight entries: one Groq default, three NVIDIA models, three optional local-agent models, and one on-device model that is currently disabled.
+The active catalog contains seven entries: one Groq default, three NVIDIA models, and three optional local-agent models (using the `openai` v7 SDK for OpenAI-compatible provider clients).
 
 | Group | Model | Image input | Registry role |
 |---|---|---:|---|
@@ -15,13 +15,12 @@ The active catalog contains eight entries: one Groq default, three NVIDIA models
 | Local agent | Qwen3.5 4B | No | Self-hosted text model |
 | Local agent | LFM3 1.7B | No | Self-hosted text model (uncensored fine-tune) |
 | Local agent | LFM3 Omni 2B | Yes | Self-hosted vision model |
-| On device | LFM3 1.7B | No | Runs in the browser with WebGPU; disabled |
 
 All local-agent entries require `LOCAL_AGENT_BASE_URL` and `LOCAL_AGENT_API_KEY` and share one endpoint; the gateway routes by model ID. Staging and production deploys inject `https://llm.whoisdhruv.com/v1` plus the matching `STAGING_LOCAL_AGENT_API_KEY` / `PRODUCTION_LOCAL_AGENT_API_KEY` secret. The default entry requires `GROQ_API_KEY`; NVIDIA selections require `NVIDIA_API_KEY`. An unsupported ID is rejected before a provider is called.
 
 ## Streamed Replies
 
-The chat client sends `stream: true`. Once a request reaches a provider, the route answers with `application/x-ndjson`: `delta` events carry provisional, sanitized text (reasoning blocks and trailing tool artifacts are withheld), and one final `done` event carries the finalized, signed reply plus `degraded`/`fallbackReason` when a fallback was used. Validation errors, canned intents, and pre-provider fallbacks stay plain JSON, and requests without `stream: true` get the JSON reply as before. A provider that fails after text was shown is not retried or replaced. The note types the stream forward from the shared prefix, catches up on long backlogs, and eases its height as lines wrap; TTS and actions start only on the final text.
+The chat client sends `stream: true`. Once a request reaches a provider, the route answers with `application/x-ndjson`: `delta` events carry provisional, sanitized text (reasoning blocks and trailing tool artifacts are withheld), and one final `done` event carries the finalized, signed reply plus `degraded`/`fallbackReason` when a fallback was used. Validation errors, canned intents, and pre-provider fallbacks stay plain JSON, and requests without `stream: true` get the JSON reply as before. A provider that fails after text was shown is not retried or replaced. The note types the stream forward from the shared prefix, catches up on long backlogs, and eases its height as lines wrap; TTS and actions start only on the final text. Contextual `<AskAiButton />` controls hand off focused prompts into `/chat` via `lib/chatHandoff.ts`, and Chat displays a live Agent Scratchpad trace when site actions execute.
 
 ## Reply Length
 
@@ -105,10 +104,6 @@ October 2026 historical results, predating the current prompts/case set (quality
 - Abliterated and heretic variants (Qwen3.5 2B/4B, Spark, LFM3) scored the same or lower; Huihui's Qwen3.5 2B gained tool calls but lost chat policy.
 - Speculative decoding did not pay off on four CPU cores: Qwen3.5's built-in MTP head accepted about 55% of drafts but decoded slower, and MiniCPM5's DSpark drafter cut decode to 3 tokens/s. Gemma 4 E2B's MTP drafter was the only gain (+28%).
 
-## On-Device Model
-
-The `on-device` entry never reaches a server provider; the chat route rejects it. It is hidden from the picker and rejected as a saved preference while `ON_DEVICE_CHAT_ENABLED` is `false`, because Transformers.js only added the `lfm3` architecture in 4.3.2. The lockfile now has 4.3.2, so the remaining step is a WebGPU smoke test of the pinned model before flipping the flag. When enabled, selecting it in Settings checks for WebGPU with `shader-f16`, asks for consent, then downloads the pinned `daveycodez/LFM3-1.7B-Web` revision (q4f16, about 900 MB) from Hugging Face into the browser cache. That community build re-quantizes the `onnx-community/LFM3-1.7B-ONNX` weights with GPTQ for the fused WebGPU kernels, trims the vocabulary to about 49K tokens, and caps sequences at 16,384 tokens. A Web Worker runs it with Transformers.js. Each turn ranks the static `/chat/facts` corpus locally (anchors plus tag/text matches), so the conversation never leaves the device and server suggestions are skipped. Settings shows download progress and can delete the cached model. Weights live in the Cache API under `transformers-cache`, keyed by the pinned revision URL, so they never go stale in place. The page checks that cache rather than trusting a `localStorage` flag, so evicted weights ask for consent again instead of re-downloading 900 MB silently. A download first checks the storage quota and requests persistent storage, and a successful load prunes files from older revisions. The transformers.js chunk loads only inside the worker; no page preloads it. `/chat/facts` returns 404 while the feature is off.
-
 ## Advisory Model Health
 
 `/api/chat/model-status` remains a runtime configuration view. Optionally, it adds a sanitized advisory from the private `Dhruv-Mishra/portfolio-model-health` snapshot repository. The reader uses `GITHUB_MODEL_HEALTH_REPO`, `GITHUB_MODEL_HEALTH_TOKEN`, and `MODEL_HEALTH_ENVIRONMENT` (`staging` or `production`), caches a read for five minutes, and times out after three seconds.
@@ -119,7 +114,7 @@ The `publish-model-health.yml` workflow runs every 10 minutes and probes only th
 
 ## Retrieval Pipeline
 
-1. Markdown files in `portfolio/content/facts/` are converted to an embeddings bundle by `npm run build:embeddings`.
+1. Markdown files in `portfolio/content/facts/` and Engineering Lab Notes in `portfolio/content/notes/` are ingested by `loadFacts()` and converted to an embeddings bundle by `npm run build:embeddings`.
 2. The committed `portfolio/lib/facts.embeddings.json` bundle is loaded at runtime.
 3. A forced topic fact comes first: a single named project, PC-spec questions, or terminal-command questions. Other non-anchor facts are scored lexically by [factRanking.ts](../portfolio/lib/factRanking.ts): a curated tag phrase in the query scores its word count plus one (a trailing `s` also matches), and each query word found in the body of at most three facts scores one more. Facts under a third of the best score are dropped; next to a forced fact only strong matches (a tag or two specific words) stay. The query embedding only breaks ties. A question with no match gets anchors only.
 4. Anchor facts fill the remaining slots (cloud models get eight facts in total). The Matrix puzzle fact is only eligible when the visitor asks about the puzzle.

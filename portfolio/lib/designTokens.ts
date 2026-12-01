@@ -5,7 +5,7 @@
  *   - Theme-dependent values (light/dark/disco colors, responsive sizes) are CSS custom
  *     properties in app/globals.css, because selectors and media queries switch them at runtime.
  *   - Tailwind utilities come from the `@theme` block in globals.css (e.g. `bg-paper-yellow`).
- *   - Everything JS needs (Framer Motion configs, canvas/SVG colors, z-index layers, timings)
+ *   - Everything JS needs (animation timings, canvas/SVG colors, z-index layers, timings)
  *     lives here. Hex values shared with `@theme` are checked by lib/__tests__/designTokens.test.ts.
  *
  * Before adding a literal color, duration, or z-index to a component, reuse or add a token here.
@@ -118,7 +118,7 @@ export const FONT_STACKS = {
   mono: '"Fira Code", Menlo, monospace',
 } as const;
 
-/** Animation timing tokens — used in Framer Motion and setTimeout calls */
+/** Animation timing tokens — used in WAAPI, CSS transitions, and setTimeout calls */
 export const ANIMATION_TOKENS = {
   duration: {
     instant: 0.1,

@@ -24,8 +24,7 @@ function ErrorBoundaryHomeButton() {
   );
 }
 
-// ErrorBoundary must NOT depend on framer-motion — if framer-motion itself
-// caused the crash, the error fallback would also crash. Pure CSS animations only.
+// ErrorBoundary uses pure CSS animations only so the fallback stays self-contained.
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);

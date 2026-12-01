@@ -1,8 +1,7 @@
 /* ─────────────────────────────────────────────────────────────────────────
    Sticker album — pure-CSS idle float + entrance.
-   Replaces the 12 framer-motion `repeat: Infinity` animations that were
-   keeping rAF awake forever. Uses transform-only keyframes so the work is
-   done on the compositor (no layout / paint per frame).
+   Uses transform-only keyframes so the work is done on the compositor
+   (no layout / paint per frame and no persistent rAF loop).
    ─────────────────────────────────────────────────────────────────────── */
 
 @keyframes sticker-float {

@@ -5,11 +5,7 @@ import { useStickyChat } from '@/hooks/useStickyChat';
 import { CHAT_STREAM_CONTENT_TYPE } from '@/lib/chatTransport';
 import { isInterrogationActive, resetInterrogationState } from '@/lib/matrixChatIntercept';
 import { CHAT_CONFIG } from '@/lib/chatContext';
-import * as chatModelPref from '@/lib/chatModelPref';
-import { generateBrowserChatReply } from '@/lib/browserChatClient';
 import { rateLimiter } from '@/lib/rateLimit';
-
-vi.mock('@/lib/browserChatClient', () => ({ generateBrowserChatReply: vi.fn(async () => 'on-device reply') }));
 
 type StickyChat = ReturnType<typeof useStickyChat>;
 
@@ -355,11 +351,10 @@ describe('useStickyChat persistence', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it.each(['server', 'browser'] as const)('preserves local-only provenance and excludes restored oracle notes from %s requests', async target => {
+  it('preserves local-only provenance and excludes restored oracle notes from server requests', async () => {
     localStorage.setItem(CHAT_CONFIG.storageKey, JSON.stringify([
       { id: 'oracle-note', role: 'assistant', content: 'local-only puzzle note', timestamp: 1, oracleEmitted: true },
     ]));
-    vi.spyOn(chatModelPref, 'getChatModelPref').mockReturnValue(target === 'browser' ? 'on-device' : 'qwen-3.8-27b');
     const fetchMock = vi.fn(async () => Response.json({ reply: 'server reply', suggestions: [] }));
     Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetchMock });
     const chat = await mountChat();
@@ -368,20 +363,11 @@ describe('useStickyChat persistence', () => {
     const stored = JSON.parse(localStorage.getItem(CHAT_CONFIG.storageKey)!);
     expect(stored.find((message: { id: string }) => message.id === 'oracle-note').oracleEmitted).toBe(true);
     expect(chat.ref.current!.messages.find(message => message.id === 'oracle-note')?.isOld).toBe(true);
-    if (target === 'browser') {
-      expect(generateBrowserChatReply).toHaveBeenCalled();
-      const history = vi.mocked(generateBrowserChatReply).mock.calls.at(-1)![0];
-      expect(history.some(message => message.content === 'local-only puzzle note')).toBe(false);
-      expect(history.filter(message => message.role === 'user')).toHaveLength(1);
-      expect(history.some(message => !message.content)).toBe(false);
-      expect(fetchMock).not.toHaveBeenCalled();
-    } else {
-      for (const [, init] of vi.mocked(fetchMock as typeof fetch).mock.calls) {
-        const body = JSON.parse(init!.body as string);
-        expect(body.messages.some((message: { content: string }) => message.content === 'local-only puzzle note')).toBe(false);
-        expect(body.messages.filter((message: { role: string }) => message.role === 'user')).toHaveLength(1);
-        expect(body.messages.some((message: { content: string }) => !message.content)).toBe(false);
-      }
+    for (const [, init] of vi.mocked(fetchMock as typeof fetch).mock.calls) {
+      const body = JSON.parse(init!.body as string);
+      expect(body.messages.some((message: { content: string }) => message.content === 'local-only puzzle note')).toBe(false);
+      expect(body.messages.filter((message: { role: string }) => message.role === 'user')).toHaveLength(1);
+      expect(body.messages.some((message: { content: string }) => !message.content)).toBe(false);
     }
     await chat.unmount();
   });

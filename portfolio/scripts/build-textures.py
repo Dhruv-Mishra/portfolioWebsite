@@ -468,17 +468,23 @@ def main():
         ("chalk-smudge-2", lambda: white(half(chalk_smudge())), 21_000, "alpha_quality"),
         ("cork", lambda: cork(args.cache), 45_000, "quality"),
         ("burlap", lambda: burlap(args.cache), 40_000, "quality"),
-        ("cardboard", lambda: cardboard(args.cache), 30_000, "quality"),
-        ("wood", lambda: wood(args.cache), 25_000, "quality"),
-        ("chalk-grain", lambda: white(chalk_grain()), 25_000, "alpha_quality"),
+        ("cardboard-2", lambda: cardboard(args.cache), 21_000, "quality"),
+        ("wood-2", lambda: wood(args.cache), 9_000, "quality"),
+        ("chalk-grain-2", lambda: white(chalk_grain(n=128)), 11_000, "alpha_quality"),
         ("coffee-ring-2", lambda: np.dstack([np.full((384, 384, 3), (0x7A, 0x4A, 0x1E), float), coffee_ring()]), 8_000, "alpha_quality"),
         ("foxing-2", foxing, 13_000, "alpha_quality"),
     ]
+    avif_overlays = {"chalk-smudge-2", "coffee-ring-2", "foxing-2"}
     for name, make, budget, knob in jobs:
         if not only or name in only:
-            save(args.out / f"{name}.webp", make(), budget, knob)
+            arr = make()
+            save(args.out / f"{name}.webp", arr, budget, knob)
+            if name in avif_overlays:
+                Image.fromarray(np.round(arr).clip(0, 255).astype(np.uint8), "RGBA").save(
+                    args.out / f"{name}.avif", "AVIF", quality=68, speed=2,
+                )
     # The book spine shows only a sliver of these, so it gets small crops of its own.
-    spines = (("canvas-spine", "canvas-weave", lambda w, h: ((w - 64) // 2, 0, (w + 64) // 2, h)), ("wood-spine", "wood", lambda w, h: (0, 0, 16, h)))
+    spines = (("canvas-spine", "canvas-weave", lambda w, h: ((w - 64) // 2, 0, (w + 64) // 2, h)), ("wood-spine", "wood-2", lambda w, h: (0, 0, 16, h)))
     for name, src, box in spines:
         if only and name not in only:
             continue

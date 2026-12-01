@@ -22,6 +22,10 @@ interface MenuPosition {
   y: number;
 }
 
+interface CopiedTagState extends MenuPosition {
+  id: number;
+}
+
 interface ContextMenuState extends MenuPosition {
   linkUrl: string | null;
   pathname: string;
@@ -37,6 +41,9 @@ interface MenuCommand {
 
 const VIEWPORT_MARGIN = 10;
 const MENU_GAP = 4;
+const COPIED_TAG_MS = 1400;
+const COPIED_TAG_WIDTH_ESTIMATE = 108;
+const COPIED_TAG_HEIGHT_ESTIMATE = 40;
 const NATIVE_CONTEXT_SELECTOR = [
   'input',
   'textarea',
@@ -83,7 +90,14 @@ export default function DesktopContextMenu() {
   const keyboardInvokerRef = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [position, setPosition] = useState<MenuPosition>({ x: 0, y: 0 });
+  const [copiedTag, setCopiedTag] = useState<CopiedTagState | null>(null);
   const activeMenu = menu?.pathname === pathname ? menu : null;
+
+  useEffect(() => {
+    if (!copiedTag) return;
+    const timer = window.setTimeout(() => setCopiedTag(null), COPIED_TAG_MS);
+    return () => window.clearTimeout(timer);
+  }, [copiedTag]);
 
   const closeMenu = (restoreFocus = false) => {
     setMenu(null);
@@ -95,8 +109,23 @@ export default function DesktopContextMenu() {
     command();
   };
 
+  const showCopiedTag = (origin: MenuPosition) => {
+    const clampedX = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(origin.x, window.innerWidth - COPIED_TAG_WIDTH_ESTIMATE - VIEWPORT_MARGIN),
+    );
+    const clampedY = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(origin.y, window.innerHeight - COPIED_TAG_HEIGHT_ESTIMATE - VIEWPORT_MARGIN),
+    );
+    setCopiedTag((current) => ({ x: clampedX, y: clampedY, id: (current?.id ?? 0) + 1 }));
+  };
+
   const copyText = (text: string) => {
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    const origin = { x: position.x, y: position.y };
+    void navigator.clipboard?.writeText(text)
+      .then(() => showCopiedTag(origin))
+      .catch(() => undefined);
   };
 
   const commands: MenuCommand[] = [
@@ -234,42 +263,56 @@ export default function DesktopContextMenu() {
     itemRefs.current[nextIndex]?.focus();
   };
 
-  if (!activeMenu) return null;
+  if (!activeMenu && !copiedTag) return null;
 
   return (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label="Page actions"
-      onKeyDown={handleMenuKeyDown}
-      className="fixed w-56 rounded-sm border-2 border-dashed border-[var(--c-ink)]/35 bg-[var(--c-paper)] px-1.5 pb-1.5 pt-3 font-hand text-[var(--c-heading)] shadow-[3px_5px_16px_rgba(0,0,0,0.24)]"
-      style={{ left: position.x, top: position.y, zIndex: Z_INDEX.contextMenu }}
-    >
-      <TapeStrip size="sm" className="!-top-2 !h-4 !w-16 rotate-2 opacity-70" />
-      <p className="px-2 pb-1 font-code text-[9px] uppercase text-[var(--c-ink)]/45" aria-hidden>
-        sketchbook actions
-      </p>
-      {commands.map((command, index) => {
-        const Icon = command.icon;
-        return (
-          <div
-            key={command.id}
-            className={cn(command.separatorBefore && 'mt-1 border-t border-dashed border-[var(--c-ink)]/20 pt-1')}
-          >
-            <button
-              ref={(element) => { itemRefs.current[index] = element; }}
-              type="button"
-              role="menuitem"
-              tabIndex={index === 0 ? 0 : -1}
-              onClick={() => runAndClose(command.run)}
-              className="flex min-h-9 w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm font-bold hover:bg-amber-300/20 focus-visible:bg-amber-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-500"
-            >
-              <Icon size={15} aria-hidden />
-              <span>{command.label}</span>
-            </button>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      {activeMenu ? (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label="Page actions"
+          onKeyDown={handleMenuKeyDown}
+          className="fixed w-56 rounded-sm border-2 border-dashed border-[var(--c-ink)]/35 bg-[var(--c-paper)] px-1.5 pb-1.5 pt-3 font-hand text-[var(--c-heading)] shadow-[3px_5px_16px_rgba(0,0,0,0.24)]"
+          style={{ left: position.x, top: position.y, zIndex: Z_INDEX.contextMenu }}
+        >
+          <TapeStrip size="sm" className="!-top-2 !h-4 !w-16 rotate-2 opacity-70" />
+          <p className="px-2 pb-1 font-code text-[9px] uppercase text-[var(--c-ink)]/45" aria-hidden>
+            sketchbook actions
+          </p>
+          {commands.map((command, index) => {
+            const Icon = command.icon;
+            return (
+              <div
+                key={command.id}
+                className={cn(command.separatorBefore && 'mt-1 border-t border-dashed border-[var(--c-ink)]/20 pt-1')}
+              >
+                <button
+                  ref={(element) => { itemRefs.current[index] = element; }}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={index === 0 ? 0 : -1}
+                  onClick={() => runAndClose(command.run)}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm font-bold hover:bg-amber-300/20 focus-visible:bg-amber-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-500"
+                >
+                  <Icon size={15} aria-hidden />
+                  <span>{command.label}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      {copiedTag ? (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{ left: copiedTag.x, top: copiedTag.y, zIndex: Z_INDEX.toast }}
+          className="fixed pointer-events-none -rotate-2 rounded-sm border border-[var(--c-ink)]/20 bg-note-paper px-2.5 py-1 font-hand text-sm font-bold text-[var(--c-ink)] shadow-sticker"
+        >
+          copied ~
+        </div>
+      ) : null}
+    </>
   );
 }

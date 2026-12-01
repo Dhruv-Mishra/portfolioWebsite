@@ -10,6 +10,13 @@ export const FIRST_PAINT_TEXTURES = {
   dark: { green: ['slate-grain', 'chalk-smudge-2'], black: ['slate-grain', 'chalk-smudge-2'], slate: [] },
 } as const satisfies { light: Record<LookPrefs['surface'], readonly string[]>; dark: Record<LookPrefs['chalkboard'], readonly string[]> };
 
+/** Textures whose primary format is AVIF (smooth alpha overlays where AVIF is 33–88% smaller than WebP). */
+export const AVIF_TEXTURES: ReadonlySet<string> = new Set(['chalk-smudge-2']);
+
+export function texturePreloadHref(name: string): string {
+  return `/resources/textures/${name}.${AVIF_TEXTURES.has(name) ? 'avif' : 'webp'}`;
+}
+
 /**
  * Every first visit opens on the default dark board, so its textures are preloaded from the HTML itself, where the
  * preload scanner starts them alongside the CSS; anyone who later switches surface already has them cached.

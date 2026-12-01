@@ -29,9 +29,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import OpenAI from 'openai';
 
-import { hashContent, loadFacts } from '@/lib/factLoader';
-import type { EmbeddedFact, EmbeddingsBundle, Fact } from '@/lib/factTypes';
-import { LOCAL_EMBEDDING_MODEL_ID, localEmbed } from '@/lib/localEmbedding';
+import { hashContent, loadFacts } from '../lib/factLoader.ts';
+import type { EmbeddedFact, EmbeddingsBundle, Fact } from '../lib/factTypes.ts';
+import { LOCAL_EMBEDDING_MODEL_ID, localEmbed } from '../lib/localEmbedding.ts';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, '..');

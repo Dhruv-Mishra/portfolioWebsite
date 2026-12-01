@@ -2,15 +2,12 @@
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import dynamic from "next/dynamic";
-import { TerminalProvider } from "@/context/TerminalContext";
 import { SKETCH_RADIUS, TERMINAL_COLORS } from "@/lib/designTokens";
 
 const SHELL_STYLE = { borderRadius: SKETCH_RADIUS.terminal, backgroundColor: TERMINAL_COLORS.bg } as const;
 const HEADER_STYLE = { backgroundColor: TERMINAL_COLORS.headerBg } as const;
 // The route scrolls inside its own container, so proximity is measured against it, with a short lead.
 const NEAR_VIEWPORT_MARGIN = "25% 0px";
-// Mounted after the load window even if never scrolled to, so voice commands still find a terminal.
-const IDLE_MOUNT_DELAY_MS = 4_000;
 
 // Same footprint as the real terminal, so the client-only swap neither flashes nor shifts layout.
 function TerminalPlaceholder({ ref }: { ref?: Ref<HTMLDivElement> }) {
@@ -22,12 +19,12 @@ function TerminalPlaceholder({ ref }: { ref?: Ref<HTMLDivElement> }) {
   );
 }
 
-const Terminal = dynamic(() => import("@/components/Terminal"), {
+const TerminalIslandInner = dynamic(() => import("@/components/TerminalIslandInner"), {
   loading: () => <TerminalPlaceholder />,
   ssr: false,
 });
 
-/** Phones show the terminal below the fold, so its code loads as it nears the viewport instead of with the page. */
+/** Phones show the terminal below the fold, so its code loads as it nears the viewport, on first scroll, or on a voice call. */
 function useNearViewport(): [Ref<HTMLDivElement>, boolean] {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
@@ -51,41 +48,19 @@ function useNearViewport(): [Ref<HTMLDivElement>, boolean] {
     showDuringCall();
     window.addEventListener("voice-mode:change", showDuringCall);
 
-    let idleTimer: number | undefined;
-    let idleCallbackId: number | undefined;
-    const showWhenIdle = () => {
-      idleTimer = window.setTimeout(() => {
-        if (typeof window.requestIdleCallback === "function") {
-          idleCallbackId = window.requestIdleCallback(show);
-        } else {
-          show();
-        }
-      }, IDLE_MOUNT_DELAY_MS);
-    };
-    if (document.readyState === "complete") showWhenIdle();
-    else window.addEventListener("load", showWhenIdle, { once: true });
-
     return () => {
       observer.disconnect();
       scrollTarget.removeEventListener("scroll", show);
       window.removeEventListener("voice-mode:change", showDuringCall);
-      window.removeEventListener("load", showWhenIdle);
-      window.clearTimeout(idleTimer);
-      if (idleCallbackId !== undefined) window.cancelIdleCallback?.(idleCallbackId);
     };
   }, [near]);
 
   return [ref, near];
 }
 
-// TerminalProvider is scoped to the home route here (rather than mounted in
-// the root layout) so non-home routes do not pay the cost of importing
-// `lib/terminalCommands.tsx` and allocating the initial transcript.
+// TerminalProvider is lazily imported inside TerminalIslandInner so mobile does
+// not parse `TerminalContext` or allocate the initial transcript until needed.
 export default function HomeTerminalIsland() {
   const [placeholderRef, near] = useNearViewport();
-  return (
-    <TerminalProvider>
-      {near ? <Terminal /> : <TerminalPlaceholder ref={placeholderRef} />}
-    </TerminalProvider>
-  );
+  return near ? <TerminalIslandInner /> : <TerminalPlaceholder ref={placeholderRef} />;
 }

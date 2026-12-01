@@ -19,8 +19,8 @@
     "typecheck:native": "next typegen && tsrs --noEmit --incremental false",
     "test": "vitest run",
     "test:watch": "vitest",
-    "tts:smoke": "tsx scripts/smoke-local-tts.ts",
-    "build:embeddings": "tsx scripts/build-embeddings.ts",
+    "tts:smoke": "node scripts/smoke-local-tts.ts",
+    "build:embeddings": "node scripts/build-embeddings.ts",
     "prepare": "node scripts/install-git-hooks.mjs"
   },
   "dependencies": {
@@ -48,7 +48,6 @@
     "react-test-renderer": "^19.3.1",
     "tailwindcss": "^4.3.3",
     "tsrs": "0.20.1-ts7.1.0-beta",
-    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.0.5"

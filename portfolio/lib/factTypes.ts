@@ -2,7 +2,7 @@
 // Pure types; safe to import from both server and build-script contexts.
 // NOTE: Do not import 'server-only' here — the build script runs in plain Node.
 
-import type { ProjectSlug } from '@/lib/projectCatalog';
+import type { ProjectSlug } from './projectCatalog.ts';
 
 /** Category folder under content/facts/ */
 export type FactCategory = 'core' | 'projects' | 'resume' | 'site' | 'personal';

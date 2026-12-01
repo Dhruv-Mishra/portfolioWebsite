@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, Fragment, useEffect, useRef, useSyncExternalStore } from 'react';
+import { memo, useMemo, Fragment, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { requestMotion } from '@/components/motion/requestMotion';
@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 import { TapeStrip } from '@/components/ui/TapeStrip';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { Kbd } from '@/components/ui/Kbd';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { cn } from '@/lib/utils';
 import {
   ANIMATION_TOKENS,
@@ -120,71 +121,18 @@ interface ShortcutsOverlayProps {
  */
 function ShortcutsOverlay({ isOpen, onClose }: ShortcutsOverlayProps) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const isClient = useSyncExternalStore(
     subscribeToHydration,
     getClientHydrationSnapshot,
     getServerHydrationSnapshot,
   );
 
-  // Body scroll lock while open.
-  useEffect(() => {
-    if (!isOpen) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = original; };
-  }, [isOpen]);
-
-  // Esc to close and Tab / Shift+Tab focus trap inside the dialog.
-  useEffect(() => {
-    if (!isOpen) return;
-    const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-
-      const card = cardRef.current;
-      if (!card) return;
-      const focusable = Array.from(
-        card.querySelectorAll<HTMLElement>(focusableSelector),
-      ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-      if (focusable.length === 0) {
-        e.preventDefault();
-        card.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
-
-  // Focus the card for keyboard accessibility when opened; restore focus on close.
-  useEffect(() => {
-    if (isOpen) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      const node = cardRef.current;
-      if (node) node.focus({ preventScroll: true });
-      return;
-    }
-    // On close, restore focus to whatever element opened the overlay.
-    previousFocusRef.current?.focus?.();
-  }, [isOpen]);
+  useDialogFocus({
+    containerRef: cardRef,
+    isOpen,
+    onClose,
+    initialFocus: 'container',
+  });
 
   const grouped = useMemo(() => {
     const buckets: Record<KeybindingGroup, Keybinding[]> = {

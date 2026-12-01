@@ -50,7 +50,7 @@ const { values: opts, positionals } = parseArgs({
 // ttfvMs: prompt time plus the decode time spent on hidden reasoning, i.e. when the first visible token would stream.
 interface Timing { promptN: number; promptMs: number; cacheN: number; genN: number; genMs: number; wallMs: number; thinkN: number; ttfvMs: number; inputBytes: number; requests: number }
 interface PromptSize { systemBytes: number; turnBytes: number; toolBytes: number; inputBytes: number }
-type ChatLayout = 'local' | 'cloud' | 'browser';
+type ChatLayout = 'local' | 'cloud';
 interface CaseResult { id: string; category: string; pass: boolean; detail: string; output: string; timing: Timing; calls?: ToolCall[]; reply?: string; prompt?: PromptSize }
 interface SuiteResult { pass: number; total: number; byCategory: Record<string, { pass: number; total: number }>; cases: CaseResult[]; context?: { reads: number; responseBytes: number } }
 interface HarnessSize { tools: number; toolBytes: number; systemBytes: number }
@@ -235,35 +235,23 @@ async function prepareChatCase(testCase: ChatCase, layout: ChatLayout) {
   const length = classifyReplyLength(latest);
   const allFacts = opts.facts === 'all' && testCase.facts === undefined;
   const facts = testCase.facts ?? (allFacts ? allFactsText() : undefined);
-  let system: string;
-  let conditional = '';
-  let messages: Msg[];
-  let tools: unknown[] = [];
-  if (layout === 'browser') {
-    const { buildBrowserChatMessages } = await import('@/lib/browserChatPrompt');
-    const browserFacts = facts === undefined ? factBundle().facts : [{ id: 'fixture', text: facts, tags: [], priority: 1, anchor: true }];
-    const history = conversation.filter((message): message is { role: 'user' | 'assistant'; content: string } => message.role !== 'system');
-    messages = buildBrowserChatMessages(browserFacts, history);
-    system = messages[0].content;
-  } else {
-    const { buildDhruvSystemPromptParts, hasActionIntent } = await import('@/lib/chatContext.server');
-    const { CHAT_TOOLS } = await import('@/lib/chatTools');
-    const siteTools = (layout === 'local' && !LFM3) || hasActionIntent(latest);
-    tools = siteTools ? CHAT_TOOLS : [];
-    const parts = await buildDhruvSystemPromptParts(shaped, {
-      factLimit: layout === 'local' ? 6 : 8,
-      anchorsInStable: layout === 'local' && facts === undefined,
-      siteTools,
-      localRules: layout === 'local' && LFM3,
-      ...(facts === undefined ? {} : { factsOverride: allFacts ? '' : facts }),
-    });
-    system = allFacts ? `${parts.stable}\n\nRelevant facts:\n${facts}` : parts.stable;
-    conditional = parts.conditional;
-    messages = [{ role: 'system', content: system },
-      ...(layout === 'cloud' && conditional ? [{ role: 'system' as const, content: conditional }] : []),
-      ...(layout === 'local' && conditional ? withTurnContext(conversation, conditional) : conversation),
-    ];
-  }
+  const { buildDhruvSystemPromptParts, hasActionIntent } = await import('@/lib/chatContext.server');
+  const { CHAT_TOOLS } = await import('@/lib/chatTools');
+  const siteTools = (layout === 'local' && !LFM3) || hasActionIntent(latest);
+  const tools: unknown[] = siteTools ? CHAT_TOOLS : [];
+  const parts = await buildDhruvSystemPromptParts(shaped, {
+    factLimit: layout === 'local' ? 6 : 8,
+    anchorsInStable: layout === 'local' && facts === undefined,
+    siteTools,
+    localRules: layout === 'local' && LFM3,
+    ...(facts === undefined ? {} : { factsOverride: allFacts ? '' : facts }),
+  });
+  const system = allFacts ? `${parts.stable}\n\nRelevant facts:\n${facts}` : parts.stable;
+  const conditional = parts.conditional;
+  const messages: Msg[] = [{ role: 'system', content: system },
+    ...(layout === 'cloud' && conditional ? [{ role: 'system' as const, content: conditional }] : []),
+    ...(layout === 'local' && conditional ? withTurnContext(conversation, conditional) : conversation),
+  ];
   const input = { messages, ...(tools.length ? { tools, tool_choice: 'auto' } : {}) };
   return {
     body: { ...input, max_tokens: REPLY_TOKEN_CAP[length] + thinkingHeadroom(tools.length > 0) },
@@ -436,7 +424,7 @@ async function compare(files: string[]): Promise<void> {
 
 async function main(): Promise<void> {
   if (opts.compare) return compare(positionals);
-  if (!['local', 'cloud', 'browser'].includes(opts.layout!)) throw new Error('--layout must be local, cloud, or browser');
+  if (!['local', 'cloud'].includes(opts.layout!)) throw new Error('--layout must be local or cloud');
   if (!Number.isInteger(Number(opts.repeat)) || Number(opts.repeat) < 1) throw new Error('--repeat must be a positive integer');
   const harnessSize = {
     tools: VOICE_LIVE_TOOL_DECLARATIONS.length,
@@ -445,7 +433,7 @@ async function main(): Promise<void> {
   };
   console.log(`Harness size: ${JSON.stringify(harnessSize)}`);
   if (opts.measure) {
-    for (const layout of ['local', 'cloud', 'browser'] as const) {
+    for (const layout of ['local', 'cloud'] as const) {
       const sizes: number[] = [];
       for (const testCase of CHAT_CASES) sizes.push((await prepareChatCase(testCase, layout)).prompt.inputBytes);
       console.log(`Chat input bytes: ${JSON.stringify({ layout, cases: sizes.length, p50: percentile(sizes, 0.5), p90: percentile(sizes, 0.9), max: Math.max(...sizes) })}`);

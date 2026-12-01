@@ -170,11 +170,11 @@ const nextConfig: NextConfig = {
       },
       {
         // Static pages: let Cloudflare cache at edge for 1 hour, browsers revalidate.
-        // Dynamic, cookie-gated, and route-owned cacheable endpoints (chat/facts, llms*.txt, *.md,
+        // Dynamic, cookie-gated, and route-owned cacheable endpoints (llms*.txt, *.md,
         // and static asset directories) are excluded so they keep their own Cache-Control policy.
         // no-transform stops Cloudflare injecting its bot-detection and email-decode scripts
         // (main-thread cost on every load); Analytics.tsx loads the Web Analytics beacon instead.
-        source: '/((?!api|admin|guestbook|matrix-notes|chat/respond|chat/suggestions|chat/facts|_next/static|_next/image|resources|voice|sounds|llms\\.txt|llms-full\\.txt|.*\\.md).*)',
+        source: '/((?!api|admin|guestbook|matrix-notes|chat/respond|chat/suggestions|_next/static|_next/image|resources|voice|sounds|llms\\.txt|llms-full\\.txt|.*\\.md).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400, no-transform' },
           { key: 'CDN-Cache-Control', value: 'max-age=3600' },

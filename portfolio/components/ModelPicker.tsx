@@ -36,7 +36,7 @@ const CAPABILITY_DETAILS: Record<ChatModelCapability, { label: string; Icon: Luc
   },
 };
 
-const MODEL_GROUPS = ['Recommended', 'NVIDIA', 'Local agent', 'On device'] as const;
+const MODEL_GROUPS = ['Recommended', 'NVIDIA', 'Local agent'] as const;
 const VISIBLE_MODEL_GROUPS = MODEL_GROUPS.filter((group) => SELECTABLE_CHAT_MODELS.some((model) => model.group === group));
 const VIEWPORT_MARGIN = 12;
 const LISTBOX_GAP = 8;

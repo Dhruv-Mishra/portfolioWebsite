@@ -1,6 +1,6 @@
-import type { ProjectSlug } from '@/lib/projectSlugs';
+import type { ProjectSlug } from './projectSlugs.ts';
 
-export { isProjectSlug, PROJECT_SLUG_LIST, type ProjectSlug } from '@/lib/projectSlugs';
+export { isProjectSlug, PROJECT_SLUG_LIST, type ProjectSlug } from './projectSlugs.ts';
 
 export const PROJECT_ACTIONS = [
   {

@@ -6,8 +6,8 @@ export type ChatImageInputOrder = 'image-first' | 'text-first';
 
 interface ChatModelDefinitionBase {
   id: string;
-  provider: 'groq' | 'nvidia' | 'local' | 'browser';
-  group: 'Recommended' | 'NVIDIA' | 'Local agent' | 'On device';
+  provider: 'groq' | 'nvidia' | 'local';
+  group: 'Recommended' | 'NVIDIA' | 'Local agent';
   upstreamModel: string;
   label: string;
   quality: string;
@@ -101,16 +101,6 @@ export const CHAT_MODELS = [
     imageMaxPixels: 256 * 32 * 32,
     capabilities: ['image', 'slow'],
   },
-  {
-    id: 'on-device',
-    provider: 'browser',
-    group: 'On device',
-    upstreamModel: 'daveycodez/LFM3-1.7B-Web',
-    label: 'LFM3 1.7B',
-    quality: 'Runs in your browser',
-    supportsImages: false,
-    capabilities: ['slow'],
-  },
 ] as const satisfies readonly ChatModelDefinition[];
 
 export type ChatModel = (typeof CHAT_MODELS)[number];
@@ -120,7 +110,6 @@ export const CHAT_PROVIDER_LABELS: Record<ChatModel['provider'], string> = {
   groq: 'Groq',
   nvidia: 'NVIDIA',
   local: 'Local agent',
-  browser: 'Your browser',
 };
 
 export function getChatModel(modelId: string | undefined): ChatModel | undefined {
@@ -131,24 +120,14 @@ export function isChatModelId(modelId: unknown): modelId is ChatModelId {
   return typeof modelId === 'string' && getChatModel(modelId) !== undefined;
 }
 
-export type BrowserChatModelId = Extract<ChatModel, { provider: 'browser' }>['id'];
 export type LocalChatModelId = Extract<ChatModel, { provider: 'local' }>['id'];
 export type NvidiaChatModelId = Extract<ChatModel, { provider: 'nvidia' }>['id'];
-export type ServerChatModelId = Exclude<ChatModelId, BrowserChatModelId>;
+export type ServerChatModelId = ChatModelId;
 
-// Off until the pinned WebGPU build passes a browser smoke test on transformers.js 4.3.2 (first lfm3 release).
-export const ON_DEVICE_CHAT_ENABLED: boolean = false;
-
-export const SELECTABLE_CHAT_MODELS: readonly ChatModel[] = CHAT_MODELS.filter(
-  (model) => model.provider !== 'browser' || ON_DEVICE_CHAT_ENABLED,
-);
+export const SELECTABLE_CHAT_MODELS: readonly ChatModel[] = CHAT_MODELS;
 
 export function isSelectableChatModelId(modelId: unknown): modelId is ChatModelId {
-  return SELECTABLE_CHAT_MODELS.some((model) => model.id === modelId);
-}
-
-export function isBrowserChatModelId(modelId: unknown): modelId is BrowserChatModelId {
-  return typeof modelId === 'string' && getChatModel(modelId)?.provider === 'browser';
+  return isChatModelId(modelId);
 }
 
 export function isLocalChatModelId(modelId: unknown): modelId is LocalChatModelId {

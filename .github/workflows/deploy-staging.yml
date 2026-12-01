@@ -1018,9 +1018,10 @@ jobs:
             while IFS= read -r asset; do
               [ -n "$asset" ] || continue
               asset_headers="$(mktemp)"
-              asset_status="$(curl -sS -D "$asset_headers" -o /dev/null -w "%{http_code}" --max-time 10 \
+              asset_status="$(curl -sS -D "$asset_headers" -o /dev/null -w "%{http_code}" --max-time 20 \
                 -H "Cache-Control: no-cache" \
-                "https://${{ env.STAGING_DOMAIN }}${asset}" 2>/dev/null || echo "000")"
+                "https://${{ env.STAGING_DOMAIN }}${asset}" 2>/dev/null || true)"
+              [ -n "$asset_status" ] || asset_status="000"
               if [ "$asset_status" = "403" ] && grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$asset_headers"; then
                 rm -f "$asset_headers"
                 echo "::warning::Cloudflare returned a bot challenge for static asset ${asset}. Skipping remaining edge asset assertions."
@@ -1046,8 +1047,9 @@ jobs:
                 resource_path="${resource_spec%%:*}"
                 expected_mime="${resource_spec#*:}"
                 resource_headers="$(mktemp)"
-                resource_status="$(curl -sS -r 0-0 -D "$resource_headers" -o /dev/null -w "%{http_code}" --max-time 10 \
-                  -H "Cache-Control: no-cache" "https://${{ env.STAGING_DOMAIN }}${resource_path}" 2>/dev/null || echo "000")"
+                resource_status="$(curl -sS -r 0-0 -D "$resource_headers" -o /dev/null -w "%{http_code}" --max-time 20 \
+                  -H "Cache-Control: no-cache" "https://${{ env.STAGING_DOMAIN }}${resource_path}" 2>/dev/null || true)"
+                [ -n "$resource_status" ] || resource_status="000"
                 if [ "$resource_status" = "403" ] && grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$resource_headers"; then
                   rm -f "$resource_headers"
                   echo "::warning::Cloudflare returned a bot challenge for public resource ${resource_path}. Skipping remaining edge resource assertions."

@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  buildDhruvSystemPrompt,
   buildDhruvSystemPromptParts,
   PROMPT_BLOCKS_FOR_TESTING,
   SIGNAL_HELPERS_FOR_TESTING,
@@ -26,7 +25,8 @@ interface StubMessage {
 }
 
 async function build(messages: StubMessage[]): Promise<string> {
-  return buildDhruvSystemPrompt(messages, { factsOverride: STUB_FACTS });
+  const { stable, conditional } = await buildDhruvSystemPromptParts(messages, { factsOverride: STUB_FACTS });
+  return conditional ? `${stable}\n\n${conditional}` : stable;
 }
 
 describe('signal detection', () => {

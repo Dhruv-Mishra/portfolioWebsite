@@ -164,8 +164,15 @@ export default function Terminal() {
         setInput(next);
     }, []);
 
+    const didMountRef = useRef(false);
+
     // Keep the newest output in view by scrolling the terminal body only; scrollIntoView would also move the page.
+    // Skip initial mount so hydration does not trigger a synchronous layout reflow on scrollHeight.
     useEffect(() => {
+        if (!didMountRef.current) {
+            didMountRef.current = true;
+            return;
+        }
         const body = scrollRef.current;
         body?.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
     }, [outputLines]);

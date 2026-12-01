@@ -34,12 +34,14 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePathname } from 'next/navigation';
 import { m, AnimatePresence } from 'framer-motion';
 import { requestMotion } from '@/components/motion/requestMotion';
 import { X } from 'lucide-react';
 import SuperuserCard from '@/components/superuser/SuperuserCard';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { setSuperuserRevealedAtImperative } from '@/hooks/useStickers';
+import { Z_INDEX } from '@/lib/designTokens';
 import { soundManager } from '@/lib/soundManager';
 
 requestMotion();
@@ -59,17 +61,31 @@ const EXIT_ANIMATION_MS = 260;
 
 function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): React.ReactElement | null {
   const reducedMotion = useEffectiveReducedMotion();
+  const pathname = usePathname();
+  const initialPathnameRef = useRef<string>(pathname);
   const [visible, setVisible] = useState<boolean>(true);
   const dismissedRef = useRef<boolean>(false);
+  const notifiedDismissedRef = useRef<boolean>(false);
+  const exitTimerRef = useRef<number | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Guard so the two sound schedules + timestamp write fire exactly once
   // across the lifecycle, even under React 19 strict-mode double-mount.
   const firedSideEffectsRef = useRef<boolean>(false);
 
+  const notifyDismissed = useCallback((): void => {
+    if (notifiedDismissedRef.current) return;
+    notifiedDismissedRef.current = true;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    onDismissed();
+  }, [onDismissed]);
+
   /**
    * Dismiss the toast: write the revealed timestamp (so we never show again),
-   * trigger exit animation, and call onDismissed after the animation completes.
+   * trigger exit animation, and call onDismissed at most once after exit.
    */
   const dismiss = useCallback((): void => {
     if (dismissedRef.current) return;
@@ -78,12 +94,20 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
     // the exit animation still records the dismissal.
     setSuperuserRevealedAtImperative(earnedAt);
     setVisible(false);
-    // Give the exit animation time to finish before telling the parent to
-    // unmount us.
-    window.setTimeout(() => {
-      onDismissed();
+    // Fallback in case AnimatePresence onExitComplete does not fire.
+    exitTimerRef.current = window.setTimeout(() => {
+      notifyDismissed();
     }, EXIT_ANIMATION_MS);
-  }, [earnedAt, onDismissed]);
+  }, [earnedAt, notifyDismissed]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Sound playback on mount. Schedule two sounds separated by ~300ms so the
   // fanfare is audible before disco-start fades it out via pre-emption.
@@ -114,32 +138,12 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
     return () => window.removeEventListener('keydown', handler);
   }, [dismiss]);
 
-  // Dismiss on route change. The Next.js App Router doesn't push a generic
-  // route-change event, so we subscribe to the popstate event (back/forward)
-  // AND listen for our own `sudo:navigate` custom event if present. To cover
-  // internal Link clicks we also listen for any document-level click that
-  // results in a different pathname on the next animation frame.
+  // Dismiss on route change.
   useEffect(() => {
-    let startPath = typeof window !== 'undefined' ? window.location.pathname : '';
-    const checkNav = (): void => {
-      if (typeof window === 'undefined') return;
-      if (window.location.pathname !== startPath) {
-        startPath = window.location.pathname;
-        dismiss();
-      }
-    };
-    const popHandler = (): void => checkNav();
-    const clickHandler = (): void => {
-      // Defer one tick so navigation has a chance to update pathname.
-      window.setTimeout(checkNav, 0);
-    };
-    window.addEventListener('popstate', popHandler);
-    document.addEventListener('click', clickHandler, { capture: true });
-    return () => {
-      window.removeEventListener('popstate', popHandler);
-      document.removeEventListener('click', clickHandler, { capture: true });
-    };
-  }, [dismiss]);
+    if (pathname !== initialPathnameRef.current) {
+      dismiss();
+    }
+  }, [pathname, dismiss]);
 
   // Autofocus the close button for keyboard users on first mount. We focus
   // with `preventScroll` so the page doesn't jump to the toast if it's
@@ -182,12 +186,12 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
   if (typeof document === 'undefined') return null;
 
   const content = (
-    <AnimatePresence onExitComplete={onDismissed}>
+    <AnimatePresence onExitComplete={notifyDismissed}>
       {visible && (
         <m.div
           // Backdrop — click-to-dismiss. Full-viewport fixed overlay with a
           // soft dim + backdrop-blur. Z-index sits between modal (100) and
-          // the custom cursor (9999). Navigation header (50) is below us.
+          // the custom cursor. Navigation header (50) is below us.
           key="superuser-toast-backdrop"
           data-superuser-toast
           role="alert"
@@ -196,7 +200,7 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
           onClick={handleBackdropClick}
           className="fixed inset-0 flex items-center justify-center"
           style={{
-            zIndex: 500,
+            zIndex: Z_INDEX.toast,
             background: 'var(--superuser-toast-backdrop, rgba(0,0,0,0.4))',
             backdropFilter: 'blur(6px)',
             WebkitBackdropFilter: 'blur(6px)',
@@ -221,8 +225,6 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
               onClick={dismiss}
               aria-label="Dismiss superuser reveal"
               className="absolute top-2 right-2 z-30 w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              data-clickable
-              data-sound-toggle
             >
               <X size={16} aria-hidden="true" />
             </button>

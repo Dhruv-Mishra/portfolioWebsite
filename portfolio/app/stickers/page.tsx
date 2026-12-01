@@ -16,11 +16,11 @@
  *   - markAlbumSeen() dismisses the badge pulse.
  *
  * Perf note: Cards use pure CSS animations (`sticker-card`, `sticker-card--unlocked`,
- * `sticker-card--locked`) defined in app/globals.css. The banner uses
+ * `sticker-card--locked`) defined in ./stickers.css. The banner uses
  * framer-motion for its one-shot reveal animation and CSS keyframes for the
  * persistent shimmer (see `.superuser-banner__card::after`).
  */
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { STICKER_ROSTER, StickerSvg, rotationForId, hashStickerId, SUPERUSER_STICKER, type StickerId, type StickerEntry } from '@/lib/stickers';
 import { useMatrixEscaped, useMatrixEscapedAt, useStickers } from '@/hooks/useStickers';
@@ -30,28 +30,33 @@ import { cn } from '@/lib/utils';
 import { STICKER_TOKENS } from '@/lib/designTokens';
 import SuperuserBanner from '@/components/SuperuserBanner';
 import EscapeBanner from '@/components/matrix/EscapeBanner';
+import './stickers.css';
+
+const ESCAPE_GLOW_SEEN_KEY = 'dhruv-escape-banner-seen-at';
 
 export default function StickerDrawerPage() {
   const { unlocked, total, unlockedAt, markAlbumSeen, hasSuperuser } = useStickers();
   const hasEscaped = useMatrixEscaped();
   const escapedAt = useMatrixEscapedAt();
-  const announcedSuperuserRef = useRef(false);
-  // Fresh-reveal glow: show the pulsing ring once when the user lands on the
-  // /stickers page while the escape flag is still "fresh" (no prior album
-  // visit since the escape). Once the album is marked seen (the effect
-  // below), the glow doesn't retrigger on subsequent mounts.
+  // Fresh-reveal glow: show the pulsing ring once when the user first visits
+  // /stickers after escaping, keyed on the escape timestamp so revisits stay calm.
   const [escapeGlow, setEscapeGlow] = useState<boolean>(false);
   useEffect(() => {
     if (!hasEscaped) return;
-    // The `markAlbumSeen()` in the mount effect below will flush; fire the
-    // glow only on the first mount after hasEscaped becomes true.
+    const marker = String(escapedAt || 1);
+    try {
+      if (window.localStorage.getItem(ESCAPE_GLOW_SEEN_KEY) === marker) return;
+      window.localStorage.setItem(ESCAPE_GLOW_SEEN_KEY, marker);
+    } catch {
+      /* ignore storage errors in restricted contexts */
+    }
     const showTimer = window.setTimeout(() => setEscapeGlow(true), 0);
     const hideTimer = window.setTimeout(() => setEscapeGlow(false), 2600);
     return () => {
       window.clearTimeout(showTimer);
       window.clearTimeout(hideTimer);
     };
-  }, [hasEscaped]);
+  }, [hasEscaped, escapedAt]);
 
   // Mark album seen on mount so the glance badge stops pulsing.
   useEffect(() => {
@@ -87,13 +92,6 @@ export default function StickerDrawerPage() {
   } else {
     caption = `${total - unlockedCount} still waiting to be found ~`;
   }
-
-  // Announce superuser to screen readers the first time it appears.
-  useEffect(() => {
-    if (hasSuperuser && !announcedSuperuserRef.current) {
-      announcedSuperuserRef.current = true;
-    }
-  }, [hasSuperuser]);
 
   return (
     <div className="min-h-full pt-2 pb-8 px-4 md:px-8 relative z-10">
@@ -234,16 +232,13 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
     [rotate, floatDuration, floatDelay, entranceDelay],
   );
 
-  const isSuperuser = sticker.id === 'superuser';
   return (
     <article
       data-tilt-3d={unlocked ? 'foil' : undefined}
       className={cn(
-        'group relative border-2 border-dashed border-[var(--c-grid)]/30 rounded-sm shadow-md p-4 pt-6 flex flex-col items-center text-center font-hand overflow-visible',
+        'group relative border-2 border-dashed border-[var(--c-grid)]/30 rounded-sm shadow-md p-4 pt-6 flex flex-col items-center text-center font-hand overflow-visible bg-[var(--c-paper)]',
         'sticker-card',
         unlocked ? 'sticker-card--unlocked' : 'sticker-card--locked',
-        isSuperuser && unlocked && 'sticker-card--superuser',
-        !isSuperuser && 'bg-[var(--c-paper)]',
       )}
       style={cardStyle}
       aria-label={unlocked ? sticker.label : 'Locked sticker — keep exploring'}

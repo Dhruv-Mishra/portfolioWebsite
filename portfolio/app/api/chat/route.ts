@@ -1,6 +1,5 @@
 // app/api/chat/route.ts — Server-side proxy for LLM API (keeps API key secret)
 import OpenAI from 'openai';
-import Groq from 'groq-sdk';
 import { NextRequest } from 'next/server';
 import { getActionFallbackReply, type ActionExecution } from '@/lib/actions';
 import { resolveAcceptedOffer, resolveChatIntent } from '@/lib/chatActionRouter';
@@ -596,44 +595,42 @@ async function callProvider(
   const toolParams = useTools ? { tools: CHAT_TOOLS, tool_choice: 'auto' as const } : {};
 
   try {
-    let completion: CompletionOutput;
-
-    if (provider.kind === 'groq') {
-      const groq = new Groq({ apiKey: provider.apiKey, maxRetries: 0 });
-      const params = {
-        model: provider.model,
-        messages: messages as Groq.Chat.Completions.ChatCompletionMessageParam[],
-        temperature: provider.sampling.temperature,
-        ...(provider.sampling.topP !== undefined ? { top_p: provider.sampling.topP } : {}),
-        ...(provider.sampling.maxCompletionTokens !== undefined ? { max_completion_tokens: provider.sampling.maxCompletionTokens } : {}),
-        ...provider.sampling.extraBody,
-        ...(toolParams as { tools?: Groq.Chat.Completions.ChatCompletionTool[]; tool_choice?: 'auto' }),
-      };
-      completion = stream
-        ? await readCompletionStream(await groq.chat.completions.create({ ...params, stream: true }, { signal }), signal, onDelta, provider.reasoningPreamble)
-        : readCompletionMessage((await groq.chat.completions.create({ ...params, stream: false }, { signal })).choices?.[0]?.message);
-    } else {
-      const collapsedMessages = provider.acceptsSystemMessages === false
+    const providerMessages = provider.kind === 'groq'
+      ? messages
+      : provider.acceptsSystemMessages === false
         ? foldSystemMessagesIntoFirstUser(messages)
         : collapseLeadingSystemMessages(messages);
-      const client = createProviderClient(provider);
-      const reasoning = provider.sampling.reasoning?.[useTools ? 'tools' : 'plain'];
-      // The hidden trace and its forced closing cue count against max_tokens too.
-      const reasoningTokens = reasoning ? reasoning.tokens + 16 : 0;
-      const params = {
-        model: provider.model,
-        messages: collapsedMessages,
-        temperature: provider.sampling.temperature,
-        ...(provider.sampling.topP !== undefined ? { top_p: provider.sampling.topP } : {}),
-        ...(provider.sampling.maxTokens !== undefined ? { max_tokens: provider.sampling.maxTokens + reasoningTokens } : {}),
-        ...provider.sampling.extraBody,
-        ...(reasoning ? { reasoning_budget_tokens: reasoning.tokens, reasoning_budget_message: reasoning.message } : {}),
-        ...toolParams,
-      };
-      completion = stream
-        ? await readCompletionStream(await client.chat.completions.create({ ...params, stream: true }, { signal }), signal, onDelta, provider.reasoningPreamble)
-        : readCompletionMessage((await client.chat.completions.create({ ...params, stream: false }, { signal })).choices?.[0]?.message);
-    }
+    const client = createProviderClient(provider);
+    const reasoning = provider.sampling.reasoning?.[useTools ? 'tools' : 'plain'];
+    // The hidden trace and its forced closing cue count against max_tokens too.
+    const reasoningTokens = reasoning ? reasoning.tokens + 16 : 0;
+    const params = {
+      model: provider.model,
+      messages: providerMessages,
+      temperature: provider.sampling.temperature,
+      ...(provider.sampling.topP !== undefined ? { top_p: provider.sampling.topP } : {}),
+      ...(provider.sampling.maxCompletionTokens !== undefined ? { max_completion_tokens: provider.sampling.maxCompletionTokens } : {}),
+      ...(provider.sampling.maxTokens !== undefined ? { max_tokens: provider.sampling.maxTokens + reasoningTokens } : {}),
+      ...provider.sampling.extraBody,
+      ...(reasoning ? { reasoning_budget_tokens: reasoning.tokens, reasoning_budget_message: reasoning.message } : {}),
+      ...toolParams,
+    };
+    const completion: CompletionOutput = stream
+      ? await readCompletionStream(
+          await client.chat.completions.create(
+            { ...params, stream: true } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+            { signal },
+          ),
+          signal,
+          onDelta,
+          provider.reasoningPreamble,
+        )
+      : readCompletionMessage(
+          (await client.chat.completions.create(
+            { ...params, stream: false } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
+            { signal },
+          )).choices?.[0]?.message,
+        );
 
     const rawReply = stripThinkTags(completion.text);
     const action = useTools && completion.toolCalls.length > 0 ? toolCallsToAction(completion.toolCalls) : null;

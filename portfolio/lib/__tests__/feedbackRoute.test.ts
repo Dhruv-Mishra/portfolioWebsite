@@ -69,6 +69,11 @@ describe('feedback validation', () => {
 describe('feedback deadline covers response bodies', () => {
   it.each([true, false])('keeps the abort timer through the %s-success response body', async (ok) => {
     vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Aborted', 'TimeoutError')), ms);
+      return controller.signal;
+    });
     let bodyStarted!: () => void;
     const started = new Promise<void>((resolve) => { bodyStarted = resolve; });
     fetchMock.mockImplementation(async (_url, init) => {

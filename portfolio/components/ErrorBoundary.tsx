@@ -17,7 +17,7 @@ function ErrorBoundaryHomeButton() {
     <button
       type="button"
       onClick={() => window.location.assign(new URL('/', window.location.href).href)}
-      className="px-6 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors transform hover:rotate-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300"
+      className="px-6 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors transform hover:rotate-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
     >
       Go Back Home
     </button>
@@ -49,14 +49,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-paper">
           <div
-            className="max-w-md w-full bg-note-paper p-8 rounded-lg shadow-xl -rotate-1 animate-page-sheet"
+            className="max-w-md w-full bg-note-paper border border-[var(--c-ink)]/15 p-8 rounded-lg shadow-xl -rotate-1 animate-page-sheet"
           >
             <div className="text-center">
-              <div className="text-6xl mb-4">⚠️</div>
-              <h1 className="text-3xl font-hand font-bold text-gray-900 mb-4">
+              <div className="text-6xl mb-4" aria-hidden="true">⚠️</div>
+              <h1 className="text-3xl font-hand font-bold text-[var(--c-heading)] mb-4">
                 Oops! Something went wrong
               </h1>
-              <p className="text-lg font-hand text-gray-700 mb-6">
+              <p className="text-lg font-hand text-[var(--c-ink)]/80 mb-6">
                 Don&apos;t worry, it&apos;s not your fault. The system encountered an unexpected error.
               </p>
               {process.env.NODE_ENV === 'development' && this.state.error && (

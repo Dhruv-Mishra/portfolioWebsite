@@ -21,7 +21,9 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { Z_INDEX } from '@/lib/designTokens';
 import {
   spawnParticle,
   stepParticle,
@@ -85,8 +87,10 @@ function drawSpeck(ctx: CanvasRenderingContext2D, p: Particle, alpha: number): v
 export default function DiscoSparkleCanvas(): React.ReactElement | null {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isMobile = useIsMobile();
+  const reducedMotion = useEffectiveReducedMotion();
 
   useEffect(() => {
+    if (reducedMotion) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -127,15 +131,11 @@ export default function DiscoSparkleCanvas(): React.ReactElement | null {
     let rafId = 0;
     let lastTs = performance.now();
     let running = true;
-    let paused = false;
 
     const frame = (ts: number): void => {
-      if (!running) return;
-      if (paused) {
-        lastTs = ts;
-        rafId = requestAnimationFrame(frame);
-        return;
-      }
+      rafId = 0;
+      if (!running || document.visibilityState === 'hidden') return;
+
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
       if (resizePending) {
@@ -160,25 +160,44 @@ export default function DiscoSparkleCanvas(): React.ReactElement | null {
         else if (p.kind === 'confetti') drawConfetti(ctx, p, alpha);
         else drawSpeck(ctx, p, alpha);
       }
+      if (running) {
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+
+    const startLoop = (): void => {
+      if (!running || rafId !== 0 || document.visibilityState === 'hidden') return;
+      lastTs = performance.now();
       rafId = requestAnimationFrame(frame);
     };
-    rafId = requestAnimationFrame(frame);
+
+    const stopLoop = (): void => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    startLoop();
 
     const onVisibility = (): void => {
-      paused = document.visibilityState === 'hidden';
-      if (!paused) {
-        lastTs = performance.now();
+      if (document.visibilityState === 'hidden') {
+        stopLoop();
+      } else {
+        startLoop();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       running = false;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isMobile]);
+  }, [isMobile, reducedMotion]);
+
+  if (reducedMotion) return null;
 
   return (
     <canvas
@@ -199,7 +218,7 @@ export default function DiscoSparkleCanvas(): React.ReactElement | null {
         width: '100dvw',
         height: '100dvh',
         pointerEvents: 'none',
-        zIndex: 1,
+        zIndex: Z_INDEX.texture,
         // `mix-blend-mode: screen` forces a full-viewport composite pass every
         // frame. Desktop GPUs breeze through this; on mobile it was one of the
         // worst offenders. Particles already use per-pixel alpha via

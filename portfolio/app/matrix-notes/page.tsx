@@ -7,6 +7,7 @@ import {
   MATRIX_NOTES_ACCESS_COOKIE,
   verifyMatrixNotesAccessToken,
 } from '@/lib/matrixNotesAccess.server';
+import './matrix-notes.css';
 
 export const dynamic = 'force-dynamic';
 

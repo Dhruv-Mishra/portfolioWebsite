@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { gzipSync } from 'node:zlib';
 
 const TTS_GZIP_METADATA_OVERHEAD_BYTES = 64;

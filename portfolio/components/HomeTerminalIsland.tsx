@@ -52,8 +52,15 @@ function useNearViewport(): [Ref<HTMLDivElement>, boolean] {
     window.addEventListener("voice-mode:change", showDuringCall);
 
     let idleTimer: number | undefined;
+    let idleCallbackId: number | undefined;
     const showWhenIdle = () => {
-      idleTimer = window.setTimeout(() => window.requestIdleCallback?.(show) ?? show(), IDLE_MOUNT_DELAY_MS);
+      idleTimer = window.setTimeout(() => {
+        if (typeof window.requestIdleCallback === "function") {
+          idleCallbackId = window.requestIdleCallback(show);
+        } else {
+          show();
+        }
+      }, IDLE_MOUNT_DELAY_MS);
     };
     if (document.readyState === "complete") showWhenIdle();
     else window.addEventListener("load", showWhenIdle, { once: true });
@@ -64,6 +71,7 @@ function useNearViewport(): [Ref<HTMLDivElement>, boolean] {
       window.removeEventListener("voice-mode:change", showDuringCall);
       window.removeEventListener("load", showWhenIdle);
       window.clearTimeout(idleTimer);
+      if (idleCallbackId !== undefined) window.cancelIdleCallback?.(idleCallbackId);
     };
   }, [near]);
 

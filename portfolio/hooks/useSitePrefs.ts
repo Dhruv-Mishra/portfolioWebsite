@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { PAPER_STOCK_ORDER } from '@/lib/designTokens';
 import { LOOK_KEYS, isLookKey, isLookValue, type LookPrefs } from '@/lib/lookPrefs';
 import {
@@ -123,7 +123,8 @@ export function getSitePrefsSnapshot(): SitePrefs {
 }
 
 export function useSitePrefs(): SitePrefs {
-  return toSitePrefs(useAdminPrefs());
+  const adminPrefs = useAdminPrefs();
+  return useMemo(() => toSitePrefs(adminPrefs), [adminPrefs]);
 }
 
 export interface UseSitePrefsApi {
@@ -139,5 +140,5 @@ export function useSitePrefsApi(): UseSitePrefsApi {
     },
     [],
   );
-  return { prefs, setPref };
+  return useMemo(() => ({ prefs, setPref }), [prefs, setPref]);
 }

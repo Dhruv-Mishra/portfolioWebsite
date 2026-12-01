@@ -695,6 +695,9 @@ html {
 
 html[data-route-pending] [data-route-scroll-content] {
   visibility: hidden;
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
 }
 
 html[data-route-pending] [data-route-loading-placeholder] {
@@ -719,13 +722,6 @@ html[data-route-pending] [data-route-loading-placeholder] {
     opacity: 1;
     transform: translateY(0) rotate(var(--note-rotate-end, 0deg));
   }
-}
-
-/* Sticker lavender family (others borrowed from existing tokens) */
-:root {
-}
-
-.dark {
 }
 
 .animate-wall-note-in {
@@ -852,170 +848,11 @@ html[data-matrix] [data-mobile-social-frame] {
 
 /* Voice stage orb/veil styles live in components/voice/voice-stage.css (loaded lazily with VoiceStage). */
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Sticker album — pure-CSS idle float + entrance.
-   Replaces the 12 framer-motion `repeat: Infinity` animations that were
-   keeping rAF awake forever. Uses transform-only keyframes so the work is
-   done on the compositor (no layout / paint per frame).
-   ─────────────────────────────────────────────────────────────────────── */
-
-@keyframes sticker-float {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--card-rotate, 0deg));
-  }
-
-  50% {
-    transform: translateY(-1.5px) rotate(var(--card-rotate, 0deg));
-  }
-}
-
-@keyframes sticker-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) rotate(var(--card-rotate, 0deg));
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) rotate(var(--card-rotate, 0deg));
-  }
-}
-
-@keyframes sticker-wobble {
-
-  0%,
-  100% {
-    transform: rotate(var(--card-rotate, 0deg));
-  }
-
-  25% {
-    transform: rotate(calc(var(--card-rotate, 0deg) + 6deg));
-  }
-
-  75% {
-    transform: rotate(calc(var(--card-rotate, 0deg) - 6deg));
-  }
-}
-
-/* Base card — holds the static rotation token + entrance.
-   Unlocked variant adds the infinite idle float on top. */
-.sticker-card {
-  transform: rotate(var(--card-rotate, 0deg));
-  animation: sticker-card-in 0.3s ease-out both;
-  animation-delay: var(--card-entrance-delay, 0s);
-}
-
-.sticker-card--unlocked {
-  animation:
-    sticker-card-in 0.3s ease-out both,
-    sticker-float var(--card-float-dur, 3.4s) ease-in-out infinite;
-  animation-delay: var(--card-entrance-delay, 0s), var(--card-float-delay, 0s);
-  /* fill-mode per animation: entrance keeps final frame, float runs normally. */
-  animation-fill-mode: both, none;
-}
-
-/* Hover — unlocked card straightens + scales (matches old framer spring target).
-   Only promote to its own compositor layer on hover so we don't burn 12 GPU
-   layers while idle. Idle float already animates transform which implicitly
-   composites during its run; this keeps the steady-state layer count low. */
-@media (hover: hover) and (pointer: fine) {
-  .sticker-card--unlocked:hover {
-    animation: none;
-    transform: perspective(700px) translateY(-4px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) rotate(0deg) scale(1.045);
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-  }
-
-  .sticker-card--locked:hover {
-    animation: sticker-card-in 0.3s ease-out both, sticker-wobble 400ms ease-in-out;
-    animation-delay: var(--card-entrance-delay, 0s), 0s;
-    will-change: transform;
-  }
-}
+/* Sticker album & escape-banner styles live in app/stickers/stickers.css (loaded on /stickers). */
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Superuser (hidden gold) sticker — shimmer highlight.
-   The card itself uses the existing .sticker-card rules; superuser-specific
-   visual treatment lives here. `.sticker-card--superuser` sits on the card
-   along with `.sticker-card--unlocked`, layering a moving light streak on
-   top via a pseudo-element with mix-blend-mode.
-   ─────────────────────────────────────────────────────────────────────── */
-.sticker-card--superuser {
-  position: relative;
-  /* Warm metallic bg for the CARD so the sticker stands apart from cream
-     paper behind it. Use gradient + subtle golden glow shadow. */
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 40%, #fcd34d 100%);
-  border-color: rgba(217, 119, 6, 0.55);
-  box-shadow:
-    0 0 0 1px rgba(217, 119, 6, 0.25),
-    0 4px 16px -4px rgba(245, 158, 11, 0.45),
-    0 2px 6px rgba(0, 0, 0, 0.12);
-}
-
-.dark .sticker-card--superuser {
-  background: linear-gradient(135deg, #44340a 0%, #6b4f15 45%, #9a6f1a 100%);
-  border-color: rgba(251, 191, 36, 0.45);
-  box-shadow:
-    0 0 0 1px rgba(251, 191, 36, 0.2),
-    0 4px 20px -4px rgba(251, 191, 36, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.4);
-}
-
-.sticker-card--superuser::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  /* Slim diagonal light streak; slides right via background-position. */
-  background: linear-gradient(120deg,
-      transparent 30%,
-      rgba(255, 255, 255, 0.55) 45%,
-      rgba(255, 255, 255, 0.85) 50%,
-      rgba(255, 255, 255, 0.55) 55%,
-      transparent 70%);
-  background-size: 240% 100%;
-  background-position: 100% 0;
-  mix-blend-mode: overlay;
-  animation: superuser-shimmer 4.5s linear infinite;
-  animation-delay: 0.8s;
-  border-radius: inherit;
-}
-
-.dark .sticker-card--superuser::after {
-  mix-blend-mode: screen;
-}
-
-@keyframes superuser-shimmer {
-  0% {
-    background-position: 100% 0;
-    opacity: 0;
-  }
-
-  8% {
-    opacity: 0.9;
-  }
-
-  50% {
-    background-position: -100% 0;
-    opacity: 0.9;
-  }
-
-  58% {
-    opacity: 0;
-  }
-
-  100% {
-    background-position: -100% 0;
-    opacity: 0;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Superuser Banner — premium foil hero card on /stickers. Separate from
-   .sticker-card--superuser (which is the grid-cell tile, now retired).
-   The banner is taller, wider, and commands top placement above the grid.
+   Superuser Banner — premium foil hero card shared by /stickers and the
+   sitewide SuperuserToast reveal overlay.
    ─────────────────────────────────────────────────────────────────────── */
 .superuser-banner__card {
   position: relative;
@@ -1217,237 +1054,9 @@ html[data-matrix] [data-mobile-social-frame] {
   --superuser-toast-backdrop: rgba(0, 0, 0, 0.6);
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Escape-the-Matrix banner — the premium badge shown above the sticker
-   grid once the user has clicked ESCAPE THE MATRIX inside the overlay.
-   The sudo/superuser banner is gold-foil for "earned root"; this banner
-   is iridescent emerald-on-black for "saw the other side" — visually
-   distinct and (per the task brief) MORE prominent than the sudo badge.
-
-   Treatment:
-     - Emerald-to-cyan gradient frame, black core with a matrix character
-       grid etched lightly into the card body.
-     - Animated diagonal "signal sweep" shimmer that crosses the card.
-     - A pulsing ring of emerald glow on fresh reveal.
-   ─────────────────────────────────────────────────────────────────────── */
-.escape-banner__card {
-  position: relative;
-  isolation: isolate;
-  background:
-    linear-gradient(145deg, #031912 0%, #052e23 40%, #04251a 70%, #021b12 100%);
-  color: #d1fae5;
-  border-color: rgba(16, 185, 129, 0.55);
-  box-shadow:
-    0 0 0 1px rgba(16, 185, 129, 0.35),
-    0 14px 40px -14px rgba(16, 185, 129, 0.5),
-    0 4px 14px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(110, 231, 183, 0.18);
-}
-
-.dark .escape-banner__card {
-  background:
-    linear-gradient(145deg, #020d08 0%, #032016 40%, #03180f 70%, #020a07 100%);
-  color: #a7f3d0;
-  border-color: rgba(110, 231, 183, 0.6);
-  box-shadow:
-    0 0 0 1px rgba(16, 185, 129, 0.4),
-    0 16px 48px -18px rgba(16, 185, 129, 0.55),
-    0 4px 14px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 rgba(167, 243, 208, 0.1);
-}
-
-/* Decorative glyph-grid etched into the card body at low alpha. Uses
-   `repeating-linear-gradient` so it costs zero image bytes. Sits under
-   the content (z-index: 0) and is pointer-events: none. */
-.escape-banner__card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg,
-      rgba(16, 185, 129, 0.04) 0px,
-      rgba(16, 185, 129, 0.04) 2px,
-      transparent 2px,
-      transparent 6px);
-  opacity: 0.55;
-  z-index: 0;
-}
-
-.escape-banner__card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(120deg,
-      transparent 30%,
-      rgba(110, 231, 183, 0.18) 48%,
-      rgba(110, 231, 183, 0.38) 50%,
-      rgba(110, 231, 183, 0.18) 52%,
-      transparent 70%);
-  background-size: 280% 100%;
-  background-position: 100% 0;
-  mix-blend-mode: screen;
-  animation: escape-banner-sweep 7.2s linear infinite;
-  animation-delay: 0.8s;
-  border-radius: inherit;
-  z-index: 5;
-}
-
-@keyframes escape-banner-sweep {
-  0% {
-    background-position: 100% 0;
-    opacity: 0;
-  }
-
-  8% {
-    opacity: 1;
-  }
-
-  55% {
-    background-position: -100% 0;
-    opacity: 1;
-  }
-
-  65% {
-    opacity: 0;
-  }
-
-  100% {
-    background-position: -100% 0;
-    opacity: 0;
-  }
-}
-
-.escape-banner__tag {
-  color: rgba(167, 243, 208, 0.85);
-  letter-spacing: 0.28em;
-}
-
-.escape-banner__label {
-  background: linear-gradient(180deg, #a7f3d0 0%, #34d399 60%, #10b981 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  text-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
-}
-
-.escape-banner__flavor {
-  color: rgba(167, 243, 208, 0.82);
-}
-
-.escape-banner__timestamp {
-  color: rgba(110, 231, 183, 0.6);
-}
-
-/* Glow pulse ring — only rendered when `showGlow` is true. */
-.escape-banner__glow {
-  z-index: 1;
-  border-radius: inherit;
-  box-shadow:
-    0 0 0 0 rgba(16, 185, 129, 0.9),
-    0 0 0 0 rgba(110, 231, 183, 0.6);
-  animation: escape-banner-glow 2.2s ease-out both;
-}
-
-@keyframes escape-banner-glow {
-  0% {
-    box-shadow:
-      0 0 0 0 rgba(16, 185, 129, 0.9),
-      0 0 0 0 rgba(110, 231, 183, 0.6);
-  }
-
-  60% {
-    box-shadow:
-      0 0 0 32px rgba(16, 185, 129, 0),
-      0 0 0 16px rgba(110, 231, 183, 0);
-  }
-
-  100% {
-    box-shadow:
-      0 0 0 32px rgba(16, 185, 129, 0),
-      0 0 0 16px rgba(110, 231, 183, 0);
-  }
-}
-
-/* Medal area gets a subtle floating idle, matching the superuser idiom. */
-.escape-banner__medal {
-  animation: escape-banner-float 3.6s ease-in-out infinite;
-}
-
-@keyframes escape-banner-float {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-
-  50% {
-    transform: translateY(-3px) rotate(-1.5deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) .escape-banner__glow {
-    animation: none;
-  }
-
-  html:not([data-motion="full"]) .escape-banner__medal {
-    animation: none;
-  }
-
-  html:not([data-motion="full"]) .escape-banner__card::after {
-    animation: none;
-  }
-}
-
-/* Matrix note card entrance — used on /matrix-notes. Kept separate from
-   the guestbook wall animation so the two walls feel distinct. */
-@keyframes matrix-note-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes matrix-note-reduced-in {
-  from {
-    opacity: 0;
-    transform: none;
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) [data-matrix-note] {
-    animation-name: matrix-note-reduced-in !important;
-  }
-}
-
-html[data-motion="reduced"] [data-matrix-note] {
-  animation-name: matrix-note-reduced-in !important;
-}
-
+/* Escape-the-Matrix banner styles live in app/stickers/stickers.css (loaded on /stickers). */
+/* Matrix notes wall styles live in app/matrix-notes/matrix-notes.css (loaded on /matrix-notes). */
 /* Disco theme styles live in components/disco.css (loaded lazily with DiscoMediaLayer). */
-
-/* Legacy shimmer guard. The shared contract at the end of this file now
-  settles every decorative disco loop for both motion preference paths. */
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) .sticker-card--superuser::after {
-    animation: none;
-    opacity: 0;
-  }
-}
 
 /* ─────────────────────────────────────────────────────────────────────────
    sudo rainbow — rainbow-underlines every link on the page when
@@ -1635,53 +1244,7 @@ html[data-sudo-rainbow="on"] a {
   }
 }
 
-/* Admin console — subtle digital-rain border glow on the main card. */
-.admin-console__frame {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-.admin-console__frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg,
-      rgba(16, 185, 129, 0.04) 0px,
-      rgba(16, 185, 129, 0.04) 2px,
-      transparent 2px,
-      transparent 6px);
-  opacity: 0.55;
-  z-index: 0;
-}
-
-.admin-console__title {
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-
-/* Experimental toggle — the "flagship" switch at the bottom of /admin gets a
-   pulsing emerald outer glow. Always animates — reduced motion override is
-   intentional, see note above. */
-@keyframes admin-experimental-pulse {
-
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45),
-      0 0 20px rgba(16, 185, 129, 0.22);
-  }
-
-  50% {
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.0),
-      0 0 32px rgba(16, 185, 129, 0.45);
-  }
-}
-
-.admin-toggle--experimental {
-  animation: admin-experimental-pulse 2.8s ease-in-out infinite;
-}
+/* Admin console styles live in app/admin/admin.css (loaded on /admin). */
 
 /* Chat bubble — red LLM response for "Only root should know that." */
 .matrix-chat-denied {
@@ -1765,7 +1328,6 @@ html:not([data-pref-tape="on"]) [data-tape-strip] {
 
 /* Sketch outlines — when disabled, dashed sketchbook outlines across cards,
    settings sections, badges, and buttons settle into clean solid drafting rules. */
-html:not([data-pref-sketch="on"]) .sticker-card,
 html:not([data-pref-sketch="on"]) .border-dashed {
   border-style: solid;
 }
@@ -1873,14 +1435,9 @@ html[data-reduced-motion] {
     .animate-wall-note-in,
     .animate-listening-bar,
     .terminal-cursor,
-    .sticker-card,
-    .sticker-card--superuser::after,
     .superuser-banner__glow,
     .superuser-banner__medal,
     .superuser-banner__card::after,
-    .escape-banner__glow,
-    .escape-banner__medal,
-    .escape-banner__card::after,
     [data-sticker-toast],
     [data-superuser-toast],
     [data-disco-motion],
@@ -1890,7 +1447,7 @@ html[data-reduced-motion] {
     transition-duration: 0.01ms !important;
   }
 
-  html[data-reduced-motion] :where(.animate-hero-title, .animate-social-link, .animate-page-sheet, .animate-theme-icon, .sketch-tooltip, .animate-wall-note-in, .sticker-card) {
+  html[data-reduced-motion] :where(.animate-hero-title, .animate-social-link, .animate-page-sheet, .animate-theme-icon, .sketch-tooltip, .animate-wall-note-in) {
     opacity: 1 !important;
   }
 
@@ -1904,10 +1461,6 @@ html[data-reduced-motion] {
 
   html[data-reduced-motion] .animate-wall-note-in {
     transform: translateY(0) rotate(var(--note-rotate-end, 0deg)) !important;
-  }
-
-  html[data-reduced-motion] .sticker-card {
-    transform: rotate(var(--card-rotate, 0deg)) !important;
   }
 
   html[data-reduced-motion] [data-hover-tilt] { transform: none !important; }

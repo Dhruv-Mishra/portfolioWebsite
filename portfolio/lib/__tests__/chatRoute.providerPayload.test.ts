@@ -59,16 +59,6 @@ vi.mock('@/lib/localAgentStatus.server', () => ({
   getLocalAgentStatus: getLocalAgentStatusMock,
 }));
 
-vi.mock('groq-sdk', () => ({
-  default: class GroqMock {
-    chat = {
-      completions: {
-        create: groqCreateMock,
-      },
-    };
-  },
-}));
-
 import { POST } from '@/app/api/chat/route';
 
 const GROQ_PROVIDER = {
@@ -146,6 +136,7 @@ describe('chat route provider payload mapping', () => {
     resolveChatIntentMock.mockReturnValue(null);
     getChatProvidersMock.mockReturnValue({ primary: GROQ_PROVIDER, fallbacks: [] });
     groqCreateMock.mockResolvedValue({ choices: [{ message: { content: 'provider reply' } }] });
+    createProviderClientMock.mockReturnValue({ chat: { completions: { create: groqCreateMock } } });
   });
 
   afterEach(() => {
@@ -273,9 +264,13 @@ describe('chat route provider payload mapping', () => {
     const fallbackCreateMock = vi.fn<GroqCreate>(async () => ({
       choices: [{ message: { content: 'fallback reply' } }],
     }));
-    createProviderClientMock.mockReturnValue({
-      chat: { completions: { create: fallbackCreateMock } },
-    });
+    createProviderClientMock.mockImplementation((provider: { label: string }) => ({
+      chat: {
+        completions: {
+          create: provider.label === GROQ_PROVIDER.label ? groqCreateMock : fallbackCreateMock,
+        },
+      },
+    }));
 
     const responsePromise = POST(createChatRequest());
     await vi.advanceTimersByTimeAsync(74_999);
@@ -307,7 +302,11 @@ describe('chat route provider payload mapping', () => {
     createProviderClientMock.mockImplementation((provider: { label: string }) => ({
       chat: {
         completions: {
-          create: provider.label === nvidiaFallback.label ? nvidiaCreateMock : legacyCreateMock,
+          create: provider.label === GROQ_PROVIDER.label
+            ? groqCreateMock
+            : provider.label === nvidiaFallback.label
+              ? nvidiaCreateMock
+              : legacyCreateMock,
         },
       },
     }));
@@ -331,17 +330,23 @@ describe('chat route provider payload mapping', () => {
     groqCreateMock.mockRejectedValue(new Error('Groq unavailable'));
 
     const nvidiaCreateMock = vi.fn(async () => createNvidiaStream('vision fallback reply'));
-    createProviderClientMock.mockReturnValue({
-      chat: { completions: { create: nvidiaCreateMock } },
-    });
+    createProviderClientMock.mockImplementation((provider: { label: string }) => ({
+      chat: {
+        completions: {
+          create: provider.label === NVIDIA_VISION_PROVIDER.label ? nvidiaCreateMock : groqCreateMock,
+        },
+      },
+    }));
 
     const response = await POST(createChatRequest(undefined, {
       model: 'minimax-m3.1-flash',
       image: { dataUrl: 'data:image/png;base64,aGVsbG8=' },
     }));
 
-    expect(createProviderClientMock).toHaveBeenCalledTimes(1);
+    expect(createProviderClientMock).toHaveBeenCalledTimes(2);
+    expect(createProviderClientMock).toHaveBeenCalledWith(GROQ_PROVIDER);
     expect(createProviderClientMock).toHaveBeenCalledWith(NVIDIA_VISION_PROVIDER);
+    expect(createProviderClientMock).not.toHaveBeenCalledWith(FALLBACK_PROVIDER);
     expect(nvidiaCreateMock).toHaveBeenCalledTimes(1);
     expect(response.headers.get('X-Chat-Fallback')).toBe('minimax-m3.1-flash');
     await expect(response.json()).resolves.toMatchObject({ reply: 'vision fallback reply.' });
@@ -710,7 +715,13 @@ describe('chat route provider payload mapping', () => {
           .mockRejectedValueOnce(Object.assign(new Error('schema unsupported'), { status: rejection }))
           .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: busy }));
         const fallbackCreate = vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { status: busy }));
-        createProviderClientMock.mockReturnValue({ chat: { completions: { create: fallbackCreate } } });
+        createProviderClientMock.mockImplementation((provider: { label: string }) => ({
+          chat: {
+            completions: {
+              create: provider.label === TOOL_PROVIDER.label ? groqCreateMock : fallbackCreate,
+            },
+          },
+        }));
 
         const response = await POST(actionRequest());
 
@@ -996,6 +1007,7 @@ describe('chat route streaming', () => {
     vi.clearAllMocks();
     resolveChatIntentMock.mockReturnValue(null);
     getChatProvidersMock.mockReturnValue({ primary: GROQ_PROVIDER, fallbacks: [] });
+    createProviderClientMock.mockReturnValue({ chat: { completions: { create: groqCreateMock } } });
   });
 
   it('streams sanitized deltas and finishes with the signed final reply', async () => {

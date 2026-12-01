@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useMemo } from 'react';
 import { LAYOUT_TOKENS, TIMING_TOKENS } from '@/lib/designTokens';
 
 // Pill position written directly to DOM via ref to avoid React re-renders on scroll.
 const PILL_HEIGHT_RATIO = LAYOUT_TOKENS.pillHeightRatio;
 const PILL_MIN_PX = LAYOUT_TOKENS.pillMinPx;
 
-const DEFAULT_PILL_STYLE = { opacity: 0, backgroundColor: 'var(--c-ink)', transition: 'opacity 0.3s' } as const;
+const DEFAULT_PILL_STYLE = { backgroundColor: 'var(--c-ink)', transition: 'opacity 0.3s' } as const;
 
 export default function PillScrollbar({
   scrollRef,
@@ -20,6 +20,7 @@ export default function PillScrollbar({
   const pillRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
 
   // Position the pill via direct DOM writes (no state, no re-render).
   // Uses rAF to coalesce rapid scroll events into a single layout read+write per frame.
@@ -62,6 +63,7 @@ export default function PillScrollbar({
     return () => {
       el.removeEventListener('scroll', updatePill);
       ro.disconnect();
+      dragCleanupRef.current?.();
       if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
@@ -69,40 +71,55 @@ export default function PillScrollbar({
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
-    draggingRef.current = true;
+    dragCleanupRef.current?.();
     const track = trackRef.current;
     const scrollEl = scrollRef.current;
     const pill = pillRef.current;
     if (!track || !scrollEl || !pill) return;
 
-    pill.style.opacity = '0.5';
     const trackRect = track.getBoundingClientRect();
     const pillH = Math.max(trackRect.height * PILL_HEIGHT_RATIO, PILL_MIN_PX);
+    const trackUsable = trackRect.height - pillH;
+    if (trackUsable <= 0) return;
+
+    draggingRef.current = true;
+    pill.style.opacity = '0.5';
     const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
 
     const move = (ev: PointerEvent) => {
       const y = ev.clientY - trackRect.top - pillH / 2;
-      const trackUsable = trackRect.height - pillH;
       scrollEl.scrollTop = Math.max(0, Math.min(1, y / trackUsable)) * maxScroll;
     };
 
-    const up = () => {
+    const cleanup = () => {
       draggingRef.current = false;
       document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointerup', endDrag);
+      document.removeEventListener('pointercancel', endDrag);
+      if (dragCleanupRef.current === cleanup) {
+        dragCleanupRef.current = null;
+      }
+    };
+
+    const endDrag = () => {
+      cleanup();
+      if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
       fadeTimerRef.current = setTimeout(() => {
         if (pillRef.current) pillRef.current.style.opacity = '0';
       }, TIMING_TOKENS.scrollbarFadeDelay);
     };
 
+    dragCleanupRef.current = cleanup;
     document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
     move(e.nativeEvent);
   }, [scrollRef]);
 
-  const pillStyle = color
-    ? { opacity: 0, backgroundColor: color, transition: 'opacity 0.3s' } as const
-    : DEFAULT_PILL_STYLE;
+  const pillStyle = useMemo(
+    () => (color ? { backgroundColor: color, transition: 'opacity 0.3s' } : DEFAULT_PILL_STYLE),
+    [color],
+  );
 
   return (
     <div
@@ -113,7 +130,7 @@ export default function PillScrollbar({
     >
       <div
         ref={pillRef}
-        className="absolute right-[3px] w-[var(--c-pill-w)] rounded-full"
+        className="absolute right-[3px] w-[var(--c-pill-w)] rounded-full opacity-0"
         style={pillStyle}
       />
     </div>

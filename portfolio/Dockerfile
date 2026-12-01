@@ -30,10 +30,11 @@ ENV NEXT_BUILD_ID=${NEXT_BUILD_ID} \
     NODE_OPTIONS=--max-old-space-size=4096
 
 COPY . .
-RUN if [ -n "${BROWSERSLIST_QUERY}" ]; then \
-            export BROWSERSLIST="${BROWSERSLIST_QUERY}"; \
-        fi; \
-        npm run build
+RUN --mount=type=cache,target=/app/.next/cache \
+    if [ -n "${BROWSERSLIST_QUERY}" ]; then \
+        export BROWSERSLIST="${BROWSERSLIST_QUERY}"; \
+    fi; \
+    npm run build
 
 RUN mkdir -p /app/standalone/.next /app/standalone/.deploy \
     && cp -r .next/standalone/. /app/standalone/ \

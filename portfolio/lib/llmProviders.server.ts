@@ -252,10 +252,18 @@ export function getSuggestionsProviders(): { primary: LLMProvider | null; fallba
   return { primary: nvidia, fallback: null, legacyFallback: null };
 }
 
+const providerClients = new Map<string, OpenAI>();
+
 export function createProviderClient(provider: LLMProvider): OpenAI {
-  return new OpenAI({
+  const key = `${provider.baseURL}::${provider.apiKey}`;
+  const cached = providerClients.get(key);
+  if (cached) return cached;
+
+  const client = new OpenAI({
     apiKey: provider.apiKey,
     baseURL: provider.baseURL,
     maxRetries: 0,
   });
+  providerClients.set(key, client);
+  return client;
 }

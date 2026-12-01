@@ -293,24 +293,29 @@ export const CURSOR_TRAIL = {
  * │  voice             10001   Native voice stage          │
  * │  matrixTransition  10000   Matrix escape / hint toast  │
  * │  matrixControls     9999   Matrix wake / escape buttons│
+ * │  tooltip            9999   Desktop hover/focus tooltip │
  * │  matrixSocial       9998   Mobile social in Matrix     │
  * │  matrixCanvas       9997   Matrix rain canvas          │
+ * │  toast               500   Sitewide reveal toasts      │
  * │  skipNav             200   Skip-to-content (focused)   │
  * │  modal               100   Full-screen modals (portal) │
  * │  nav                  50   Navigation, ThemeToggle     │
- * │  sidebar              40   SocialSidebar, FeedbackTab   │
- * │  binding              30   Stitched binding spine        │
- * │  crease               20   Crease / fold shadows         │
- * │  content              10   Main scrollable content       │
- * │  texture               1   Paper noise overlay           │
- * │  base                  0   Grid pattern, doodles         │
+ * │  sidebar              40   SocialSidebar, FeedbackTab  │
+ * │  binding              30   Stitched binding spine      │
+ * │  crease               20   Crease / fold shadows       │
+ * │  content              10   Main scrollable content     │
+ * │  discoSpotlights       2   Disco ambient spotlight layer│
+ * │  texture               1   Paper noise / sparkle layer │
+ * │  base                  0   Grid pattern, doodles       │
  * └────────────────────────────────────────────────────────┘
  */
 export const Z_INDEX = {
   /** Background grid pattern and doodle illustrations */
   base: 0,
-  /** Paper noise texture overlay */
+  /** Paper noise texture overlay and disco sparkle canvas */
   texture: 1,
+  /** Disco ambient spotlight beams — above sparkles, below content */
+  discoSpotlights: 2,
   /** Main scrollable content area */
   content: 10,
   /** Crease shadow near the binding spine */
@@ -325,12 +330,16 @@ export const Z_INDEX = {
   modal: 100,
   /** Skip-to-main-content link when focused */
   skipNav: 200,
+  /** Sitewide reveal toasts (e.g., SuperuserToast) — above modals and skipNav */
+  toast: 500,
   /** Full-screen matrix rain canvas overlay */
   matrixCanvas: 9997,
   /** Mobile social bar under matrix overlay — above canvas, below matrix controls */
   matrixSocial: 9998,
   /** Matrix UI buttons (WAKE UP, ESCAPE) */
   matrixControls: 9999,
+  /** Desktop hover/focus tooltip — portaled to document.body above overlays */
+  tooltip: 9999,
   /** Matrix escape transition and hint toast — below voice stage */
   matrixTransition: 10000,
   /** Native voice stage — above matrix, below the desktop context menu */

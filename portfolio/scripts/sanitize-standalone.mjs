@@ -4,8 +4,10 @@ import path from 'node:path';
 const standaloneDir = path.resolve('.next', 'standalone');
 const removablePaths = [
   path.join(standaloneDir, '.cache'),
+  path.join(standaloneDir, 'tmp'),
 ];
 const optionalNativePackageNames = new Set(['@img', 'onnxruntime-node', 'sharp']);
+const clientOnlyPackageNames = new Set(['@huggingface', 'onnxruntime-common', 'onnxruntime-web']);
 const nativeExtensions = new Set(['.dll', '.dylib', '.node', '.so']);
 
 async function removeOptionalNativePackageTrees(directory) {
@@ -17,7 +19,10 @@ async function removeOptionalNativePackageTrees(directory) {
     }
 
     const entryPath = path.join(directory, entry.name);
-    if (path.basename(directory) === 'node_modules' && optionalNativePackageNames.has(entry.name)) {
+    if (
+      path.basename(directory) === 'node_modules' &&
+      (optionalNativePackageNames.has(entry.name) || clientOnlyPackageNames.has(entry.name))
+    ) {
       await rm(entryPath, { force: true, recursive: true });
       continue;
     }

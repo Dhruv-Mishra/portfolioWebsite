@@ -38,6 +38,7 @@
 
 import { memo } from 'react';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { Z_INDEX } from '@/lib/designTokens';
 
 interface SpotProps {
   /** Unique token used to tune the per-spot keyframe. */
@@ -92,7 +93,7 @@ function DiscoSpotlights(): React.ReactElement {
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
-        zIndex: 2,
+        zIndex: Z_INDEX.discoSpotlights,
         // Screen blend on desktop for the maximum "club" additive-light feel;
         // normal compositing on mobile to spare the fill-rate (see header).
         mixBlendMode: isMobile ? 'normal' : 'screen',

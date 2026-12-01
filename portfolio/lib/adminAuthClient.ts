@@ -59,7 +59,7 @@ export async function unlockAdmin(
 }
 
 /** Clear the client-side sessionStorage mirror of the admin token. */
-export function clearAdminSession(): void {
+function clearAdminSession(): void {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(MATRIX_PUZZLE_KEYS.adminAuthToken);

@@ -155,7 +155,9 @@ export async function POST(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch {
-    return Response.json({ suggestions: [] });
+    return Response.json({ suggestions: [] }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
   } finally {
     clearTimeout(routeDeadlineTimeout);
   }

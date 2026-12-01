@@ -1222,6 +1222,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         {supportsImages ? (
           <input
             ref={fileInputRef}
+            id="chat-image-input"
+            name="chatImage"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             aria-label="Choose image to attach"
@@ -1279,6 +1281,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
               <div className="chat-field">
                 <textarea
                   ref={inputRef}
+                  id="chat-composer-input"
+                  name="chatMessage"
                   value={input}
                   onChange={handleInputChange}
                   onKeyDown={handleKeyDown}

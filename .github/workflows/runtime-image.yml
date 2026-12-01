@@ -116,6 +116,8 @@ jobs:
           tags: ${{ needs.resolve.outputs.image }}:${{ needs.resolve.outputs.tag }}-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=runtime-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=runtime-${{ matrix.arch }}
 
   merge:
     name: Publish runtime image

@@ -1,0 +1,47 @@
+/* Admin console — subtle digital-rain border glow on the main card. */
+.admin-console__frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.admin-console__frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg,
+      rgba(16, 185, 129, 0.04) 0px,
+      rgba(16, 185, 129, 0.04) 2px,
+      transparent 2px,
+      transparent 6px);
+  opacity: 0.55;
+  z-index: 0;
+}
+
+.admin-console__title {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Experimental toggle — the "flagship" switch at the bottom of /admin gets a
+   pulsing emerald outer glow. Always animates — reduced motion override is
+   intentional. */
+@keyframes admin-experimental-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45),
+      0 0 20px rgba(16, 185, 129, 0.22);
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.0),
+      0 0 32px rgba(16, 185, 129, 0.45);
+  }
+}
+
+.admin-toggle--experimental {
+  animation: admin-experimental-pulse 2.8s ease-in-out infinite;
+}

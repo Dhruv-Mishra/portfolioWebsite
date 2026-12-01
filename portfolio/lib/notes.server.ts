@@ -124,32 +124,25 @@ export async function createPendingNoteIssue({
     `_Submitted via portfolio website ${kind === 'matrix' ? 'matrix-notes' : 'guestbook'}_`,
   ].join('\n');
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GITHUB_API_TIMEOUT_MS);
+  const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': GITHUB_API_VERSION,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      title,
+      body: issueBody,
+      labels: [pendingLabel(kind)],
+    }),
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+  });
 
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': GITHUB_API_VERSION,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        title,
-        body: issueBody,
-        labels: [pendingLabel(kind)],
-      }),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => 'Unknown error');
-      throw new Error(`GitHub API error (${res.status}): ${errText}`);
-    }
-  } finally {
-    clearTimeout(timeoutId);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => 'Unknown error');
+    throw new Error(`GitHub API error (${res.status}): ${errText}`);
   }
 }
 
@@ -157,6 +150,10 @@ interface GitHubIssueSummary {
   number: number;
   body: string | null;
   created_at: string;
+}
+
+export interface GetApprovedNotesOptions {
+  cacheMode?: 'no-store' | 'revalidate';
 }
 
 /**
@@ -167,13 +164,17 @@ interface GitHubIssueSummary {
  * Throws on missing configuration or upstream failure so callers can distinguish
  * an unavailable wall from a successfully loaded empty one.
  */
-export async function getApprovedNotes(kind: NoteKind): Promise<GuestbookEntry[]> {
+export async function getApprovedNotes(
+  kind: NoteKind,
+  options: GetApprovedNotesOptions = {},
+): Promise<GuestbookEntry[]> {
   const repo = resolveNotesRepo(kind);
   const token = resolveNotesToken(kind);
   if (!repo || !token) throw new Error(`${kind} notes not configured`);
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GITHUB_API_TIMEOUT_MS);
+  const cacheInit: RequestInit = options.cacheMode === 'no-store'
+    ? { cache: 'no-store' }
+    : { next: { revalidate: 60 } };
 
   try {
     // One GitHub page (100 notes) is plenty for this small wall; upstream pagination can wait.
@@ -188,8 +189,8 @@ export async function getApprovedNotes(kind: NoteKind): Promise<GuestbookEntry[]
           'Accept': 'application/vnd.github+json',
           'X-GitHub-Api-Version': GITHUB_API_VERSION,
         },
-        signal: controller.signal,
-        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+        ...cacheInit,
       },
     );
 
@@ -210,7 +211,5 @@ export async function getApprovedNotes(kind: NoteKind): Promise<GuestbookEntry[]
   } catch (err) {
     console.error(`[${kind}] getApprovedNotes failed:`, err);
     throw err;
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

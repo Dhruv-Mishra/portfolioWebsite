@@ -68,7 +68,7 @@ jobs:
             CHAT_HTTP_CODE="000"
             CHAT_ELAPSED_SECONDS="unknown"
             CHAT_CURL_METRICS=""
-            if CHAT_CURL_METRICS="$(curl -sk --max-time 100 \
+            if CHAT_CURL_METRICS="$(curl -s --max-time 100 \
               -X POST -H "Accept: application/json" -H "Content-Type: application/json" \
               -H "Origin: https://${STAGING_DOMAIN}" -H "Referer: https://${STAGING_DOMAIN}/" -H "Sec-Fetch-Site: same-origin" \
               --data "$(jq -nc --arg model "$CHAT_MODEL" '{model: $model, messages: [{role: "user", content: "Scheduled model catalog audit. Please provide a brief acknowledgement."}]}')" \

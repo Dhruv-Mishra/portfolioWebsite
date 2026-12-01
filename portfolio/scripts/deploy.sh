@@ -1705,6 +1705,10 @@ WorkingDirectory=${DEPLOY_CURRENT_LINK}
 
 ExecStartPre=-${docker_bin} rm -f ${DOCKER_CONTAINER_NAME}
 ExecStart=${docker_bin} run --name ${DOCKER_CONTAINER_NAME} --rm --pull=never \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  --pids-limit=256 \
+  --oom-score-adj=500 \
   --env-file ${DEPLOY_ENV_FILE} \
   --env NODE_ENV=production \
   --env PORT=${NEXTJS_PORT} \
@@ -1812,10 +1816,10 @@ ensure_nginx_zones() {
 # Defined in http{} via conf.d/ auto-include.
 ZONES
         if [[ "${file_has_api}" == "true" ]] || [[ "${global_has_api}" != "true" ]]; then
-            printf '%s\n' 'limit_req_zone $binary_remote_addr zone=api:10m rate=30r/m;'
+            printf '%s\n' 'limit_req_zone $binary_remote_addr zone=api:10m rate=5r/s;'
         fi
         if [[ "${file_has_general}" == "true" ]] || [[ "${global_has_general}" != "true" ]]; then
-            printf '%s\n' 'limit_req_zone $binary_remote_addr zone=general:10m rate=120r/m;'
+            printf '%s\n' 'limit_req_zone $binary_remote_addr zone=general:10m rate=10r/s;'
         fi
     } > "${NGINX_ZONES_CONF}"
     chmod 644 "${NGINX_ZONES_CONF}"

@@ -27,6 +27,7 @@ interface CachedStatus {
 
 let cachedStatus: CachedStatus | null = null;
 let pendingStatus: Promise<LocalAgentStatus> | null = null;
+let lastForcedProbeAt = 0;
 
 const unavailableStatus = (): LocalAgentStatus => ({
   healthy: false,
@@ -95,19 +96,14 @@ export function deriveLocalAgentUrls(baseUrlValue: string): LocalAgentUrls {
   };
 }
 
-export function deriveLocalAgentStatusUrls(baseUrlValue: string): { healthUrl: string; modelsUrl: string } {
-  const { healthUrl, modelsUrl } = deriveLocalAgentUrls(baseUrlValue);
-  return { healthUrl, modelsUrl };
-}
-
 async function checkLocalAgentStatus(): Promise<LocalAgentStatus> {
   const baseUrlValue = process.env.LOCAL_AGENT_BASE_URL?.trim();
   const apiKey = process.env.LOCAL_AGENT_API_KEY?.trim();
   if (!baseUrlValue || !apiKey || apiKey.length > MAX_API_KEY_LENGTH) return unavailableStatus();
 
-  let urls: ReturnType<typeof deriveLocalAgentStatusUrls>;
+  let urls: LocalAgentUrls;
   try {
-    urls = deriveLocalAgentStatusUrls(baseUrlValue);
+    urls = deriveLocalAgentUrls(baseUrlValue);
   } catch {
     return unavailableStatus();
   }
@@ -138,13 +134,23 @@ async function checkLocalAgentStatus(): Promise<LocalAgentStatus> {
 }
 
 export async function getLocalAgentStatus(
-  options?: { force?: boolean },
+  options?: { force?: boolean; forceCooldownMs?: number },
 ): Promise<LocalAgentStatus> {
   const now = Date.now();
-  if (!options?.force && cachedStatus && cachedStatus.expiresAt > now) {
+  const withinForceCooldown = Boolean(
+    options?.force
+    && options.forceCooldownMs
+    && lastForcedProbeAt > 0
+    && now - lastForcedProbeAt < options.forceCooldownMs,
+  );
+  if ((!options?.force || withinForceCooldown) && cachedStatus && cachedStatus.expiresAt > now) {
     return cachedStatus.value;
   }
   if (pendingStatus) return pendingStatus;
+
+  if (options?.force) {
+    lastForcedProbeAt = now;
+  }
 
   const statusRequest = checkLocalAgentStatus().then((value) => {
     cachedStatus = { value, expiresAt: Date.now() + CACHE_TTL_MS };
@@ -167,4 +173,5 @@ export function getKnownLocalAgentStatus(): LocalAgentStatus | null {
 export function __resetLocalAgentStatusCacheForTest(): void {
   cachedStatus = null;
   pendingStatus = null;
+  lastForcedProbeAt = 0;
 }

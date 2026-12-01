@@ -225,8 +225,7 @@ export const STABLE_TOOL_SYSTEM_PROMPT: string = [IDENTITY_BLOCK, STYLE_BLOCK, G
 
 /**
  * Assemble the system prompt as two parts (stable prefix + conditional
- * suffix). Prefer this over {@link buildDhruvSystemPrompt} when calling an
- * upstream that supports prompt caching.
+ * suffix) for cache-friendly upstreams.
  */
 export async function buildDhruvSystemPromptParts(
   messages: readonly MessageShape[],
@@ -295,19 +294,6 @@ export async function buildDhruvSystemPromptParts(
     stable: [stable, ...(anchors?.text ? [`Relevant facts:\n${anchors.text}`] : []), ...localRules].join('\n\n'),
     conditional: conditionalSections.join('\n\n'),
   };
-}
-
-/**
- * Assemble the full system prompt for the chat turn as a single string.
- * Backwards-compatible wrapper around {@link buildDhruvSystemPromptParts}.
- * Prefer the parts-based API for cache-friendly upstreams (Groq).
- */
-export async function buildDhruvSystemPrompt(
-  messages: readonly MessageShape[],
-  options: BuildPromptOptions = {},
-): Promise<string> {
-  const { stable, conditional } = await buildDhruvSystemPromptParts(messages, options);
-  return conditional ? `${stable}\n\n${conditional}` : stable;
 }
 
 // ── Exports for tests ───────────────────────────────────────────────

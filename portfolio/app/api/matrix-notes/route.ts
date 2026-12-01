@@ -101,9 +101,9 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Message too long.' }, { status: 400 });
     }
     const message = rawMessage.trim();
-    if (!message || message.length < 5) {
+    if (!message || message.length < GUESTBOOK_LIMITS.minMessageLength) {
       return Response.json(
-        { error: 'Message must be at least 5 characters.' },
+        { error: `Message must be at least ${GUESTBOOK_LIMITS.minMessageLength} characters.` },
         { status: 400 },
       );
     }
@@ -121,6 +121,12 @@ export async function POST(request: NextRequest) {
     }
     const rawName = submittedName.trim();
     const name = rawName.replace(/\r?\n/g, ' ').replace(/^@+/, '').trim();
+    if (name && name.length < GUESTBOOK_LIMITS.minNameLength) {
+      return Response.json(
+        { error: `Name must be at least ${GUESTBOOK_LIMITS.minNameLength} characters, or leave it blank.` },
+        { status: 400 },
+      );
+    }
     if (name && URL_PATTERN.test(name)) {
       return Response.json(
         { error: 'Links are not allowed in matrix notes.' },
@@ -171,11 +177,14 @@ export async function GET(request: NextRequest) {
   // Env misconfig → return filler only. Better than a 500 that leaks the
   // route's existence.
   if (!repo || !token) {
-    return Response.json({ entries: [...MATRIX_FILLER_NOTES] } satisfies { entries: GuestbookEntry[] });
+    return Response.json(
+      { entries: [...MATRIX_FILLER_NOTES] } satisfies { entries: GuestbookEntry[] },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    );
   }
 
   // The seeded filler notes still make a wall when GitHub is unavailable.
-  const approved = await getApprovedNotes('matrix').catch(() => []);
+  const approved = await getApprovedNotes('matrix', { cacheMode: 'no-store' }).catch(() => []);
   // Merge + sort newest first. Filler IDs are negative so they never
   // collide with GitHub issue numbers.
   const entries = [...approved, ...MATRIX_FILLER_NOTES].sort((a, b) => {

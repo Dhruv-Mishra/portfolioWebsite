@@ -1,0 +1,35 @@
+/* Matrix note card entrance — used on /matrix-notes. Kept separate from
+   the guestbook wall animation so the two walls feel distinct. */
+@keyframes matrix-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes matrix-note-reduced-in {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) [data-matrix-note] {
+    animation-name: matrix-note-reduced-in !important;
+  }
+}
+
+html[data-motion="reduced"] [data-matrix-note] {
+  animation-name: matrix-note-reduced-in !important;
+}

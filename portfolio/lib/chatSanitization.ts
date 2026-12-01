@@ -1,4 +1,6 @@
-const TOOL_NAMES = [
+import { SITE_TOOL_NAMES } from '@/lib/siteTools';
+
+const LEGACY_TOOL_NAMES = [
   'navigate_internal',
   'open_known_link',
   'open_feedback_modal',
@@ -6,15 +8,23 @@ const TOOL_NAMES = [
   'switch_theme',
 ] as const;
 
+const TOOL_NAMES: readonly string[] = [...SITE_TOOL_NAMES, ...LEGACY_TOOL_NAMES];
+const TOOL_NAMES_PATTERN = TOOL_NAMES.join('|');
+
 const TRAILING_TOOL_ARTIFACT_PATTERNS = [
   /\n*```(?:json)?\s*[\s\S]*?"(?:name|parameters|arguments|tool_calls?)"[\s\S]*?```\s*$/i,
   /\n*\{[\s\S]*?"(?:name|parameters|arguments|tool_calls?)"[\s\S]*\}\s*$/i,
   /\n*(?:calling\s+tool|tool\s*call|function\s*call)[:\s-]*[\s\S]*$/i,
-  /\n*(?:navigate_internal|open_known_link|open_feedback_modal|open_project_modal|switch_theme)\b[\s\S]*$/i,
+  new RegExp(`\\n*(?:${TOOL_NAMES_PATTERN})\\b[\\s\\S]*$`, 'i'),
   // A tool call the provider failed to parse arrives as raw template text.
   /\s*<\/?tool_call>[\s\S]*$/i,
   /\n*[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\{[\s\S]*\}\s*\)\s*$/i,
 ] as const;
+
+const INLINE_TRAILING_ARTIFACT_PATTERN = new RegExp(
+  `\\s+(?:\\{\\s*"name"\\s*:|\`\`\`(?:json)?|calling\\s+tool|tool\\s*call|function\\s*call|(?:${TOOL_NAMES_PATTERN})\\b)`,
+  'i',
+);
 
 function normalizeComparableText(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -66,7 +76,7 @@ export function sanitizeAssistantReplyText(text: string): string {
     sanitized = next;
   }
 
-  const trailingArtifactIndex = sanitized.search(/\s+(?:\{\s*"name"\s*:|```(?:json)?|calling\s+tool|tool\s*call|function\s*call|navigate_internal|open_known_link|open_feedback_modal|open_project_modal|switch_theme)/i);
+  const trailingArtifactIndex = sanitized.search(INLINE_TRAILING_ARTIFACT_PATTERN);
   if (trailingArtifactIndex !== -1) {
     sanitized = sanitized.slice(0, trailingArtifactIndex).trimEnd();
   }

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetLocalAgentStatusCacheForTest,
   deriveLocalAgentUrls,
-  deriveLocalAgentStatusUrls,
   getLocalAgentStatus,
 } from '@/lib/localAgentStatus.server';
 import type { NextRequest } from 'next/server';
@@ -40,15 +39,6 @@ describe('local agent status', () => {
       providerBaseUrl: 'https://llm.example/llm/v1',
       healthUrl: 'https://llm.example/llm/health',
       modelsUrl: 'https://llm.example/llm/v1/models',
-    });
-
-    expect(deriveLocalAgentStatusUrls('https://llm.example')).toEqual({
-      healthUrl: 'https://llm.example/health',
-      modelsUrl: 'https://llm.example/v1/models',
-    });
-    expect(deriveLocalAgentStatusUrls('https://llm.example/v1/')).toEqual({
-      healthUrl: 'https://llm.example/health',
-      modelsUrl: 'https://llm.example/v1/models',
     });
   });
 

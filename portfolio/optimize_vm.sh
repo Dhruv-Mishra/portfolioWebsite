@@ -461,7 +461,7 @@ http {
     client_body_buffer_size 16k;
     client_header_buffer_size 1k;
     client_max_body_size 8m;
-    large_client_header_buffers 2 1k;
+    large_client_header_buffers 4 8k;
 
     # ── Open file cache ───────────────────────────────────────────────────
     open_file_cache max=1000 inactive=60s;
@@ -487,8 +487,6 @@ http {
         image/svg+xml
         font/ttf
         font/otf
-        font/woff
-        font/woff2
         application/vnd.ms-fontobject;
 
     # ── Rate limiting ────────────────────────────────────────────────────
@@ -496,7 +494,6 @@ http {
     # policy accepts the connection, so this key cannot be client-spoofed.
     limit_req_zone $binary_remote_addr zone=general:2m rate=10r/s;
     limit_req_zone $binary_remote_addr zone=api:2m rate=5r/s;
-    limit_conn_zone $binary_remote_addr zone=connlimit:2m;
 
     # ── Default server — reject unmatched hostnames ──────────────────────
     server {
@@ -535,8 +532,33 @@ if [ ! -f "$POLICY_UPDATER_SOURCE" ]; then
 fi
 sudo install -m 0700 -o root -g root "$POLICY_UPDATER_SOURCE" "$POLICY_UPDATER"
 sudo "$POLICY_UPDATER"
+cat << 'CF_POLICY_SERVICE' | sudo tee /etc/systemd/system/cloudflare-origin-policy.service > /dev/null
+[Unit]
+Description=Refresh Cloudflare origin firewall and nginx trust policy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ConditionFileIsExecutable=/usr/local/sbin/update-cloudflare-origin-policy
+ExecStart=/usr/local/sbin/update-cloudflare-origin-policy
+CF_POLICY_SERVICE
+cat << 'CF_POLICY_TIMER' | sudo tee /etc/systemd/system/cloudflare-origin-policy.timer > /dev/null
+[Unit]
+Description=Weekly refresh of Cloudflare origin firewall and nginx trust policy
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+CF_POLICY_TIMER
+sudo systemctl daemon-reload
+sudo systemctl enable --now cloudflare-origin-policy.timer
 echo "y" | sudo ufw enable
-echo "  ✓ UFW active (SSH + Cloudflare-only HTTP + HTTPS)"
+echo "  ✓ UFW active (SSH + Cloudflare-only HTTP + HTTPS) + weekly IP refresh timer"
 
 # ---------------------------------------------------------------------------
 # 10. LOGROTATE & /etc/deploy/ STRUCTURE

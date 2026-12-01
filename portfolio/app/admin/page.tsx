@@ -18,6 +18,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import nextDynamic from 'next/dynamic';
 import { ADMIN_COOKIE_NAME, verifyAdminToken } from '@/lib/adminAuth.server';
+import './admin.css';
 
 export const dynamic = 'force-dynamic';
 

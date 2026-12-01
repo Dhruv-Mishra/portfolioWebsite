@@ -80,6 +80,9 @@ export function verifyAdminToken(token: string | null | undefined): boolean {
   const parts = token.split('.');
   if (parts.length !== 2) return false;
   const [rawTs, providedSig] = parts;
+  if (!/^[0-9a-z]+$/.test(rawTs) || !/^[0-9a-f]{64}$/.test(providedSig)) {
+    return false;
+  }
 
   const issuedAt = parseInt(rawTs, 36);
   if (!Number.isFinite(issuedAt) || issuedAt <= 0) return false;

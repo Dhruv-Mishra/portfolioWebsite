@@ -64,6 +64,23 @@ function initBundle(): LoadedBundle {
 
 const LOADED = initBundle();
 
+const FACTS_BY_ID: ReadonlyMap<string, EmbeddedFact> = new Map(
+  LOADED.facts.map((fact) => [fact.id, fact]),
+);
+const FACTS_BY_SLUG: ReadonlyMap<ProjectSlug, EmbeddedFact> = new Map(
+  LOADED.facts.flatMap((fact) => (fact.slug ? [[fact.slug as ProjectSlug, fact]] : [])),
+);
+const SORTED_ANCHORS: readonly EmbeddedFact[] = LOADED.facts
+  .filter((fact) => fact.anchor)
+  .sort((left, right) => right.priority - left.priority || left.id.localeCompare(right.id));
+const PROJECT_MATCHERS = PROJECT_ACTIONS.map((project) => ({
+  slug: project.slug,
+  patterns: [
+    ...project.keywords.map((keyword) => new RegExp(keyword, 'i')),
+    new RegExp(`\\b${project.slug.replace(/-/g, '[-\\s]?')}\\b`, 'i'),
+  ],
+}));
+
 // ── Retrieval config ────────────────────────────────────────────────
 
 export interface RetrievalOptions {
@@ -247,19 +264,18 @@ const embedQueryCache = (() => {
 
 function findForcedFact(query: string): Fact | null {
   if (PC_SPECS_QUERY_PATTERN.test(query)) {
-    return LOADED.facts.find((fact) => fact.id === PC_BUILD_FACT_ID) ?? null;
+    return FACTS_BY_ID.get(PC_BUILD_FACT_ID) ?? null;
   }
 
-  const projectMatches = PROJECT_ACTIONS.filter((project) =>
-    project.keywords.some((keyword) => new RegExp(keyword, 'i').test(query))
-      || new RegExp(`\\b${project.slug.replace(/-/g, '[-\\s]?')}\\b`, 'i').test(query),
+  const projectMatches = PROJECT_MATCHERS.filter((matcher) =>
+    matcher.patterns.some((pattern) => pattern.test(query)),
   );
   if (projectMatches.length === 1) {
     return getFactBySlug(projectMatches[0].slug);
   }
 
   if (TERMINAL_OVERVIEW_QUERY_PATTERN.test(query) && !MATRIX_PUZZLE_QUERY_PATTERN.test(query)) {
-    return LOADED.facts.find((fact) => fact.id === TERMINAL_FACT_ID) ?? null;
+    return FACTS_BY_ID.get(TERMINAL_FACT_ID) ?? null;
   }
 
   return null;
@@ -315,11 +331,7 @@ export async function retrieveRelevantFacts(
   const limit = options.limit ?? DEFAULT_LIMIT;
   if (LOADED.facts.length === 0 || limit <= 0) return [];
 
-  const anchors = options.includeAnchors === false
-    ? []
-    : partitionFacts(LOADED.facts).anchors.sort((left, right) => (
-      right.priority - left.priority || left.id.localeCompare(right.id)
-    ));
+  const anchors = options.includeAnchors === false ? [] : SORTED_ANCHORS;
   const topicalLimit = Math.max(1, limit - anchors.length);
   let topical = await findTopicalFacts(query, options, topicalLimit);
   const contexts = typeof options.followUpContext === 'string' ? [options.followUpContext] : options.followUpContext ?? [];
@@ -345,19 +357,14 @@ let anchorFactContext: { text: string; count: number } | null = null;
 
 /** Anchor facts in their fixed retrieval order, formatted like {@link getRelevantFactContext}. */
 export function getAnchorFactContext(): { text: string; count: number } {
-  anchorFactContext ??= (() => {
-    const anchors = partitionFacts(LOADED.facts).anchors.sort((left, right) => (
-      right.priority - left.priority || left.id.localeCompare(right.id)
-    ));
-    return { text: anchors.map((fact) => `- ${fact.text}`).join('\n'), count: anchors.length };
-  })();
+  anchorFactContext ??= {
+    text: SORTED_ANCHORS.map((fact) => `- ${fact.text}`).join('\n'),
+    count: SORTED_ANCHORS.length,
+  };
   return anchorFactContext;
 }
 
 /** Lookup a fact by its project slug — powers chatActionRouter project-info replies. */
 export function getFactBySlug(slug: ProjectSlug): Fact | null {
-  for (const fact of LOADED.facts) {
-    if (fact.slug === slug) return fact;
-  }
-  return null;
+  return FACTS_BY_SLUG.get(slug) ?? null;
 }

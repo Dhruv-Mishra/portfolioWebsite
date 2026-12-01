@@ -70,7 +70,7 @@ env:
   PRODUCTION_LOCAL_AGENT_BASE_URL: https://llm.whoisdhruv.com/v1
   NODE_VERSION: '22'
   DEPLOY_MODE: image
-  DEPLOY_BROWSERSLIST: last 2 Chrome versions, last 2 Firefox versions, last 2 Safari versions, last 2 Edge versions
+  DEPLOY_BROWSERSLIST: last 2 Chrome versions, last 2 Firefox versions, last 2 Safari versions, last 2 Edge versions, last 2 iOS versions, last 2 ChromeAndroid versions
   # Suppress the anonymous telemetry banner from Next.js builds; we don't act
   # on it and it pollutes CI logs.
   NEXT_TELEMETRY_DISABLED: '1'
@@ -142,9 +142,16 @@ jobs:
       - name: Setup Node.js and dependencies
         uses: ./.github/actions/setup-portfolio
 
+      - name: Restore ESLint cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: portfolio/.eslintcache
+          key: ${{ runner.os }}-eslint-${{ hashFiles('portfolio/package-lock.json', 'portfolio/eslint.config.mjs') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-eslint-${{ hashFiles('portfolio/package-lock.json', 'portfolio/eslint.config.mjs') }}-
+
       - name: Lint
         working-directory: portfolio
-        run: npm run lint
+        run: npm run lint -- --cache --cache-location .eslintcache
 
       - name: Typecheck
         working-directory: portfolio
@@ -260,6 +267,8 @@ jobs:
             NEXT_BUILD_ID=${{ github.sha }}
             NEXT_EXTERNAL_TYPECHECK=1
             BROWSERSLIST_QUERY=${{ env.DEPLOY_BROWSERSLIST }}
+          cache-from: type=gha,scope=app-build
+          cache-to: type=gha,mode=max,scope=app-build
 
       - name: Verify Docker image platforms
         if: env.DEPLOY_MODE == 'image'

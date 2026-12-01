@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (limited) {
     return Response.json(
       { error: `Voice session is warming up. Try again in ${retryAfter}s.` },
-      { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+      { status: 429, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': String(retryAfter) } },
     );
   }
 
@@ -44,12 +44,14 @@ export async function POST(request: NextRequest) {
       lowNetwork: parsed.lowNetwork,
       signal: request.signal,
     });
-    return Response.json(session);
+    return Response.json(session, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (error) {
     console.error('[voice-session] mint failed', error);
     return Response.json(
       { error: 'Unable to start voice session.', code: 'mint-failed' },
-      { status: 503 },
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
     );
   }
 }

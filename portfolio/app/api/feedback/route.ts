@@ -117,9 +117,6 @@ export async function POST(request: NextRequest) {
     ].join('\n');
 
     // Create GitHub issue (with timeout to prevent hanging if GitHub API is slow)
-    const ghController = new AbortController();
-    const ghTimeout = setTimeout(() => ghController.abort(), GITHUB_API_TIMEOUT_MS);
-
     try {
       const ghResponse = await fetch(`https://api.github.com/repos/${repo}/issues`, {
         method: 'POST',
@@ -134,7 +131,7 @@ export async function POST(request: NextRequest) {
           body: issueBody,
           labels: [LABEL_MAP[body.category], 'website-feedback'],
         }),
-        signal: ghController.signal,
+        signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
       });
 
       if (!ghResponse.ok) {
@@ -158,8 +155,6 @@ export async function POST(request: NextRequest) {
         { error: 'Feedback service timed out. Please try again later.' },
         { status: 504 },
       );
-    } finally {
-      clearTimeout(ghTimeout);
     }
   } catch (err) {
     console.error('Feedback API error:', err);

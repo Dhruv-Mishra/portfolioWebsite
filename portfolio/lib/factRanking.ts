@@ -3,9 +3,16 @@ import type { Fact } from '@/lib/factTypes';
 
 type RankableFact = Pick<Fact, 'id' | 'text' | 'tags' | 'priority'>;
 
+interface NormalizedTag {
+  exact: string;
+  plural: string;
+  weight: number;
+}
+
 interface CorpusIndex {
   tokens: Set<string>[];
   factCounts: Map<string, number>;
+  normalizedTags: NormalizedTag[][];
 }
 
 // A body word only counts when it is this specific to the corpus; common words ("work", "built") never qualify.
@@ -60,7 +67,18 @@ function getCorpusIndex(facts: readonly RankableFact[]): CorpusIndex {
     for (const set of tokens) {
       for (const token of set) factCounts.set(token, (factCounts.get(token) ?? 0) + 1);
     }
-    index = { tokens, factCounts };
+    const normalizedTags = facts.map((fact) =>
+      fact.tags.flatMap((tag) => {
+        const phrase = toMatchText(tag).trim();
+        if (!phrase) return [];
+        return [{
+          exact: ` ${phrase} `,
+          plural: ` ${phrase}s `,
+          weight: 1 + phrase.split(' ').length,
+        }];
+      }),
+    );
+    index = { tokens, factCounts, normalizedTags };
     corpusIndexes.set(facts, index);
   }
   return index;
@@ -73,14 +91,13 @@ function getCorpusIndex(facts: readonly RankableFact[]): CorpusIndex {
 export function rankFactsByQuery<T extends RankableFact>(facts: readonly T[], query: string): Array<{ fact: T; score: number }> {
   const text = toMatchText(query);
   const queryTokens = contentTokens(query);
-  const { tokens, factCounts } = getCorpusIndex(facts);
+  const { tokens, factCounts, normalizedTags } = getCorpusIndex(facts);
 
   const scored = facts.map((fact, index) => {
     let score = 0;
-    for (const tag of fact.tags) {
-      const phrase = toMatchText(tag).trim();
-      if (phrase && (text.includes(` ${phrase} `) || text.includes(` ${phrase}s `))) {
-        score += 1 + phrase.split(' ').length;
+    for (const tag of normalizedTags[index]) {
+      if (text.includes(tag.exact) || text.includes(tag.plural)) {
+        score += tag.weight;
       }
     }
     for (const token of queryTokens) {

@@ -72,6 +72,8 @@ describe('matrix notes API access control', () => {
     }));
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(getApprovedNotesMock).toHaveBeenCalledWith('matrix', { cacheMode: 'no-store' });
     expect(await response.json()).toHaveProperty('entries');
   });
 
@@ -104,6 +106,16 @@ describe('matrix notes API access control', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'Message too long.' });
+    expect(createPendingNoteIssueMock).not.toHaveBeenCalled();
+  });
+
+  it('enforces minimum name length consistently with the guestbook', async () => {
+    const response = await POST(createRequest('POST', {
+      cookie: issueMatrixNotesAccessToken(),
+      body: { message: 'A valid transmission', name: 'x' },
+    }));
+
+    expect(response.status).toBe(400);
     expect(createPendingNoteIssueMock).not.toHaveBeenCalled();
   });
 });

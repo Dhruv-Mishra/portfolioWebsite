@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetTtsUtteranceCacheForTests,
   buildTtsUtteranceCacheKey,
-  getTtsUtteranceCacheKey,
   readTtsUtteranceCache,
   rememberTtsUtterance,
 } from '@/lib/localTts.server';
@@ -32,16 +31,15 @@ describe('local TTS utterance cache', () => {
   });
 
   it('builds a stable v9 pocket-tts key independent of ignored speed', () => {
-    const key = getTtsUtteranceCacheKey('Hello there', options, voiceRevision);
+    const key = buildTtsUtteranceCacheKey('Hello there', options, voiceRevision);
 
-    expect(key).toBe(buildTtsUtteranceCacheKey('Hello there', options, voiceRevision));
     expect(key).toMatch(/^tts:v9:pocket-tts:[a-f0-9]{64}:custom-dhruv:[a-f0-9]{64}:pcm_s16le:24000$/);
-    expect(getTtsUtteranceCacheKey('Hello there.', options, voiceRevision)).not.toBe(key);
-    expect(getTtsUtteranceCacheKey('Hello there', { ...options, speed: 1.08 }, voiceRevision)).toBe(key);
+    expect(buildTtsUtteranceCacheKey('Hello there.', options, voiceRevision)).not.toBe(key);
+    expect(buildTtsUtteranceCacheKey('Hello there', { ...options, speed: 1.08 }, voiceRevision)).toBe(key);
   });
 
   it('reads back a written PCM utterance', async () => {
-    const key = getTtsUtteranceCacheKey('cached hello', options, voiceRevision);
+    const key = buildTtsUtteranceCacheKey('cached hello', options, voiceRevision);
     const pcm = Buffer.from([0, 32, 0, 224]);
 
     await rememberTtsUtterance(key, pcm, {
@@ -59,7 +57,7 @@ describe('local TTS utterance cache', () => {
   });
 
   it('rejects a cache file whose meta does not match the key', async () => {
-    const key = getTtsUtteranceCacheKey('meta mismatch', options, voiceRevision);
+    const key = buildTtsUtteranceCacheKey('meta mismatch', options, voiceRevision);
     const pcm = Buffer.from([0, 32, 0, 224]);
     await rememberTtsUtterance(key, pcm, {
       durationMs: 1,

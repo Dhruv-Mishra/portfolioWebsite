@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CHAT_MODELS } from '@/lib/chatModels';
-import { LFM3_REASONING, getChatModelRuntimeCatalog, getChatProviders, getSuggestionsProviders } from '@/lib/llmProviders.server';
+import { LFM3_REASONING, createProviderClient, getChatModelRuntimeCatalog, getChatProviders, getSuggestionsProviders } from '@/lib/llmProviders.server';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -246,5 +246,19 @@ describe('getSuggestionsProviders', () => {
     vi.stubEnv('LOCAL_AGENT_BASE_URL', '');
 
     expect(getChatProviders('lfm3-1.7b-local')).toEqual({ primary: null, fallbacks: [] });
+  });
+
+  it('memoizes OpenAI provider clients by baseURL and apiKey', () => {
+    vi.stubEnv('GROQ_API_KEY', 'groq-key-a');
+    const first = getChatProviders().primary!;
+    const clientA1 = createProviderClient(first);
+    const clientA2 = createProviderClient({ ...first });
+
+    vi.stubEnv('GROQ_API_KEY', 'groq-key-b');
+    const second = getChatProviders().primary!;
+    const clientB = createProviderClient(second);
+
+    expect(clientA1).toBe(clientA2);
+    expect(clientB).not.toBe(clientA1);
   });
 });

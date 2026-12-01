@@ -1,0 +1,278 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Sticker album — pure-CSS idle float + entrance.
+   Replaces the 12 framer-motion `repeat: Infinity` animations that were
+   keeping rAF awake forever. Uses transform-only keyframes so the work is
+   done on the compositor (no layout / paint per frame).
+   ─────────────────────────────────────────────────────────────────────── */
+
+@keyframes sticker-float {
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--card-rotate, 0deg));
+  }
+
+  50% {
+    transform: translateY(-1.5px) rotate(var(--card-rotate, 0deg));
+  }
+}
+
+@keyframes sticker-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) rotate(var(--card-rotate, 0deg));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--card-rotate, 0deg));
+  }
+}
+
+@keyframes sticker-wobble {
+
+  0%,
+  100% {
+    transform: rotate(var(--card-rotate, 0deg));
+  }
+
+  25% {
+    transform: rotate(calc(var(--card-rotate, 0deg) + 6deg));
+  }
+
+  75% {
+    transform: rotate(calc(var(--card-rotate, 0deg) - 6deg));
+  }
+}
+
+/* Base card — holds the static rotation token + entrance.
+   Unlocked variant adds the infinite idle float on top. */
+.sticker-card {
+  transform: rotate(var(--card-rotate, 0deg));
+  animation: sticker-card-in 0.3s ease-out both;
+  animation-delay: var(--card-entrance-delay, 0s);
+}
+
+.sticker-card--unlocked {
+  animation:
+    sticker-card-in 0.3s ease-out both,
+    sticker-float var(--card-float-dur, 3.4s) ease-in-out infinite;
+  animation-delay: var(--card-entrance-delay, 0s), var(--card-float-delay, 0s);
+  /* fill-mode per animation: entrance keeps final frame, float runs normally. */
+  animation-fill-mode: both, none;
+}
+
+/* Hover — unlocked card straightens + scales (matches old framer spring target).
+   Only promote to its own compositor layer on hover so we don't burn 12 GPU
+   layers while idle. Idle float already animates transform which implicitly
+   composites during its run; this keeps the steady-state layer count low. */
+@media (hover: hover) and (pointer: fine) {
+  .sticker-card--unlocked:hover {
+    animation: none;
+    transform: perspective(700px) translateY(-4px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) rotate(0deg) scale(1.045);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .sticker-card--locked:hover {
+    animation: sticker-card-in 0.3s ease-out both, sticker-wobble 400ms ease-in-out;
+    animation-delay: var(--card-entrance-delay, 0s), 0s;
+    will-change: transform;
+  }
+}
+
+html:not([data-pref-sketch="on"]) .sticker-card {
+  border-style: solid;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Escape-the-Matrix banner — the premium badge shown above the sticker
+   grid once the user has clicked ESCAPE THE MATRIX inside the overlay.
+   The sudo/superuser banner is gold-foil for "earned root"; this banner
+   is iridescent emerald-on-black for "saw the other side" — visually
+   distinct and MORE prominent than the sudo badge.
+   ─────────────────────────────────────────────────────────────────────── */
+.escape-banner__card {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(145deg, #031912 0%, #052e23 40%, #04251a 70%, #021b12 100%);
+  color: #d1fae5;
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.35),
+    0 14px 40px -14px rgba(16, 185, 129, 0.5),
+    0 4px 14px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(110, 231, 183, 0.18);
+}
+
+.dark .escape-banner__card {
+  background:
+    linear-gradient(145deg, #020d08 0%, #032016 40%, #03180f 70%, #020a07 100%);
+  color: #a7f3d0;
+  border-color: rgba(110, 231, 183, 0.6);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.4),
+    0 16px 48px -18px rgba(16, 185, 129, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(167, 243, 208, 0.1);
+}
+
+/* Decorative glyph-grid etched into the card body at low alpha. Uses
+   `repeating-linear-gradient` so it costs zero image bytes. Sits under
+   the content (z-index: 0) and is pointer-events: none. */
+.escape-banner__card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg,
+      rgba(16, 185, 129, 0.04) 0px,
+      rgba(16, 185, 129, 0.04) 2px,
+      transparent 2px,
+      transparent 6px);
+  opacity: 0.55;
+  z-index: 0;
+}
+
+.escape-banner__card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg,
+      transparent 30%,
+      rgba(110, 231, 183, 0.18) 48%,
+      rgba(110, 231, 183, 0.38) 50%,
+      rgba(110, 231, 183, 0.18) 52%,
+      transparent 70%);
+  background-size: 280% 100%;
+  background-position: 100% 0;
+  mix-blend-mode: screen;
+  animation: escape-banner-sweep 7.2s linear infinite;
+  animation-delay: 0.8s;
+  border-radius: inherit;
+  z-index: 5;
+}
+
+@keyframes escape-banner-sweep {
+  0% {
+    background-position: 100% 0;
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 1;
+  }
+
+  55% {
+    background-position: -100% 0;
+    opacity: 1;
+  }
+
+  65% {
+    opacity: 0;
+  }
+
+  100% {
+    background-position: -100% 0;
+    opacity: 0;
+  }
+}
+
+.escape-banner__tag {
+  color: rgba(167, 243, 208, 0.85);
+  letter-spacing: 0.28em;
+}
+
+.escape-banner__label {
+  background: linear-gradient(180deg, #a7f3d0 0%, #34d399 60%, #10b981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  text-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+.escape-banner__flavor {
+  color: rgba(167, 243, 208, 0.82);
+}
+
+.escape-banner__timestamp {
+  color: rgba(110, 231, 183, 0.6);
+}
+
+/* Glow pulse ring — only rendered when `showGlow` is true. */
+.escape-banner__glow {
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 0 rgba(16, 185, 129, 0.9),
+    0 0 0 0 rgba(110, 231, 183, 0.6);
+  animation: escape-banner-glow 2.2s ease-out both;
+}
+
+@keyframes escape-banner-glow {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(16, 185, 129, 0.9),
+      0 0 0 0 rgba(110, 231, 183, 0.6);
+  }
+
+  60% {
+    box-shadow:
+      0 0 0 32px rgba(16, 185, 129, 0),
+      0 0 0 16px rgba(110, 231, 183, 0);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 32px rgba(16, 185, 129, 0),
+      0 0 0 16px rgba(110, 231, 183, 0);
+  }
+}
+
+/* Medal area gets a subtle floating idle, matching the superuser idiom. */
+.escape-banner__medal {
+  animation: escape-banner-float 3.6s ease-in-out infinite;
+}
+
+@keyframes escape-banner-float {
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) .escape-banner__glow {
+    animation: none;
+  }
+
+  html:not([data-motion="full"]) .escape-banner__medal {
+    animation: none;
+  }
+
+  html:not([data-motion="full"]) .escape-banner__card::after {
+    animation: none;
+  }
+}
+
+html[data-reduced-motion] :where(.sticker-card,
+  .escape-banner__glow,
+  .escape-banner__medal,
+  .escape-banner__card::after) {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-reduced-motion] .sticker-card {
+  opacity: 1 !important;
+  transform: rotate(var(--card-rotate, 0deg)) !important;
+}

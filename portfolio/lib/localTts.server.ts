@@ -2,7 +2,7 @@ import 'server-only';
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -182,19 +182,25 @@ function getDefaultIntraOpThreads(): number {
   return 1;
 }
 
+let cachedDefaultPython: { cwd: string; value: string } | null = null;
+let cachedWorkerScript: { key: string; value: string } | null = null;
+
 function getDefaultPythonExecutable(): string {
+  const cwd = process.cwd();
+  if (cachedDefaultPython?.cwd === cwd) return cachedDefaultPython.value;
+
   const venvPython = process.platform === 'win32'
     ? path.join('Scripts', 'python.exe')
     : path.join('bin', 'python');
   const candidates = [
-    path.join(process.cwd(), '.venv', venvPython),
-    path.join(process.cwd(), '..', '.venv', venvPython),
+    path.join(cwd, '.venv', venvPython),
+    path.join(cwd, '..', '.venv', venvPython),
   ];
 
-  const workspacePython = candidates.find(candidate => existsSync(candidate));
-  if (workspacePython) return workspacePython;
-
-  return process.platform === 'win32' ? 'python' : 'python3';
+  const value = candidates.find(candidate => existsSync(candidate))
+    ?? (process.platform === 'win32' ? 'python' : 'python3');
+  cachedDefaultPython = { cwd, value };
+  return value;
 }
 
 function getPythonExecutable(): string {
@@ -207,14 +213,20 @@ function getReferencePath(): string {
 }
 
 function resolveWorkerScript(): string {
-  const serverDir = process.argv[1] ? path.dirname(process.argv[1]) : process.cwd();
+  const cwd = process.cwd();
+  const key = `${cwd}::${process.argv[1] ?? ''}`;
+  if (cachedWorkerScript?.key === key) return cachedWorkerScript.value;
+
+  const serverDir = process.argv[1] ? path.dirname(process.argv[1]) : cwd;
   const candidates = [
-    path.join(process.cwd(), WORKER_RELATIVE_PATH),
-    path.join(process.cwd(), '.next', 'standalone', WORKER_RELATIVE_PATH),
+    path.join(cwd, WORKER_RELATIVE_PATH),
+    path.join(cwd, '.next', 'standalone', WORKER_RELATIVE_PATH),
     path.join(serverDir, WORKER_RELATIVE_PATH),
   ];
 
-  return candidates.find(candidate => existsSync(candidate)) ?? candidates[0];
+  const value = candidates.find(candidate => existsSync(candidate)) ?? candidates[0];
+  cachedWorkerScript = { key, value };
+  return value;
 }
 
 function clampSpeed(speed: number): number {
@@ -272,9 +284,24 @@ export function getLocalTtsSettings(): LocalTtsSettings {
   return getSettings();
 }
 
+let cachedVoiceRevision: { path: string; mtimeMs: number; size: number; hash: string } | null = null;
+
 export async function getLocalTtsVoiceRevision(): Promise<string> {
-  const referenceAudio = await readFile(getSettings().referencePath);
-  return createHash('sha256').update(referenceAudio).digest('hex');
+  const referencePath = getReferencePath();
+  const info = statSync(referencePath);
+  if (
+    cachedVoiceRevision
+    && cachedVoiceRevision.path === referencePath
+    && cachedVoiceRevision.mtimeMs === info.mtimeMs
+    && cachedVoiceRevision.size === info.size
+  ) {
+    return cachedVoiceRevision.hash;
+  }
+
+  const referenceAudio = await readFile(referencePath);
+  const hash = createHash('sha256').update(referenceAudio).digest('hex');
+  cachedVoiceRevision = { path: referencePath, mtimeMs: info.mtimeMs, size: info.size, hash };
+  return hash;
 }
 
 function getLocalTtsCacheMode(): PublicLocalTtsSettings['cacheMode'] {
@@ -869,14 +896,6 @@ export function buildTtsUtteranceCacheKey(
     UTTERANCE_CACHE_CODEC,
     String(SAMPLE_RATE),
   ].join(':');
-}
-
-export function getTtsUtteranceCacheKey(
-  text: string,
-  options: LocalTtsOptions,
-  voiceRevision: string,
-): string {
-  return buildTtsUtteranceCacheKey(text, options, voiceRevision);
 }
 
 export async function readTtsUtteranceCache(key: string): Promise<CachedUtterance | null> {

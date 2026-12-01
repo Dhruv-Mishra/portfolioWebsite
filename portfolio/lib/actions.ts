@@ -61,7 +61,7 @@ const ACTION_EXECUTION_KEYS = new Set([
 
 export const DISCO_ACTION_LABEL = 'Engage disco mode';
 export const DISCO_EXIT_ACTION_LABEL = 'Exit disco mode';
-export const DISCO_EXPLAINER_LABEL = "What's disco mode?";
+const DISCO_EXPLAINER_LABEL = "What's disco mode?";
 
 const NAVIGATION_REPLIES: Record<NavigationTarget, string> = {
   '/': 'Taking you back to the home page ~',
@@ -531,7 +531,7 @@ export const FOLLOWUP_CONVERSATIONAL = [
 ] as const;
 
 /** Initial suggestions shown before any conversation */
-export const INITIAL_SUGGESTIONS = [
+const INITIAL_SUGGESTIONS = [
   "Tell me about your AI work",
   'Start voice mode',
   "What's your tech stack?",

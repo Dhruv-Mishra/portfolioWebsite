@@ -7,14 +7,13 @@
 import { NextRequest } from 'next/server';
 import { readJsonObjectOrError } from '@/lib/boundedJson.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
-import { GITHUB_API_VERSION, GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
 import { validateOrigin } from '@/lib/validateOrigin';
 import {
   createPendingIssue,
   resolveGuestbookRepo,
   resolveGuestbookToken,
 } from '@/lib/guestbook.server';
-import { parseIssueBody, type GuestbookEntry } from '@/lib/guestbook';
+import { getApprovedNotes } from '@/lib/notes.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 
 export const runtime = 'nodejs';
@@ -114,12 +113,6 @@ export async function POST(request: NextRequest) {
 }
 
 // ─── GET /api/guestbook — list approved entries ─────────────────────────
-interface GitHubIssueSummary {
-  number: number;
-  body: string | null;
-  created_at: string;
-}
-
 const LIST_CACHE_HEADERS = {
   'Cache-Control': 'public, max-age=60, s-maxage=600, stale-while-revalidate=3600',
   'CDN-Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',
@@ -135,44 +128,8 @@ export async function GET() {
     );
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GITHUB_API_TIMEOUT_MS);
-
   try {
-    // One GitHub page (100 notes) is plenty for this small wall; upstream pagination can wait.
-    const res = await fetch(
-      `https://api.github.com/repos/${repo}/issues?labels=guestbook-approved&state=open&per_page=100&sort=created&direction=desc`,
-      {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
-          'X-GitHub-Api-Version': GITHUB_API_VERSION,
-        },
-        signal: controller.signal,
-        cache: 'no-store',
-      },
-    );
-
-    if (!res.ok) {
-      console.error(`[guestbook] GitHub list failed (${res.status})`);
-      return Response.json(
-        { error: 'Failed to load guestbook entries.' },
-        { status: 503 },
-      );
-    }
-
-    const issues = (await res.json()) as GitHubIssueSummary[];
-    const entries: GuestbookEntry[] = issues.map((issue) => {
-      const { message, name } = parseIssueBody(issue.body ?? '');
-      return {
-        id: issue.number,
-        message,
-        name,
-        createdAt: issue.created_at,
-      };
-    });
-
+    const entries = await getApprovedNotes('guestbook', { cacheMode: 'no-store' });
     return Response.json({ entries }, { headers: LIST_CACHE_HEADERS });
   } catch (err) {
     console.error('[guestbook] GET error:', err);
@@ -180,7 +137,5 @@ export async function GET() {
       { error: 'Failed to load guestbook entries.' },
       { status: 503 },
     );
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

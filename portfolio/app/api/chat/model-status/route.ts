@@ -15,6 +15,8 @@ const modelStatusRateLimiter = createServerRateLimiter({
   cleanupInterval: 32,
 });
 
+const FRESH_PROBE_COOLDOWN_MS = 10_000;
+
 export async function GET(request: NextRequest): Promise<Response> {
   const originError = validateOrigin(request);
   if (originError) return originError;
@@ -28,14 +30,17 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   const fresh = new URL(request.url).searchParams.get('fresh') === '1';
-  const localModelStatus = fresh
-    ? await getLocalAgentStatus({ force: true })
-    : getKnownLocalAgentStatus();
+  const [localModelStatus, advisoryHealth] = await Promise.all([
+    fresh
+      ? getLocalAgentStatus({ force: true, forceCooldownMs: FRESH_PROBE_COOLDOWN_MS })
+      : Promise.resolve(getKnownLocalAgentStatus()),
+    getModelHealthAdvisory(),
+  ]);
 
   return Response.json({
     ...getChatModelRuntimeCatalog(),
     localModelStatus,
-    advisoryHealth: await getModelHealthAdvisory(),
+    advisoryHealth,
   }, {
     headers: { 'Cache-Control': 'no-store' },
   });

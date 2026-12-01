@@ -146,7 +146,14 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
           ))}
         </div>
 
-        <div className="mt-2 grid grid-cols-4 justify-items-center gap-1 border-t border-dashed border-[var(--c-grid)]/60 pt-2" role="group" aria-label="Site tools">
+        <div
+          className={cn(
+            "mt-2 grid justify-items-center gap-1 border-t border-dashed border-[var(--c-grid)]/60 pt-2",
+            pathname === '/settings' ? 'grid-cols-3' : 'grid-cols-4',
+          )}
+          role="group"
+          aria-label="Site tools"
+        >
           <button
             type="button"
             onClick={() => {

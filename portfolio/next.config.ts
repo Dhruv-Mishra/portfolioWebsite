@@ -59,6 +59,11 @@ const SITE_VERSION: string = JSON.parse(
   fs.readFileSync(path.join(CONFIG_DIR, "package.json"), "utf8"),
 ).version;
 
+const devAllowedOrigins = (process.env.DEV_ALLOWED_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_SITE_VERSION: SITE_VERSION,
@@ -79,7 +84,11 @@ const nextConfig: NextConfig = {
       './node_modules/@img/**/*',
       './node_modules/@next/swc-*/*',
       './node_modules/onnxruntime-node/**/*',
+      './node_modules/@huggingface/**/*',
+      './node_modules/onnxruntime-common/**/*',
+      './node_modules/onnxruntime-web/**/*',
       './.cache/**/*',
+      './tmp/**/*',
     ],
   },
   outputFileTracingIncludes: {
@@ -133,8 +142,8 @@ const nextConfig: NextConfig = {
       'web-haptics',
     ],
   },
-  // Allow LAN devices (e.g. mobile on same WiFi) to access dev server; entries are hostnames.
-  allowedDevOrigins: ['192.168.1.38'],
+  // Allow LAN devices (e.g. mobile on same WiFi) to access dev server via DEV_ALLOWED_ORIGINS (comma-separated hostnames).
+  ...(devAllowedOrigins.length > 0 ? { allowedDevOrigins: devAllowedOrigins } : {}),
   poweredByHeader: false,
   // The resume lives in the About page; keep old links, voice/chat navigations, and bookmarks working.
   async redirects() {
@@ -161,10 +170,11 @@ const nextConfig: NextConfig = {
       },
       {
         // Static pages: let Cloudflare cache at edge for 1 hour, browsers revalidate.
-        // Dynamic and cookie-gated routes must retain Next's private/no-store policy.
+        // Dynamic, cookie-gated, and route-owned cacheable endpoints (chat/facts, llms*.txt, *.md,
+        // and static asset directories) are excluded so they keep their own Cache-Control policy.
         // no-transform stops Cloudflare injecting its bot-detection and email-decode scripts
         // (main-thread cost on every load); Analytics.tsx loads the Web Analytics beacon instead.
-        source: '/((?!api|admin|guestbook|matrix-notes|_next/static|_next/image|resources|voice).*)',
+        source: '/((?!api|admin|guestbook|matrix-notes|chat/respond|chat/suggestions|chat/facts|_next/static|_next/image|resources|voice|sounds|llms\\.txt|llms-full\\.txt|.*\\.md).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400, no-transform' },
           { key: 'CDN-Cache-Control', value: 'max-age=3600' },

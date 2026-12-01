@@ -74,6 +74,7 @@ describe('/api/voice/session', () => {
     }));
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     await expect(response.json()).resolves.toMatchObject({ token: 'token-1' });
     expect(mintVoiceSessionMock).toHaveBeenCalledWith({
       lowNetwork: true,

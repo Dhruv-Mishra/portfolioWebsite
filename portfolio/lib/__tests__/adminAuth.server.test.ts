@@ -24,7 +24,7 @@ describe('admin auth tokens', () => {
   });
 
   it('rejects empty or malformed tokens', async () => {
-    const { verifyAdminToken } = await import('@/lib/adminAuth.server');
+    const { issueAdminToken, verifyAdminToken } = await import('@/lib/adminAuth.server');
     expect(verifyAdminToken('')).toBe(false);
     expect(verifyAdminToken(null)).toBe(false);
     expect(verifyAdminToken(undefined)).toBe(false);
@@ -32,6 +32,10 @@ describe('admin auth tokens', () => {
     expect(verifyAdminToken('abc.def.ghi')).toBe(false);
     expect(verifyAdminToken('abc.')).toBe(false);
     expect(verifyAdminToken('.abc')).toBe(false);
+    const valid = issueAdminToken();
+    const [ts, sig] = valid.split('.');
+    expect(verifyAdminToken(`${ts}!.${sig}`)).toBe(false);
+    expect(verifyAdminToken(`${ts}.${sig.toUpperCase()}`)).toBe(false);
   });
 
   it('rejects a token with a tampered signature', async () => {

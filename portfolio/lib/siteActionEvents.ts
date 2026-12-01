@@ -13,11 +13,11 @@ export const RUN_TERMINAL_COMMAND_EVENT = 'voice-run-terminal-command';
 export const SUBMIT_GUESTBOOK_EVENT = 'voice-submit-guestbook';
 export const SUBMIT_FEEDBACK_EVENT = 'voice-submit-feedback';
 export const OPEN_CHAT_EVENT = 'open-chat';
-export const OPEN_SHORTCUTS_EVENT = 'open-shortcuts';
-export const OPEN_FEEDBACK_EVENT = 'open-feedback';
+const OPEN_SHORTCUTS_EVENT = 'open-shortcuts';
+const OPEN_FEEDBACK_EVENT = 'open-feedback';
 export const NEXT_DISCO_TRACK_EVENT = 'voice-next-disco-track';
 
-export const PROJECT_OPEN_QUERY_KEY = 'project';
+const PROJECT_OPEN_QUERY_KEY = 'project';
 
 export type OpenProjectEventDetail = SiteToolArgsMap['open_project'];
 export type ControlProjectVideoEventDetail = SiteToolArgsMap['control_project_video'];

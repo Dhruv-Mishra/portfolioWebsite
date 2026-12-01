@@ -34,6 +34,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useDesktopOnly } from '@/hooks/useMediaQuery';
+import { Z_INDEX } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
 
 interface TooltipProps {
@@ -149,13 +150,13 @@ export function Tooltip({
             top: coords.top,
             transform: `translate(-50%, ${coords.flipped ? '0%' : '-100%'})`,
             pointerEvents: 'none',
-            zIndex: 9999,
+            zIndex: Z_INDEX.tooltip,
           }}
           className={cn(
             'sketch-tooltip px-2 py-1 rounded-md',
             'bg-[var(--c-paper)] text-[var(--c-ink)]',
             'border border-[var(--c-ink)]/30',
-            'shadow-[1px_2px_4px_rgba(0,0,0,0.18)]',
+            'shadow-sticker',
             'font-hand text-[12px] leading-tight font-bold tracking-wide',
             'whitespace-nowrap select-none',
             className,

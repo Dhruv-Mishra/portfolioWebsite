@@ -78,6 +78,31 @@ ufw default deny incoming
 ufw default allow outgoing
 ufw allow 22/tcp comment 'SSH'
 "${POLICY_UPDATER}"
+cat > /etc/systemd/system/cloudflare-origin-policy.service << 'CF_POLICY_SERVICE'
+[Unit]
+Description=Refresh Cloudflare origin firewall and nginx trust policy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ConditionFileIsExecutable=/usr/local/sbin/update-cloudflare-origin-policy
+ExecStart=/usr/local/sbin/update-cloudflare-origin-policy
+CF_POLICY_SERVICE
+cat > /etc/systemd/system/cloudflare-origin-policy.timer << 'CF_POLICY_TIMER'
+[Unit]
+Description=Weekly refresh of Cloudflare origin firewall and nginx trust policy
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+CF_POLICY_TIMER
+systemctl daemon-reload
+systemctl enable --now cloudflare-origin-policy.timer
 ufw --force enable
 
 cat << EOF

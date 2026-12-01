@@ -1,7 +1,7 @@
 {
   "name": "Dhruv Mishra Portfolio",
   "short_name": "Dhruv's Portfolio",
-  "description": "Software Engineer at Microsoft specializing in high-performance systems and distributed systems",
+  "description": "Software engineer at Microsoft building production AI agents and the Azure backend services they run on. Projects, resume, and a voice agent you can talk to.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#213a30",

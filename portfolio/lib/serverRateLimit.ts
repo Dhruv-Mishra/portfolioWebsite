@@ -39,6 +39,9 @@ export function createServerRateLimiter(config: RateLimitConfig) {
         ipRequests.set(ip, valid);
       }
     }
+    if (overflowRequests.length > 0) {
+      overflowRequests = overflowRequests.filter(t => t > cutoff);
+    }
   }
 
   function check(ip: string): RateLimitResult {

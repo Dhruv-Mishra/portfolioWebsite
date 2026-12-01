@@ -118,6 +118,11 @@ describe('approved notes loading', () => {
 
   it('aborts timed-out loads rather than reporting an empty success', async () => {
     vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Aborted', 'TimeoutError')), ms);
+      return controller.signal;
+    });
     fetchMock.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
     }));

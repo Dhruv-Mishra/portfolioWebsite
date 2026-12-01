@@ -120,7 +120,7 @@ jobs:
             healthy=false
             latency_ms=null
 
-            if curl_metrics="$(curl -sk --max-time 100 \
+            if curl_metrics="$(curl -s --max-time 100 \
               -X POST -H "Accept: application/json" -H "Content-Type: application/json" \
               -H "Origin: https://${MODEL_HEALTH_SITE_DOMAIN}" -H "Referer: https://${MODEL_HEALTH_SITE_DOMAIN}/" -H "Sec-Fetch-Site: same-origin" \
               --data "$(jq -nc --arg model "$chat_model" '{model: $model, messages: [{role: "user", content: "Scheduled canary health check. Reply with OK."}]}')" \

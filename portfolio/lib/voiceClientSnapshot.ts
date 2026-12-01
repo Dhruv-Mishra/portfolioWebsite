@@ -14,6 +14,7 @@ import {
   asRecord,
   normalizeRoute,
   readAllowlisted,
+  topicFromPath as baseTopicFromPath,
   VOICE_SOURCE_SET as SOURCE_SET,
   VOICE_TOPIC_SET as TOPIC_SET,
   type VoiceInvocationSource,
@@ -23,12 +24,27 @@ import {
 export {
   VOICE_INVOCATION_SOURCES,
   VOICE_INVOCATION_TOPICS,
-  topicFromPath,
   parseVoiceInvocationContext,
   type VoiceInvocationSource,
   type VoiceInvocationTopic,
   type VoiceInvocationContext,
 } from '@/lib/voiceInvocation';
+
+const PROJECT_PATH_PREFIX = '/projects/';
+
+export function readProjectSlugFromPath(path: string | null | undefined): ProjectSlug | undefined {
+  if (!path) return undefined;
+  const trimmed = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  if (!trimmed.startsWith(PROJECT_PATH_PREFIX)) return undefined;
+  const slug = trimmed.slice(PROJECT_PATH_PREFIX.length);
+  if (!slug || slug.includes('/')) return undefined;
+  return isProjectSlug(slug) ? slug : undefined;
+}
+
+export function topicFromPath(path: string | null | undefined): VoiceInvocationTopic {
+  if (readProjectSlugFromPath(path)) return 'projects';
+  return baseTopicFromPath(path);
+}
 
 export interface VoiceClientSnapshot {
   route?: NavigationPath;
@@ -66,6 +82,10 @@ const CONTEXTUAL_WELCOMES: Record<VoiceInvocationTopic, readonly VoiceWelcomeVar
     { greeting: "You're in the sticker album. Want the lore, or a page hop?", hint: VOICE_SUGGESTION_VARIATIONS[3] },
     { greeting: "Sticker shelf is open. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[4] },
   ],
+  notes: [
+    { greeting: "You're on the field notes. Want to dig into one?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
+    { greeting: "This is the notes shelf. Curious about any of the write-ups?", hint: VOICE_SUGGESTION_VARIATIONS[11] },
+  ],
   home: [
     { greeting: "You're on the home page. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
     { greeting: "Home base. Want projects, resume, or a wander?", hint: VOICE_SUGGESTION_VARIATIONS[1] },
@@ -81,7 +101,9 @@ export function parseVoiceClientSnapshot(raw: unknown): VoiceClientSnapshot | un
   if (!record) return undefined;
 
   const snapshot: VoiceClientSnapshot = {};
-  const routeValue = typeof record.route === 'string' ? normalizeRoute(record.route) : undefined;
+  const rawRoute = typeof record.route === 'string' ? record.route : undefined;
+  const pathProject = readProjectSlugFromPath(rawRoute);
+  const routeValue = pathProject ? '/projects' : (rawRoute ? normalizeRoute(rawRoute) : undefined);
   if (routeValue) snapshot.route = routeValue;
   if (record.theme === 'light' || record.theme === 'dark') snapshot.theme = record.theme;
   if (typeof record.disco === 'boolean') snapshot.disco = record.disco;
@@ -98,7 +120,9 @@ export function parseVoiceClientSnapshot(raw: unknown): VoiceClientSnapshot | un
   const topic = readAllowlisted(record, 'topic', TOPIC_SET) as VoiceInvocationTopic | undefined;
   if (source) snapshot.source = source;
   if (topic) snapshot.topic = topic;
-  if (
+  if (pathProject) {
+    snapshot.openProject = pathProject;
+  } else if (
     routeValue === '/projects'
     && typeof record.openProject === 'string'
     && isProjectSlug(record.openProject)

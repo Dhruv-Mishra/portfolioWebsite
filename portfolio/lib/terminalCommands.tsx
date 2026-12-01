@@ -8,6 +8,7 @@ import { EXTERNAL_API_TIMEOUT_MS } from '@/lib/llmConfig';
 import { PERSONAL_LINKS } from '@/lib/links';
 import { RESUME_NOTE_PATH } from '@/lib/navigationPaths';
 import CheatsheetOutput from '@/components/CheatsheetOutput';
+import ArchOutput from '@/components/ArchOutput';
 import {
     isSuperuserEarnedSync,
     getMatrixEscapedSync,
@@ -62,6 +63,7 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
             [
                 { cmd: 'about', desc: 'Who is Dhruv?' },
                 { cmd: 'projects', desc: 'View my work' },
+                { cmd: 'notes', desc: 'Read engineering notes' },
                 { cmd: 'contact', desc: 'Get in touch' },
                 { cmd: 'socials', desc: 'List social links' },
                 { cmd: 'resume', desc: 'View resume' },
@@ -83,6 +85,7 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
             [
                 { cmd: 'joke', desc: 'Tell a joke' },
                 { cmd: 'neofetch', desc: 'Print the system card' },
+                { cmd: 'arch', desc: 'Inspect live site architecture & health' },
                 { cmd: 'stickers', desc: 'Open the sticker album' },
                 { cmd: 'cheatsheet', desc: 'Browse all stickers' },
                 { cmd: 'disco', desc: 'Engages disco mode (`disco yes` to confirm, `disco off` to exit)' },
@@ -256,6 +259,13 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
     projects: () => ({
         output: "Navigating to projects...",
         action: () => { setTimeout(() => router.push('/projects'), NAVIGATION_DELAY_MS); }
+    }),
+    notes: () => ({
+        output: "Navigating to notes...",
+        action: () => { setTimeout(() => router.push('/notes'), NAVIGATION_DELAY_MS); }
+    }),
+    arch: () => ({
+        output: <ArchOutput variant="terminal" />,
     }),
     guestbook: () => ({
         output: "Navigating to the wall...",

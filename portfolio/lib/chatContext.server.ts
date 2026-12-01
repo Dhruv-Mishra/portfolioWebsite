@@ -42,7 +42,7 @@ const TOOL_UI_ACTION_BLOCK = `Interaction:
 ${UI_ACTION_RULES}`;
 
 const TERMINAL_RULES_BLOCK = `Terminal:
-- Home page hosts a retro terminal accepting real commands: help, about, projects, ls, cat, open, joke, skills, resume, chat, feedback, guestbook, stickers, sudo cheatsheet, etc.
+- Home page hosts a retro terminal accepting real commands: help, about, arch, projects, notes, ls, cat, open, joke, skills, resume, chat, feedback, guestbook, stickers, sudo cheatsheet, etc.
 - Answer terminal questions from facts only. Don't invent commands.`;
 
 /**

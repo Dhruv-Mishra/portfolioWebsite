@@ -16,6 +16,7 @@ export type VoiceInvocationSource = (typeof VOICE_INVOCATION_SOURCES)[number];
 export const VOICE_INVOCATION_TOPICS = [
   'projects',
   'about',
+  'notes',
   'guestbook',
   'chat',
   'settings',
@@ -59,6 +60,7 @@ export function topicFromPath(path: string | null | undefined): VoiceInvocationT
   if (route === '/') return 'home';
   if (route === '/projects') return 'projects';
   if (route === '/about') return 'about';
+  if (route === '/notes' || path?.startsWith('/notes/')) return 'notes';
   if (route === '/guestbook') return 'guestbook';
   if (route === '/chat') return 'chat';
   if (route === '/settings') return 'settings';

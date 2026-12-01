@@ -116,7 +116,7 @@ const NOTES: readonly BoardNote[] = [
     body: <p>Shipping AI agents for on-call engineers at Microsoft, and voice agents after hours.</p>,
     more: (
       <p>
-        The triage agents use MCP servers for Kusto, service health and config, with fallbacks and a human hand-off. See the <a className="board-link focus-ring" href="#experience">timeline below</a> for the rest.
+        The triage agents use MCP servers for Kusto, service health and config, with fallbacks and a human hand-off. Read the deeper teardowns in <Link className="board-link focus-ring" href="/notes" prefetch={false}>engineering notes</Link>, or see the <a className="board-link focus-ring" href="#experience">timeline below</a> for the rest.
       </p>
     ),
   },

@@ -1,0 +1,211 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import {
+  formatLabNoteDate,
+  type LabNoteBlock,
+  type LabNoteInlineSegment,
+} from '@/lib/labNotes';
+import { getLabNoteBySlug, getLabNoteSlugs, loadLabNotes } from '@/lib/labNotes.server';
+import { pageMetadata } from '@/lib/pageMetadata';
+import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
+import '../notes.css';
+
+export const dynamic = 'force-static';
+export const dynamicParams = false;
+
+interface NotePageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export function generateStaticParams(): Array<{ slug: string }> {
+  return getLabNoteSlugs().map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: NotePageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const note = getLabNoteBySlug(slug);
+  if (!note) {
+    return pageMetadata({
+      title: 'Note Not Found',
+      description: 'This engineering note does not exist.',
+      path: '/notes',
+    });
+  }
+
+  return pageMetadata({
+    title: note.title,
+    description: note.summary,
+    path: `/notes/${note.slug}`,
+  });
+}
+
+function renderInlineSegments(segments: readonly LabNoteInlineSegment[]) {
+  return segments.map((segment, index) => {
+    switch (segment.type) {
+      case 'bold':
+        return <strong key={index}>{segment.text}</strong>;
+      case 'code':
+        return (
+          <code key={index} className="note-inline-code">
+            {segment.text}
+          </code>
+        );
+      case 'link': {
+        const isExternal = segment.href.startsWith('http://') || segment.href.startsWith('https://');
+        if (isExternal) {
+          return (
+            <a
+              key={index}
+              href={segment.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="note-inline-link focus-ring"
+            >
+              {segment.label}
+            </a>
+          );
+        }
+        return (
+          <Link key={index} href={segment.href} className="note-inline-link focus-ring">
+            {segment.label}
+          </Link>
+        );
+      }
+      case 'text':
+      default:
+        return <span key={index}>{segment.text}</span>;
+    }
+  });
+}
+
+function renderBlock(block: LabNoteBlock, index: number) {
+  switch (block.type) {
+    case 'heading':
+      return block.level === 2 ? (
+        <h2 key={index} id={block.id}>
+          {block.text}
+        </h2>
+      ) : (
+        <h3 key={index} id={block.id}>
+          {block.text}
+        </h3>
+      );
+    case 'paragraph':
+      return <p key={index}>{renderInlineSegments(block.segments)}</p>;
+    case 'list': {
+      const ListTag = block.ordered ? 'ol' : 'ul';
+      return (
+        <ListTag key={index}>
+          {block.items.map((itemSegments, itemIdx) => (
+            <li key={itemIdx}>{renderInlineSegments(itemSegments)}</li>
+          ))}
+        </ListTag>
+      );
+    }
+    case 'code':
+      return (
+        <div key={index} className="note-code-block">
+          {block.language ? <div className="note-code-lang">{block.language}</div> : null}
+          <pre>
+            <code>{block.code}</code>
+          </pre>
+        </div>
+      );
+    case 'callout':
+      return (
+        <blockquote key={index} className="note-callout">
+          {renderInlineSegments(block.segments)}
+        </blockquote>
+      );
+  }
+}
+
+export default async function NoteDetailPage({ params }: NotePageProps) {
+  const { slug } = await params;
+  const notes = loadLabNotes();
+  const currentIndex = notes.findIndex((entry) => entry.slug === slug);
+  if (currentIndex < 0) {
+    notFound();
+  }
+
+  const note = notes[currentIndex];
+  const newerNote = currentIndex > 0 ? notes[currentIndex - 1] : null;
+  const olderNote = currentIndex < notes.length - 1 ? notes[currentIndex + 1] : null;
+  const relatedProject = note.project
+    ? PROJECT_ACTIONS.find((project) => project.slug === note.project)
+    : undefined;
+
+  return (
+    <div className="notes-shell">
+      <Link href="/notes" className="note-back-link focus-ring">
+        <span aria-hidden="true">←</span> back to engineering notes
+      </Link>
+
+      <article className="note-sheet">
+        <header className="note-article-header">
+          <div className="notes-card-eyebrow">
+            <time dateTime={note.date}>{formatLabNoteDate(note.date)}</time>
+            <span aria-hidden="true">·</span>
+            <span>{note.readingTime}</span>
+          </div>
+          <h1 className="note-article-title">{note.title}</h1>
+          <p className="note-article-summary">{note.summary}</p>
+          {note.tags.length > 0 ? (
+            <div className="notes-tags" aria-label="Topics">
+              {note.tags.map((tag) => (
+                <span key={tag} className="notes-tag">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </header>
+
+        <div className="note-prose">
+          {note.blocks.map((block, index) => renderBlock(block, index))}
+        </div>
+
+        <footer className="note-footer">
+          {relatedProject ? (
+            <div className="note-related-project">
+              <div>
+                <p className="font-code text-xs text-[var(--c-ink-muted)]">RELATED PROJECT</p>
+                <p className="font-hand text-lg text-[var(--c-heading)]">{relatedProject.summary}</p>
+              </div>
+              <Link
+                href={`/projects?project=${relatedProject.slug}`}
+                prefetch={false}
+                className="note-inline-link focus-ring font-hand text-lg"
+              >
+                open project card →
+              </Link>
+            </div>
+          ) : null}
+
+          {(newerNote || olderNote) ? (
+            <nav aria-label="More engineering notes" className="note-pager">
+              {newerNote ? (
+                <Link href={`/notes/${newerNote.slug}`} className="note-pager-card focus-ring">
+                  <span className="note-pager-dir">← newer note</span>
+                  <span className="note-pager-title">{newerNote.title}</span>
+                </Link>
+              ) : (
+                <div aria-hidden="true" />
+              )}
+              {olderNote ? (
+                <Link
+                  href={`/notes/${olderNote.slug}`}
+                  className="note-pager-card note-pager-card--next focus-ring"
+                >
+                  <span className="note-pager-dir">older note →</span>
+                  <span className="note-pager-title">{olderNote.title}</span>
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </footer>
+      </article>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/dynamic', () => ({ default: () => function Dialog(props: Record<string, unknown>) { return React.createElement('dialog', props); } }));
 vi.mock('next/image', () => ({ default: 'img' }));
+vi.mock('next/link', () => ({ default: 'a' }));
 vi.mock('@/components/ui/Modal', () => ({ Modal: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? children : null }));
 vi.mock('@/components/ui/MarkedText', () => ({ MarkedText: ({ text }: { text: string }) => text }));
 vi.mock('@/components/MediaCarousel', () => ({ default: ({ slides }: { slides: { key: string; content: React.ReactNode }[] }) => slides.map((slide) => React.createElement(React.Fragment, { key: slide.key }, slide.content)) }));

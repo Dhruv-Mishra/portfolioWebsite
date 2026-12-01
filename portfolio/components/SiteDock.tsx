@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { Ellipsis, MessageSquare, Moon, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Ellipsis, MessageSquare, Moon, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
 import { onSocialPress, SOCIALS } from '@/components/SocialSidebar';
 import { useDiscoActive, useMasterVolume, useSoundsMuted, useStickerProgress } from '@/hooks/useStickers';
@@ -216,6 +216,7 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
         ) : null}
 
         <div className="mt-2 border-t border-dashed border-[var(--c-grid)]/60 pt-1">
+          <DrawerRow href="/notes" icon={<BookOpen size={18} aria-hidden="true" />}>Engineering notes</DrawerRow>
           <DrawerRow href="/stickers" icon={<Sticker size={18} aria-hidden="true" />}>
             Sticker album <span className="ml-auto font-code text-sm text-[var(--c-ink-muted)]">{unlocked}/{total}</span>
           </DrawerRow>

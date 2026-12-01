@@ -12,6 +12,7 @@ import type { SiteContextSection, SiteToolResult } from '@/lib/siteTools';
 import { formatUserActionJournal } from '@/lib/userActionJournal';
 import {
   parseVoiceClientSnapshot,
+  readProjectSlugFromPath,
   topicFromPath,
   type VoiceClientSnapshot,
 } from '@/lib/voiceClientSnapshot';
@@ -125,7 +126,7 @@ export function buildVoiceCurrentPageContext(
 ): VoiceCurrentPageContext | undefined {
   const pathname = readAuthoritativePathname(input.runtime?.pathname, input.location);
   const search = readAuthoritativeSearch(input.location);
-  const openProject = readProjectSlugFromSearch(search);
+  const openProject = readProjectSlugFromPath(pathname) ?? readProjectSlugFromSearch(search);
   const liveSound = readLiveSoundState(input.runtime);
   const disco = typeof input.disco === 'boolean' ? input.disco : liveSound.disco;
   const muted = typeof input.muted === 'boolean' ? input.muted : liveSound.muted;

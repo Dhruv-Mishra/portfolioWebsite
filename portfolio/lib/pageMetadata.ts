@@ -13,17 +13,26 @@ export const OG_IMAGE = {
 
 const SITE_NAME = 'Dhruv Mishra Portfolio';
 
+export interface PageMetadataImage {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
 interface PageMetadataInput {
   title: string;
   description: string;
   path: `/${string}`;
   socialDescription?: string;
+  image?: PageMetadataImage;
 }
 
 // Child segments replace (not merge) the root openGraph/twitter objects, so
 // every page rebuilds them here to keep the shared preview image and site name.
-export function pageMetadata({ title, description, path, socialDescription }: PageMetadataInput): Metadata {
+export function pageMetadata({ title, description, path, socialDescription, image }: PageMetadataInput): Metadata {
   const social = socialDescription ?? description;
+  const preview = image ?? OG_IMAGE;
   return {
     title,
     description,
@@ -35,13 +44,13 @@ export function pageMetadata({ title, description, path, socialDescription }: Pa
       url: `${SITE.url}${path === '/' ? '' : path}`,
       title,
       description: social,
-      images: [OG_IMAGE],
+      images: [preview],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: social,
-      images: [OG_IMAGE.url],
+      images: [preview.url],
     },
   };
 }

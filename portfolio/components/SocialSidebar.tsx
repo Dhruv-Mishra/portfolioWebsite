@@ -3,7 +3,7 @@
 import { memo, type ReactNode } from "react";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart2, Github, Linkedin, Mail, MessageSquare, Settings, Trophy, type LucideIcon } from "lucide-react";
+import { BarChart2, BookOpen, Github, Linkedin, Mail, MessageSquare, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SoundToggleButton from '@/components/SoundToggleButton';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
@@ -95,6 +95,21 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
             </RailSlot>
             <RailSlot label="Theme"><ThemeToggle /></RailSlot>
             <RailSlot><SoundToggleButton /></RailSlot>
+            <RailSlot label="Notes">
+                <Link
+                    href="/notes"
+                    onClick={openPanel}
+                    className={cn(
+                        RAIL_ICON_CLASS,
+                        pathname === '/notes' || pathname.startsWith('/notes/')
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "hover:text-amber-600 dark:hover:text-amber-400",
+                    )}
+                    aria-label="Engineering notes"
+                >
+                    <BookOpen size={22} strokeWidth={2.2} aria-hidden="true" />
+                </Link>
+            </RailSlot>
             <RailSlot label="Send feedback">
                 <button
                     type="button"

@@ -87,6 +87,94 @@ describe('guestbook field validation', () => {
     await act(async () => name().props.onChange({ target: { value: 'Visitor' } }));
     expect(name().props['aria-invalid']).toBeUndefined();
   });
+
+  it('records multi-point doodle drags, ignores zero-drag clicks, prevents default on pointerdown, and sets message id/name', async () => {
+    const setPointerCapture = vi.fn();
+    const svgRect = { left: 0, top: 0, width: 160, height: 80 };
+    const renderer = await render(React.createElement(GuestbookForm), (element) => {
+      if (element.type === 'svg') {
+        return {
+          getBoundingClientRect: () => svgRect,
+          setPointerCapture,
+        };
+      }
+      if (element.type === 'textarea') return { focus: vi.fn(), style: {}, scrollHeight: 100 };
+      return null;
+    });
+
+    const textarea = renderer.root.findByType('textarea');
+    expect(textarea.props.id).toBe('guestbook-message');
+    expect(textarea.props.name).toBe('message');
+
+    // Open the doodle pad
+    const toggle = renderer.root.findByProps({ 'aria-controls': 'guestbook-sketch-pad' });
+    await act(async () => { toggle.props.onClick(); });
+
+    const svg = () => renderer.root.findByProps({ 'aria-label': 'Mini doodle drawing pad' });
+    const counter = () => renderer.root.findAllByType('span').find((s) => s.children.join('').includes('/ 12'));
+
+    // Bare click without drag: prevents default, captures pointer, but does NOT burn a stroke
+    const clickPreventDefault = vi.fn();
+    await act(async () => {
+      svg().props.onPointerDown({
+        button: 0,
+        buttons: 1,
+        pointerType: 'mouse',
+        pointerId: 1,
+        clientX: 40,
+        clientY: 40,
+        preventDefault: clickPreventDefault,
+        currentTarget: { setPointerCapture },
+      });
+    });
+    expect(clickPreventDefault).toHaveBeenCalledOnce();
+    expect(setPointerCapture).toHaveBeenCalledWith(1);
+    await act(async () => { svg().props.onPointerUp(); });
+    expect(counter()?.children.join('')).toBe('0 / 12');
+
+    // Real multi-point drag: records 1 stroke and includes it on submit
+    const dragPreventDefault = vi.fn();
+    await act(async () => {
+      svg().props.onPointerDown({
+        button: 0,
+        buttons: 1,
+        pointerType: 'mouse',
+        pointerId: 2,
+        clientX: 10,
+        clientY: 10,
+        preventDefault: dragPreventDefault,
+        currentTarget: { setPointerCapture },
+      });
+    });
+    await act(async () => {
+      svg().props.onPointerMove({
+        buttons: 1,
+        pointerType: 'mouse',
+        clientX: 50,
+        clientY: 20,
+        preventDefault: dragPreventDefault,
+      });
+      svg().props.onPointerMove({
+        buttons: 1,
+        pointerType: 'mouse',
+        clientX: 90,
+        clientY: 50,
+        preventDefault: dragPreventDefault,
+      });
+    });
+    await act(async () => { svg().props.onPointerUp(); });
+    expect(counter()?.children.join('')).toBe('1 / 12');
+
+    await act(async () => {
+      textarea.props.onChange({ target: { value: 'Doodle test note' } });
+    });
+    await act(async () => {
+      await renderer.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+    });
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { sketch?: string };
+    expect(body.sketch).toBeTruthy();
+    expect(body.sketch).toMatch(/^0:10,10 /);
+  });
 });
 
 describe('feedback lifecycle and disclosure', () => {

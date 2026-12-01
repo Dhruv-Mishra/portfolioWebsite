@@ -1,3 +1,5 @@
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const voiceSounds = vi.hoisted(() => ({
@@ -11,11 +13,19 @@ const voiceSounds = vi.hoisted(() => ({
 
 const executeSiteToolMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/link', () => ({
+  default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
+    React.createElement('a', props, children),
+}));
+vi.mock('@/lib/haptics', () => ({
+  useAppHaptics: () => ({ tap: vi.fn() }),
+}));
 vi.mock('@/lib/voiceSounds', () => voiceSounds);
 vi.mock('@/lib/siteToolExecutor', () => ({
   executeSiteTool: executeSiteToolMock,
 }));
 
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import {
   sanitizeVoiceFocus,
   parseVoiceInvocationContext,
@@ -403,5 +413,86 @@ describe('chat trace privacy and stream payload compatibility', () => {
         { kind: 'model', label: 'Model: groq-primary', status: 'ok' },
       ],
     });
+  });
+});
+
+describe('AskAiButton onBeforeAction', () => {
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    consumeChatHandoff();
+    resetVoiceSessionRuntimeForTests();
+  });
+
+  afterEach(() => {
+    stopVoiceSession('user', { force: true });
+    resetVoiceSessionRuntimeForTests();
+    consumeChatHandoff();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('invokes onBeforeAction before requesting voice mode and before queuing chat handoff', async () => {
+    const order: string[] = [];
+    const onBeforeAction = vi.fn(() => {
+      order.push('before');
+    });
+
+    const fakeCaller = createFakeCaller();
+    bindVoiceSessionHost({
+      router: {
+        push: vi.fn(),
+        replace: vi.fn(),
+        prefetch: vi.fn(),
+        back: vi.fn(),
+        forward: vi.fn(),
+        refresh: vi.fn(),
+      } as never,
+      setTheme: vi.fn(),
+      resolvedTheme: 'light',
+      discoActive: false,
+      pathname: '/projects',
+    });
+    setVoiceSessionRuntimeDepsForTests({
+      createCaller: () => fakeCaller.caller,
+      createPlayback: () => createFakePlayback(),
+      startCapture: async () => ({ stop: vi.fn() }),
+      fetchSession: async () => {
+        order.push('voice');
+        return createFakeSessionHandle();
+      },
+    });
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(AskAiButton, {
+          topic: 'projects',
+          source: 'generic',
+          focus: { kind: 'project', id: 'invoke' },
+          chatPrompt: 'Tell me about Invoke',
+          label: 'Ask AI Dhruv about Invoke',
+          onBeforeAction,
+        }),
+      );
+    });
+
+    const talkBtn = renderer.root.findByType('button');
+    await act(async () => {
+      talkBtn.props.onClick();
+    });
+    await vi.waitFor(() => {
+      expect(order).toContain('voice');
+    });
+    expect(onBeforeAction).toHaveBeenCalledTimes(1);
+    expect(order[0]).toBe('before');
+
+    const chatLink = renderer.root.findByType('a');
+    await act(async () => {
+      chatLink.props.onClick();
+    });
+    expect(onBeforeAction).toHaveBeenCalledTimes(2);
+    expect(consumeChatHandoff()).toBe('Tell me about Invoke');
+
+    await act(async () => renderer.unmount());
   });
 });

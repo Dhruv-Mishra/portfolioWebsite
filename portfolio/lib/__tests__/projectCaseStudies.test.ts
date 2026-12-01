@@ -1,8 +1,33 @@
-import { describe, expect, it } from 'vitest';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/image', () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => React.createElement('img', props),
+}));
+vi.mock('@/hooks/useEffectiveReducedMotion', () => ({
+  useEffectiveReducedMotion: () => true,
+}));
+vi.mock('@/hooks/useStickers', () => ({
+  unlockSticker: vi.fn(),
+  useMasterVolume: () => 0.5,
+  useSoundsMuted: () => false,
+}));
+vi.mock('@/lib/haptics', () => ({
+  useAppHaptics: () => ({
+    externalLink: vi.fn(),
+    selection: vi.fn(),
+    tap: vi.fn(),
+  }),
+}));
+
 import { generateMetadata, generateStaticParams } from '@/app/projects/[slug]/page';
 import { generateStaticParams as generateOgStaticParams } from '@/app/projects/[slug]/opengraph-image';
+import ProjectCaseStudyMedia from '@/components/projects/ProjectCaseStudyMedia';
 import { OG_IMAGE, pageMetadata } from '@/lib/pageMetadata';
+import { PROJECTS, getProjectVideoSources } from '@/lib/projects';
 import { PROJECT_SLUG_LIST } from '@/lib/projectSlugs';
+import { requestProjectVideoControl } from '@/lib/siteActionEvents';
 import {
   buildVoiceClientStateParagraph,
   parseVoiceClientSnapshot,
@@ -132,5 +157,75 @@ describe('voice context for /projects/[slug]', () => {
       openProject: 'jarvis-voice-agent',
     });
     expect(buildVoiceClientStateParagraph(snapshot!)).toContain('open project jarvis-voice-agent');
+  });
+});
+
+describe('ProjectCaseStudyMedia control_project_video from image view', () => {
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('window', new EventTarget());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('plays the video immediately when control_project_video play fires from still screenshot view', async () => {
+    const projectWithVideo = PROJECTS.find((p) => getProjectVideoSources(p) !== null);
+    expect(projectWithVideo).toBeDefined();
+
+    const playMock = vi.fn().mockResolvedValue(undefined);
+    const pauseMock = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(ProjectCaseStudyMedia, { project: projectWithVideo! }),
+        {
+          createNodeMock: (element) => {
+            if (element.type === 'video') {
+              return {
+                play: playMock,
+                pause: pauseMock,
+                paused: true,
+                muted: true,
+                volume: 0.5,
+              };
+            }
+            return null;
+          },
+        },
+      );
+    });
+
+    // Switch to still screenshot view
+    const imageToggle = renderer.root.findAllByType('button').find((b) =>
+      b.children.some((c) => typeof c === 'string' && c.includes('Still screenshot')),
+    );
+    expect(imageToggle).toBeDefined();
+    await act(async () => {
+      imageToggle!.props.onClick();
+    });
+    expect(imageToggle!.props['aria-pressed']).toBe(true);
+    expect(pauseMock).toHaveBeenCalled();
+
+    // Dispatch voice control_project_video play event while in image view
+    let action!: ReturnType<typeof requestProjectVideoControl>;
+    await act(async () => {
+      action = requestProjectVideoControl('play');
+    });
+
+    expect(action.handled).toBe(true);
+    const result = await action.result;
+    expect(playMock).toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true });
+
+    const videoToggle = renderer.root.findAllByType('button').find((b) =>
+      b.children.some((c) => typeof c === 'string' && c.includes('Preview video')),
+    );
+    expect(videoToggle!.props['aria-pressed']).toBe(true);
+
+    await act(async () => renderer.unmount());
   });
 });

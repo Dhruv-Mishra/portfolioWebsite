@@ -227,33 +227,6 @@ export default function VoiceStage() {
             </div>
           ) : null}
 
-          {scratchpadOpen && toolTrace.length > 0 && !exiting ? (
-            <aside
-              aria-label="Agent scratchpad"
-              className="voice-scratchpad-popover pointer-events-auto absolute"
-            >
-              <div className="voice-scratchpad-head font-hand text-sm text-[var(--c-heading)]">
-                <span>Agent scratchpad</span>
-                <span className="font-code text-[11px] text-[var(--c-ink-muted)]">
-                  {Math.min(toolTrace.length, 5)} {toolTrace.length === 1 ? 'step' : 'steps'}
-                </span>
-              </div>
-              <ol className="voice-scratchpad-list font-code text-xs">
-                {toolTrace.slice(-5).map((entry) => (
-                  <li key={`${entry.id}-${entry.startedAt}`} className="voice-scratchpad-item" data-status={entry.status}>
-                    <span className="voice-scratchpad-mark" aria-hidden="true">{formatTracePrefix(entry.status)}</span>
-                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                    {typeof entry.durationMs === 'number' ? (
-                      <span className="shrink-0 text-[var(--c-ink-muted)]">{entry.durationMs}ms</span>
-                    ) : entry.status === 'running' ? (
-                      <span className="shrink-0 text-[var(--c-ink-muted)]">…</span>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            </aside>
-          ) : null}
-
           <div className="voice-live-dock pointer-events-auto absolute flex items-center gap-3">
             <div ref={dockOrbRef} className="voice-dock-orb"><VoiceOrb phase={snapshot.phase} reducedMotion={reducedMotion} size="dock" showLabel={false} /></div>
             <div className="voice-dock-controls flex items-center gap-2.5">
@@ -273,7 +246,10 @@ export default function VoiceStage() {
               {hangup(dockHangupRef)}
             </div>
           </div>
-          <div className="voice-live-captions pointer-events-none absolute flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-end gap-3">
+          <div
+            data-scratchpad-open={scratchpadOpen ? 'true' : undefined}
+            className="voice-live-captions pointer-events-none absolute flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-end gap-3"
+          >
             {snapshot.error && !exiting ? (
               <p role="alert" className="max-w-[18rem] text-right font-body text-sm leading-snug text-rose-700 dark:text-rose-200">{snapshot.error}</p>
             ) : null}
@@ -288,6 +264,32 @@ export default function VoiceStage() {
               </div>
             ) : null}
             {enableMic}
+            {scratchpadOpen && toolTrace.length > 0 && !exiting ? (
+              <aside
+                aria-label="Agent scratchpad"
+                className="voice-scratchpad-popover pointer-events-auto"
+              >
+                <div className="voice-scratchpad-head font-hand text-sm text-[var(--c-heading)]">
+                  <span>Agent scratchpad</span>
+                  <span className="font-code text-[11px] text-[var(--c-ink-muted)]">
+                    {Math.min(toolTrace.length, 5)} {toolTrace.length === 1 ? 'step' : 'steps'}
+                  </span>
+                </div>
+                <ol className="voice-scratchpad-list font-code text-xs">
+                  {toolTrace.slice(-5).map((entry) => (
+                    <li key={`${entry.id}-${entry.startedAt}`} className="voice-scratchpad-item" data-status={entry.status}>
+                      <span className="voice-scratchpad-mark" aria-hidden="true">{formatTracePrefix(entry.status)}</span>
+                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                      {typeof entry.durationMs === 'number' ? (
+                        <span className="shrink-0 text-[var(--c-ink-muted)]">{entry.durationMs}ms</span>
+                      ) : entry.status === 'running' ? (
+                        <span className="shrink-0 text-[var(--c-ink-muted)]">…</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              </aside>
+            ) : null}
           </div>
         </>
       )}

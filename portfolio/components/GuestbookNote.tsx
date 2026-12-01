@@ -32,7 +32,7 @@ export function GuestbookSketchSvg({
       aria-label="Hand-drawn guestbook doodle"
       className={cn(
         'mt-3 block h-auto w-full max-w-[200px] select-none',
-        'rounded border border-dashed border-[var(--c-ink)]/15 bg-[var(--c-paper)]/25',
+        'rounded border border-dashed border-[var(--c-ink)]/15 bg-[color-mix(in_srgb,var(--c-ink)_4%,transparent)]',
         className,
       )}
     >

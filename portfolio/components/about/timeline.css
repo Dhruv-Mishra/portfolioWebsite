@@ -458,6 +458,10 @@ html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
 /* The open photo: a big print with the whole story written underneath. */
 .pol-sheet {
   --material-tint: var(--c-polaroid);
+  --c-ink: var(--c-polaroid-ink);
+  --c-heading: var(--note-heading);
+  --c-ink-muted: color-mix(in srgb, var(--c-polaroid-ink) 74%, var(--c-polaroid));
+  --c-ink-faint: color-mix(in srgb, var(--c-polaroid-ink) 42%, var(--c-polaroid));
   width: min(40rem, 100%);
   padding: .875rem .875rem 1.5rem;
   background-color: var(--c-polaroid);

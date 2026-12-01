@@ -260,9 +260,9 @@ export default function ArchOutput({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1',
                 voiceStatus === 'online'
-                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 [[data-notes=sticky].dark_&]:text-emerald-200'
                   : voiceStatus === 'unconfigured'
-                    ? 'border-amber-600/40 bg-amber-500/15 text-amber-900 dark:text-amber-200'
+                    ? 'border-amber-600/40 bg-amber-500/15 text-amber-900 [[data-notes=sticky].dark_&]:text-amber-200'
                     : 'border-[var(--c-ink-faint)] bg-transparent text-[var(--c-ink-muted)]',
               )}
             >
@@ -275,7 +275,7 @@ export default function ArchOutput({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1',
                 llmHealth.status === 'ready' && llmHealth.healthy > 0
-                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 [[data-notes=sticky].dark_&]:text-emerald-200'
                   : 'border-[var(--c-ink-faint)] bg-transparent text-[var(--c-ink-muted)]',
               )}
             >
@@ -294,7 +294,7 @@ export default function ArchOutput({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1',
                 llmHealth.localHealthy === true
-                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                  ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-900 [[data-notes=sticky].dark_&]:text-emerald-200'
                   : 'border-[var(--c-ink-faint)] bg-transparent text-[var(--c-ink-muted)]',
               )}
             >

@@ -140,7 +140,8 @@ export default function SketchbookCursor() {
             }
         };
 
-        const queueCursorMove = (event: MouseEvent) => {
+        const queueCursorMove = (event: PointerEvent) => {
+            if (event.pointerType === 'touch') return;
             pointerX = event.clientX;
             pointerY = event.clientY;
             pointerTarget = event.target;
@@ -190,7 +191,7 @@ export default function SketchbookCursor() {
             resizeTimer = setTimeout(resizeCanvas, TIMING_TOKENS.resizeDebounce);
         };
 
-        window.addEventListener('mousemove', queueCursorMove, { passive: true });
+        window.addEventListener('pointermove', queueCursorMove, { capture: true, passive: true });
         document.addEventListener('mouseleave', handleMouseLeave);
         document.addEventListener('mouseenter', handleMouseEnter);
         window.addEventListener('sketchbook:hideCursor', handleHideCursor);
@@ -203,7 +204,7 @@ export default function SketchbookCursor() {
         applyCursorStyle();
 
         return () => {
-            window.removeEventListener('mousemove', queueCursorMove);
+            window.removeEventListener('pointermove', queueCursorMove, { capture: true });
             document.removeEventListener('mouseleave', handleMouseLeave);
             document.removeEventListener('mouseenter', handleMouseEnter);
             window.removeEventListener('sketchbook:hideCursor', handleHideCursor);

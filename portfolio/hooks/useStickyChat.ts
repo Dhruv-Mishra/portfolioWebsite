@@ -19,7 +19,8 @@ import {
 } from '@/lib/chatModelPref';
 import { markChatModelFacingIssues, refreshChatModelStatus } from '@/lib/chatModelStatus';
 import { isLocalChatModelId } from '@/lib/chatModels';
-import { CHAT_STREAM_CONTENT_TYPE } from '@/lib/chatTransport';
+import { CHAT_STREAM_CONTENT_TYPE, type ChatTraceStep } from '@/lib/chatTransport';
+import { consumeChatHandoff } from '@/lib/chatHandoff';
 import { readChatStream } from '@/lib/chatStream';
 import type { ChatImageAttachment } from '@/lib/chatImageCompression';
 import {
@@ -76,6 +77,8 @@ export interface ChatMessage {
   imageBytes?: number;
   /** Set on fallback replies (busy, timeout, provider failure) so the prompt can be resent; session-only. */
   retryPrompt?: string;
+  /** Client-only agent scratchpad trace steps; never sent back in conversation history. */
+  trace?: ChatTraceStep[];
 }
 
 interface UseStickyChat {
@@ -322,6 +325,7 @@ function saveMessages(messages: ChatMessage[]) {
         delete persistentMessage.imageName;
         delete persistentMessage.imageBytes;
         delete persistentMessage.retryPrompt;
+        delete persistentMessage.trace;
         return persistentMessage;
       })
       .slice(-CHAT_CONFIG.maxStoredMessages);
@@ -916,7 +920,8 @@ export function useStickyChat(): UseStickyChat {
         { role: 'user' as const, content: trimmed },
       ];
 
-      let data: { reply?: unknown; action?: unknown; signature?: unknown; degraded?: unknown };
+      let data: { reply?: unknown; action?: unknown; signature?: unknown; degraded?: unknown; trace?: unknown };
+      let streamedTrace: ChatTraceStep[] = [];
       timeoutId = setTimeout(() => {
         controller.abort('timeout');
       }, CHAT_CONFIG.responseTimeoutMs);
@@ -969,12 +974,25 @@ export function useStickyChat(): UseStickyChat {
           );
         };
         try {
-          const payload = await readChatStream(streamBody, (delta) => {
-            if (abortControllerRef.current !== controller) return;
-            if (!streamedText) clearFillerTimers();
-            streamedText += delta;
-            frame ??= requestAnimationFrame(flushStreamedText);
-          });
+          const payload = await readChatStream(
+            streamBody,
+            (delta) => {
+              if (abortControllerRef.current !== controller) return;
+              if (!streamedText) clearFillerTimers();
+              streamedText += delta;
+              frame ??= requestAnimationFrame(flushStreamedText);
+            },
+            (step) => {
+              if (abortControllerRef.current !== controller) return;
+              streamedTrace = [...streamedTrace, step];
+              const nextTrace = streamedTrace;
+              setMessages(prev =>
+                prev.map(m =>
+                  m.id === assistantId ? { ...m, trace: nextTrace } : m
+                )
+              );
+            },
+          );
           data = payload;
           if (payload.degraded === true && payload.fallbackReason !== 'provider-busy') {
             markChatModelFacingIssues(requestedModelId);
@@ -993,6 +1011,9 @@ export function useStickyChat(): UseStickyChat {
       const serverAction = hasActionExecution(data.action as ActionExecution | null | undefined)
         ? data.action as ActionExecution
         : null;
+      const responseTrace = Array.isArray(data.trace)
+        ? (data.trace as ChatTraceStep[])
+        : (streamedTrace.length > 0 ? streamedTrace : undefined);
 
       if (safeReply || serverAction) {
         const hasAction = hasActionExecution(serverAction);
@@ -1017,6 +1038,7 @@ export function useStickyChat(): UseStickyChat {
                   guestbookSubmit: serverAction?.guestbookSubmit,
                   signature: typeof data.signature === 'string' ? data.signature : undefined,
                   retryPrompt: data.degraded === true && !hasAction ? retryPrompt : undefined,
+                  trace: responseTrace,
                 }
               : m
           )
@@ -1198,6 +1220,21 @@ export function useStickyChat(): UseStickyChat {
       }
     });
     return true;
+  }, [sendMessage]);
+
+  const pendingHandoffRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hasHydrated.current) return;
+    if (pendingHandoffRef.current === null) {
+      pendingHandoffRef.current = consumeChatHandoff();
+    }
+    const prompt = pendingHandoffRef.current;
+    if (!prompt) return;
+    const timer = setTimeout(() => {
+      pendingHandoffRef.current = null;
+      void sendMessage(prompt);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [sendMessage]);
 
   return {

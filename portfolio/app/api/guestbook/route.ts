@@ -15,6 +15,7 @@ import {
 } from '@/lib/guestbook.server';
 import { getApprovedNotes } from '@/lib/notes.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
+import { encodeGuestbookSketch, parseGuestbookSketch } from '@/lib/guestbookSketch';
 
 export const runtime = 'nodejs';
 
@@ -25,7 +26,7 @@ const guestbookRateLimiter = createServerRateLimiter({
   maxTrackedIPs: 200,
   cleanupInterval: 30,
 });
-const MAX_GUESTBOOK_BODY_BYTES = 4_000;
+const MAX_GUESTBOOK_BODY_BYTES = 6_000;
 
 // ─── Validation helpers ─────────────────────────────────────────────────
 const URL_PATTERN = /(?:https?:\/\/|www\.)/i;
@@ -33,6 +34,7 @@ const URL_PATTERN = /(?:https?:\/\/|www\.)/i;
 interface SubmissionBody {
   message?: unknown;
   name?: unknown;
+  sketch?: unknown;
   website?: unknown;
 }
 
@@ -89,6 +91,22 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Links are not allowed in guestbook entries.' }, { status: 400 });
     }
 
+    // Validate optional mini-sketch.
+    let sketch: string | undefined;
+    if (body.sketch !== undefined && body.sketch !== null) {
+      if (typeof body.sketch !== 'string') {
+        return Response.json({ error: 'Invalid sketch format.' }, { status: 400 });
+      }
+      const rawSketch = body.sketch.trim();
+      if (rawSketch.length > 0) {
+        const parsedSketch = parseGuestbookSketch(rawSketch);
+        if (!parsedSketch) {
+          return Response.json({ error: 'Invalid sketch format.' }, { status: 400 });
+        }
+        sketch = encodeGuestbookSketch(parsedSketch);
+      }
+    }
+
     // Ensure env is configured before hitting GitHub.
     if (!resolveGuestbookRepo() || !resolveGuestbookToken()) {
       console.error('[guestbook] Missing GITHUB_GUESTBOOK_TOKEN/REPO (or fallback FEEDBACK_*) env vars');
@@ -96,7 +114,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      await createPendingIssue({ message, name, ip });
+      await createPendingIssue({ message, name, ip, sketch });
     } catch (err) {
       console.error('[guestbook] createPendingIssue failed:', err);
       return Response.json(

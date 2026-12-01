@@ -23,7 +23,8 @@ import {
 import { disposePrimedVoiceAudio } from '@/lib/voiceAudioActivation';
 import { duckVoiceAmbient, playVoiceAction, playVoiceHangup, startVoiceAmbient, stopVoiceSounds } from '@/lib/voiceSounds';
 import { getVoiceAgentPrefsSnapshot } from '@/lib/voiceAgentPrefs';
-import type { SiteToolCall, SiteToolResult } from '@/lib/siteTools';
+import type { SiteToolCall, SiteToolName, SiteToolResult } from '@/lib/siteTools';
+import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
 import type {
   VoiceAgentPhase,
   VoiceCaller,
@@ -69,6 +70,19 @@ export type VoiceSubtitlePhase = 'hidden' | 'visible' | 'exiting';
 
 export type VoiceRecoveryState = 'none' | 'retryable';
 
+export type VoiceToolTraceStatus = 'running' | 'ok' | 'error' | 'cancelled';
+
+export interface VoiceToolTraceEntry {
+  id: string;
+  name: SiteToolName;
+  label: string;
+  status: VoiceToolTraceStatus;
+  startedAt: number;
+  durationMs?: number;
+}
+
+export const VOICE_TOOL_TRACE_MAX = 6;
+
 export interface VoiceSessionSnapshot {
   active: boolean;
   hud: VoiceHudPhase;
@@ -86,6 +100,7 @@ export interface VoiceSessionSnapshot {
   welcomeHint: string;
   exitLine: string;
   recovery: VoiceRecoveryState;
+  toolTrace: readonly VoiceToolTraceEntry[];
 }
 
 export const VOICE_SUBTITLE_IDLE_MS = 700;
@@ -139,7 +154,118 @@ const IDLE_SNAPSHOT: VoiceSessionSnapshot = {
   hangupPending: false,
   generation: 0,
   recovery: 'none',
+  toolTrace: [],
 };
+
+const PROJECT_TRACE_NAMES = new Map<string, string>(
+  PROJECT_ACTIONS.map((project) => [
+    project.slug,
+    project.label.replace(/^Show me (?:the )?/i, '').trim() || project.slug,
+  ]),
+);
+
+function trimTraceSnippet(value: unknown, maxLen = 28): string {
+  if (typeof value !== 'string') return '';
+  const cleaned = value.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
+}
+
+export function formatVoiceToolLabel(
+  name: SiteToolName,
+  args?: Record<string, unknown>,
+): string {
+  switch (name) {
+    case 'lookup_site_facts': {
+      const q = trimTraceSnippet(args?.query);
+      return q ? `Checking facts: ${q}` : 'Checking facts';
+    }
+    case 'open_project': {
+      const slug = typeof args?.slug === 'string' ? args.slug : '';
+      const label = PROJECT_TRACE_NAMES.get(slug) ?? slug;
+      return label ? `Opening ${label}` : 'Opening project';
+    }
+    case 'close_project':
+      return 'Closing project';
+    case 'control_project_video': {
+      const action = typeof args?.action === 'string' ? args.action : '';
+      return action ? `Video: ${action}` : 'Controlling video';
+    }
+    case 'navigate_to': {
+      const path = typeof args?.path === 'string' ? args.path : '';
+      return path ? `Going to ${path}` : 'Navigating';
+    }
+    case 'set_theme': {
+      const action = typeof args?.action === 'string' ? args.action : '';
+      if (action === 'disco') return 'Starting disco mode';
+      if (action === 'disco-off') return 'Stopping disco mode';
+      return action === 'dark' || action === 'light' ? `Switching to ${action} theme` : 'Switching theme';
+    }
+    case 'run_terminal_command': {
+      const cmd = trimTraceSnippet(args?.command, 20);
+      return cmd ? `Running ${cmd}` : 'Running terminal command';
+    }
+    case 'get_recent_user_context':
+      return 'Reading page context';
+    case 'open_link': {
+      const key = trimTraceSnippet(args?.key, 24);
+      return key ? `Opening ${key}` : 'Opening link';
+    }
+    case 'open_feedback':
+      return 'Opening feedback';
+    case 'open_shortcuts':
+      return 'Opening shortcuts';
+    case 'open_chat':
+      return 'Opening chat';
+    case 'send_chat_message':
+      return 'Sending chat message';
+    case 'browse_history':
+      return args?.direction === 'forward' ? 'Going forward' : 'Going back';
+    case 'scroll_page': {
+      const dir = typeof args?.direction === 'string' ? args.direction : '';
+      return dir ? `Scrolling ${dir}` : 'Scrolling page';
+    }
+    case 'fill_field':
+      return 'Filling field';
+    case 'set_preference':
+      return 'Updating preference';
+    case 'set_master_volume':
+    case 'set_audio_category_volume':
+      return 'Adjusting volume';
+    case 'set_voice_output':
+    case 'set_voice_backend':
+      return 'Updating voice setting';
+    case 'set_motion_preference':
+      return 'Updating motion setting';
+    case 'submit_guestbook':
+      return 'Signing guestbook';
+    case 'submit_feedback':
+      return 'Sending feedback';
+    case 'next_disco_track':
+      return 'Skipping disco track';
+    case 'end_voice_session':
+      return 'Wrapping up call';
+    case 'start_voice_session':
+    default:
+      return 'Running site action';
+  }
+}
+
+function appendVoiceToolTrace(entry: VoiceToolTraceEntry): void {
+  const next = [...snapshot.toolTrace, entry].slice(-VOICE_TOOL_TRACE_MAX);
+  patch({ toolTrace: next });
+}
+
+function settleVoiceToolTrace(id: string, status: Exclude<VoiceToolTraceStatus, 'running'>): void {
+  const index = snapshot.toolTrace.findLastIndex((entry) => entry.id === id);
+  if (index === -1) return;
+  const current = snapshot.toolTrace[index];
+  if (current.status !== 'running') return;
+  const durationMs = Math.max(0, Date.now() - current.startedAt);
+  const next = snapshot.toolTrace.slice();
+  next[index] = { ...current, status, durationMs };
+  patch({ toolTrace: next });
+}
 
 const listeners = new Set<() => void>();
 let snapshot: VoiceSessionSnapshot = IDLE_SNAPSHOT;
@@ -450,7 +576,8 @@ function buildMintSnapshot(context?: VoiceInvocationContext | null): VoiceClient
     muted,
     volume,
     source: context?.source,
-    topic: topicFromPath(route),
+    topic: context?.topic ?? topicFromPath(route),
+    focus: context?.focus,
     openProject: parseVoiceClientSnapshot({ route, openProject })?.openProject,
   };
   return parseVoiceClientSnapshot(next);
@@ -620,7 +747,10 @@ function isVoiceToolCancelled(callId: string): boolean {
 
 function applyToolCancellation(ids: readonly string[]): void {
   for (const id of ids) {
-    if (id) cancelledVoiceToolIds.add(id);
+    if (id) {
+      cancelledVoiceToolIds.add(id);
+      settleVoiceToolTrace(id, 'cancelled');
+    }
   }
   if (cancelledVoiceToolIds.size === 0) return;
   toolCallQueue = toolCallQueue.filter(item => !cancelledVoiceToolIds.has(item.call.id));
@@ -890,6 +1020,17 @@ async function handleSiteToolCall(call: SiteToolCall, generation: number): Promi
   const alreadySeen = seenVoiceToolIds.has(call.id);
   if (!alreadySeen) seenVoiceToolIds.add(call.id);
 
+  const traceTracked = !alreadySeen;
+  if (traceTracked) {
+    appendVoiceToolTrace({
+      id: call.id,
+      name: call.name,
+      label: formatVoiceToolLabel(call.name, call.args as Record<string, unknown>),
+      status: 'running',
+      startedAt: Date.now(),
+    });
+  }
+
   const policy = resolveVoiceToolPolicy(call.name, hostArgsForVoiceTool(call));
   const runtime = requireHostRuntime();
   let result: SiteToolResult;
@@ -907,7 +1048,14 @@ async function handleSiteToolCall(call: SiteToolCall, generation: number): Promi
   } else {
     result = await executeSiteToolSafely(call, runtime, true);
   }
-  if (isVoiceToolCancelled(call.id) || isStale(generation) || caller !== activeCaller) return;
+  if (isVoiceToolCancelled(call.id)) {
+    if (traceTracked) settleVoiceToolTrace(call.id, 'cancelled');
+    return;
+  }
+  if (isStale(generation) || caller !== activeCaller) return;
+  if (traceTracked) {
+    settleVoiceToolTrace(call.id, result.ok ? 'ok' : 'error');
+  }
   activeCaller.sendToolResult(call.id, result, call.name);
   if (!alreadySeen && result.ok && call.name !== 'end_voice_session') playVoiceAction();
 
@@ -1181,6 +1329,7 @@ export function startVoiceSession(): Promise<void> {
     exitLine: '',
     generation: snapshot.generation + 1,
     recovery: 'none',
+    toolTrace: [],
   });
   startVoiceAmbient();
   return bootSession();
@@ -1215,6 +1364,7 @@ export function retryVoiceSession(): Promise<void> {
     exitLine: '',
     generation: snapshot.generation + 1,
     recovery: 'none',
+    toolTrace: [],
   });
   startVoiceAmbient();
   return bootSession();

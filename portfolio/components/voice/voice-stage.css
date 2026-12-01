@@ -141,6 +141,74 @@
 [data-veil="exiting"] .voice-edge-halo { animation: voice-fade-out var(--voice-dock-out) var(--ease-standard) forwards; }
 [data-veil="exiting"] .voice-live-captions { animation: voice-farewell-out var(--voice-farewell) var(--ease-standard) forwards; }
 
+/* ── Live agent scratchpad chip & index-card popover ── */
+.voice-scratchpad-chip {
+  right: calc(var(--voice-dock-right) + 11.5rem);
+  bottom: calc(var(--voice-dock-bottom) + .55rem);
+  display: inline-flex;
+  align-items: center;
+  max-width: min(17rem, calc(100vw - 14rem));
+  padding: .35rem .7rem;
+  border: 1px dashed var(--c-ink-faint);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-paper) 94%, transparent);
+  box-shadow: var(--shadow-sticker);
+  animation: voice-caption-in var(--voice-caption-fade) var(--ease-paper);
+}
+.voice-scratchpad-chip[data-status="error"] { border-color: rgb(225 29 72 / .55); }
+.voice-scratchpad-popover {
+  right: var(--voice-dock-right);
+  bottom: calc(var(--voice-dock-bottom) + 4.25rem);
+  z-index: 2;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: .75rem .85rem;
+  border: 1px solid var(--c-ink-faint);
+  border-radius: .6rem;
+  background: color-mix(in srgb, var(--c-paper) 96%, transparent);
+  box-shadow: var(--shadow-note);
+  color: var(--c-ink);
+  animation: voice-caption-in var(--voice-caption-fade) var(--ease-paper);
+}
+.voice-scratchpad-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-bottom: .4rem;
+  margin-bottom: .45rem;
+  border-bottom: 1px dashed var(--c-ink-faint);
+}
+.voice-scratchpad-list {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-scratchpad-item {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  line-height: 1.35;
+}
+.voice-scratchpad-mark {
+  width: .85rem;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--c-ink-muted);
+}
+.voice-scratchpad-item[data-status="ok"] .voice-scratchpad-mark { color: rgb(22 163 74); }
+.voice-scratchpad-item[data-status="error"] .voice-scratchpad-mark { color: rgb(225 29 72); }
+.voice-scratchpad-item[data-status="cancelled"] { opacity: .65; }
+@media (max-width: 767px) {
+  .voice-scratchpad-chip {
+    right: var(--voice-dock-right);
+    bottom: calc(var(--voice-dock-bottom) + 3.55rem);
+    max-width: min(16rem, calc(100vw - 2rem));
+  }
+}
+
 @keyframes voice-ring-turn { to { transform: rotate(360deg); } }
 @keyframes voice-orb-breathe { 50% { transform: scale(1.035); } }
 @keyframes voice-orb-ripple { from { transform: scale(1); opacity: .55; } to { transform: scale(1.55); opacity: 0; } }

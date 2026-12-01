@@ -5,6 +5,7 @@ import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
 import Link from 'next/link';
 import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/components/MediaCarousel';
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
@@ -459,6 +460,15 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
           <span className="sr-only" role="status" aria-live="polite">
             {copied ? 'Link copied to clipboard' : ''}
           </span>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center">
+          <AskAiButton
+            topic="projects"
+            source="generic"
+            focus={{ kind: 'project', id: project.slug }}
+            chatPrompt={`Tell me about ${project.name} — how did you build it and what were the hardest trade-offs?`}
+            label={`Ask AI Dhruv about ${project.name}`}
+          />
         </div>
       </article>
     </>

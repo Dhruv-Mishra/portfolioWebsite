@@ -87,6 +87,7 @@ const nextConfig: NextConfig = {
       './node_modules/@huggingface/**/*',
       './node_modules/onnxruntime-common/**/*',
       './node_modules/onnxruntime-web/**/*',
+      './node_modules/next/dist/compiled/@vercel/og/**/*',
       './.cache/**/*',
       './tmp/**/*',
     ],

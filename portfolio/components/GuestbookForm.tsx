@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, type FormEvent } from 'react';
-import { Pin, AlertTriangle } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect, type FormEvent, type PointerEvent } from 'react';
+import { Pin, AlertTriangle, Undo2, Trash2, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAppHaptics } from '@/lib/haptics';
@@ -26,6 +26,17 @@ import type {
   GuestbookErrorResponse,
   GuestbookSubmitResponse,
 } from '@/lib/guestbook';
+import {
+  GUESTBOOK_SKETCH_PALETTE,
+  MAX_SKETCH_STROKES,
+  SKETCH_HEIGHT,
+  SKETCH_WIDTH,
+  encodeGuestbookSketch,
+  simplifyPoints,
+  type GuestbookSketchColor,
+  type GuestbookSketchPoint,
+  type GuestbookSketchStroke,
+} from '@/lib/guestbookSketch';
 import {
   SUBMIT_GUESTBOOK_EVENT,
   attachSiteActionResult,
@@ -74,6 +85,11 @@ export default function GuestbookForm() {
   const [message, setMessage] = useState('');
   const [name, setName] = useState('');
   const [website, setWebsite] = useState(''); // honeypot — real humans leave this blank
+  const [sketchOpen, setSketchOpen] = useState(false);
+  const [sketchColor, setSketchColor] = useState<GuestbookSketchColor>(0);
+  const [sketchStrokes, setSketchStrokes] = useState<GuestbookSketchStroke[]>([]);
+  const [activeStroke, setActiveStroke] = useState<GuestbookSketchStroke | null>(null);
+  const [encodedSketch, setEncodedSketch] = useState('');
   const [state, setState] = useState<FormState>('idle');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [inlineError, setInlineError] = useState<{ field: 'message' | 'name'; message: string } | null>(null);
@@ -82,6 +98,8 @@ export default function GuestbookForm() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const sketchSvgRef = useRef<SVGSVGElement>(null);
+  const activeStrokeRef = useRef<GuestbookSketchStroke | null>(null);
   const { pref: voicePref, setPref: setVoicePref } = useVoiceBackendPref();
   const speech = useVoiceInput({ backend: voicePref });
   const baseMessageRef = useRef('');
@@ -142,6 +160,76 @@ export default function GuestbookForm() {
     speech.start();
   }, [message, setVoicePref, speech]);
 
+  const getSketchPoint = useCallback((e: PointerEvent<SVGSVGElement>): GuestbookSketchPoint | null => {
+    const svg = sketchSvgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.max(0, Math.min(SKETCH_WIDTH, ((e.clientX - rect.left) / rect.width) * SKETCH_WIDTH));
+    const y = Math.max(0, Math.min(SKETCH_HEIGHT, ((e.clientY - rect.top) / rect.height) * SKETCH_HEIGHT));
+    return { x, y };
+  }, []);
+
+  const handleSketchPointerDown = useCallback((e: PointerEvent<SVGSVGElement>) => {
+    if (state === 'submitting' || state === 'flying') return;
+    if (sketchStrokes.length >= MAX_SKETCH_STROKES) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const pt = getSketchPoint(e);
+    if (!pt) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const next: GuestbookSketchStroke = { color: sketchColor, points: [pt, pt] };
+    activeStrokeRef.current = next;
+    setActiveStroke(next);
+  }, [getSketchPoint, sketchColor, sketchStrokes.length, state]);
+
+  const handleSketchPointerMove = useCallback((e: PointerEvent<SVGSVGElement>) => {
+    const current = activeStrokeRef.current;
+    if (!current) return;
+    const pt = getSketchPoint(e);
+    if (!pt) return;
+    const last = current.points[current.points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) < 1.2) return;
+    const next: GuestbookSketchStroke = {
+      color: current.color,
+      points: [...current.points, pt],
+    };
+    activeStrokeRef.current = next;
+    setActiveStroke(next);
+  }, [getSketchPoint]);
+
+  const commitActiveSketchStroke = useCallback(() => {
+    const current = activeStrokeRef.current;
+    if (!current) return;
+    activeStrokeRef.current = null;
+    setActiveStroke(null);
+
+    const simplified = simplifyPoints(current.points);
+    if (simplified.length < 2) return;
+
+    setSketchStrokes((prev) => {
+      if (prev.length >= MAX_SKETCH_STROKES) return prev;
+      const next = [...prev, { color: current.color, points: simplified }];
+      setEncodedSketch(encodeGuestbookSketch(next));
+      return next;
+    });
+  }, []);
+
+  const handleSketchUndo = useCallback(() => {
+    setSketchStrokes((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev.slice(0, -1);
+      setEncodedSketch(encodeGuestbookSketch(next));
+      return next;
+    });
+  }, []);
+
+  const handleSketchClear = useCallback(() => {
+    activeStrokeRef.current = null;
+    setActiveStroke(null);
+    setSketchStrokes([]);
+    setEncodedSketch('');
+  }, []);
+
   const handleSubmit = useCallback(async (
     e?: FormEvent<HTMLFormElement>,
     overrides?: { message?: string; name?: string },
@@ -171,6 +259,8 @@ export default function GuestbookForm() {
     setErrorMsg('');
     setInlineError(null);
 
+    const sketchPayload = encodedSketch || undefined;
+
     try {
       const res = await fetch('/api/guestbook', {
         method: 'POST',
@@ -178,6 +268,7 @@ export default function GuestbookForm() {
         body: JSON.stringify({
           message: trimmedMessage,
           name: trimmedName || undefined,
+          sketch: sketchPayload,
           website,
         }),
       });
@@ -198,7 +289,7 @@ export default function GuestbookForm() {
       success();
       soundManager.play('guestbook-submit');
       appendUserAction({ kind: 'guestbook.submit' });
-      addPendingGuestbookEntry({ message: trimmedMessage, name: trimmedName });
+      addPendingGuestbookEntry({ message: trimmedMessage, name: trimmedName, sketch: sketchPayload });
       setState('flying');
       setShowToast(true);
 
@@ -215,6 +306,11 @@ export default function GuestbookForm() {
         setMessage('');
         setName('');
         setWebsite('');
+        activeStrokeRef.current = null;
+        setActiveStroke(null);
+        setSketchStrokes([]);
+        setEncodedSketch('');
+        setSketchOpen(false);
         setState('idle');
         setFormKey((k) => k + 1);
       }, Math.round(GUESTBOOK_ANIMATION.flyToWall.duration * 1000));
@@ -231,7 +327,7 @@ export default function GuestbookForm() {
       setErrorMsg('the pin fell out — try again ~');
       return false;
     }
-  }, [state, message, name, website, speech, submit, success, warning, router]);
+  }, [state, message, name, website, encodedSketch, speech, submit, success, warning, router]);
 
   useEffect(() => {
     const handler = (raw: Event) => {
@@ -378,6 +474,136 @@ export default function GuestbookForm() {
                 'disabled:opacity-60',
               )}
             />
+          </div>
+
+          {/* Optional collapsible mini-sketch pad */}
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setSketchOpen((prev) => !prev)}
+              disabled={isDisabled}
+              aria-expanded={sketchOpen}
+              aria-controls="guestbook-sketch-pad"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded px-1.5 py-1 font-hand text-xs md:text-sm',
+                'text-[var(--c-ink)]/65 transition-colors hover:text-[var(--c-ink)]',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50',
+                'disabled:opacity-50',
+              )}
+            >
+              <span>✎ add a tiny doodle (optional)</span>
+              {sketchStrokes.length > 0 ? (
+                <span className="font-code text-[10px] opacity-70">
+                  ({sketchStrokes.length}/{MAX_SKETCH_STROKES})
+                </span>
+              ) : null}
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className={cn('transition-transform duration-150', sketchOpen && 'rotate-180')}
+              />
+            </button>
+
+            {sketchOpen ? (
+              <div
+                id="guestbook-sketch-pad"
+                className="mt-2 rounded-md border border-dashed border-[var(--c-ink)]/25 bg-[var(--c-paper)]/35 p-2.5"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Doodle ink color">
+                    {GUESTBOOK_SKETCH_PALETTE.map((swatch) => {
+                      const selected = sketchColor === swatch.index;
+                      return (
+                        <button
+                          key={swatch.index}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={swatch.label}
+                          disabled={isDisabled}
+                          onClick={() => setSketchColor(swatch.index)}
+                          className={cn(
+                            'size-6 rounded-full border-2 transition-transform focus-ring',
+                            selected
+                              ? 'scale-110 border-[var(--c-ink)] shadow-sm'
+                              : 'border-transparent opacity-75 hover:opacity-100',
+                          )}
+                          style={{ backgroundColor: swatch.swatchBg }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-code text-[10px] text-[var(--c-ink)]/55">
+                      {sketchStrokes.length}/{MAX_SKETCH_STROKES}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSketchUndo}
+                      disabled={isDisabled || sketchStrokes.length === 0}
+                      aria-label="Undo last stroke"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                    >
+                      <Undo2 size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSketchClear}
+                      disabled={isDisabled || sketchStrokes.length === 0}
+                      aria-label="Clear doodle"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <svg
+                  ref={sketchSvgRef}
+                  viewBox={`0 0 ${SKETCH_WIDTH} ${SKETCH_HEIGHT}`}
+                  onPointerDown={handleSketchPointerDown}
+                  onPointerMove={handleSketchPointerMove}
+                  onPointerUp={commitActiveSketchStroke}
+                  onPointerCancel={commitActiveSketchStroke}
+                  role="img"
+                  aria-label="Mini doodle drawing pad"
+                  className={cn(
+                    'block aspect-[2/1] w-full rounded border border-[var(--c-ink)]/20 bg-[var(--c-paper)]/65',
+                    'touch-none select-none',
+                    sketchStrokes.length >= MAX_SKETCH_STROKES ? 'cursor-not-allowed' : 'cursor-crosshair',
+                  )}
+                >
+                  {sketchStrokes.map((stroke, idx) => (
+                    <polyline
+                      key={idx}
+                      points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill="none"
+                      stroke={GUESTBOOK_SKETCH_PALETTE[stroke.color].color}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  {activeStroke ? (
+                    <polyline
+                      points={activeStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                      fill="none"
+                      stroke={GUESTBOOK_SKETCH_PALETTE[activeStroke.color].color}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ) : null}
+                </svg>
+
+                {sketchStrokes.length >= MAX_SKETCH_STROKES ? (
+                  <p className="mt-1 font-code text-[10px] text-[var(--c-ink)]/60">
+                    Stroke limit reached ({MAX_SKETCH_STROKES}/{MAX_SKETCH_STROKES}). Undo or clear to draw more.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {/* Honeypot — visually hidden, out of tab order, bots will fill it */}

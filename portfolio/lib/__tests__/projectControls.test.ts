@@ -9,6 +9,7 @@ import type { ProjectRecord } from '@/lib/projects';
 const { reduced } = vi.hoisted(() => ({ reduced: { value: true } }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URL(React.useSyncExternalStore(subscribeToRouter, () => routerUrl)).searchParams,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('next/dynamic', () => ({ default: () => function Dialog(props: Record<string, unknown>) { return React.createElement('dialog', props); } }));
 vi.mock('next/image', () => ({ default: 'img' }));

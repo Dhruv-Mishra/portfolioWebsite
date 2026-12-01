@@ -3,12 +3,13 @@
 import { memo, type ReactNode } from "react";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart2, BookOpen, Github, Linkedin, Mail, MessageSquare, Settings, Trophy, type LucideIcon } from "lucide-react";
+import { BarChart2, BookOpen, Github, Linkedin, Mail, MessageSquare, Pencil, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SoundToggleButton from '@/components/SoundToggleButton';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
 import { unlockSticker } from '@/hooks/useStickers';
 import { SOCIAL_COLORS, Z_INDEX } from '@/lib/designTokens';
+import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
 import { PERSONAL_LINKS } from '@/lib/links';
 import { cn } from '@/lib/utils';
@@ -95,6 +96,19 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
             </RailSlot>
             <RailSlot label="Theme"><ThemeToggle /></RailSlot>
             <RailSlot><SoundToggleButton /></RailSlot>
+            <RailSlot label="Doodle">
+                <button
+                    type="button"
+                    onClick={() => {
+                        openPanel();
+                        requestDoodleModeToggle();
+                    }}
+                    className={cn(RAIL_ICON_CLASS, "hover:text-rose-500 dark:hover:text-amber-300")}
+                    aria-label="Toggle doodle mode"
+                >
+                    <Pencil size={21} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+            </RailSlot>
             <RailSlot label="Notes">
                 <Link
                     href="/notes"

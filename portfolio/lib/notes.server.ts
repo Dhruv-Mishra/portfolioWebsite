@@ -33,6 +33,7 @@ import 'server-only';
 
 import { GITHUB_API_VERSION, GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
 import { parseIssueBody, type GuestbookEntry } from '@/lib/guestbook';
+import { parseGuestbookSketch } from '@/lib/guestbookSketch';
 import { sanitizeMarkdown } from '@/lib/markdownEscape';
 
 /** Note kind discriminator. Controls label names + env var lookup. */
@@ -85,6 +86,7 @@ interface CreatePendingIssueArgs {
   message: string;
   name: string;
   ip: string;
+  sketch?: string;
 }
 
 /**
@@ -99,6 +101,7 @@ export async function createPendingNoteIssue({
   kind,
   message,
   name,
+  sketch,
 }: CreatePendingIssueArgs): Promise<void> {
   const repo = resolveNotesRepo(kind);
   const token = resolveNotesToken(kind);
@@ -108,11 +111,12 @@ export async function createPendingNoteIssue({
 
   const sanitizedMessage = sanitizeMarkdown(message);
   const sanitizedName = sanitizeMarkdown(name || 'Anonymous');
+  const validatedSketch = sketch && parseGuestbookSketch(sketch) ? sketch.trim() : undefined;
 
   const title =
     `${issuePrefix(kind)} ${sanitizedMessage.slice(0, 50)}${sanitizedMessage.length > 50 ? '...' : ''}`;
 
-  const issueBody = [
+  const bodyLines = [
     '## Message',
     '',
     sanitizedMessage,
@@ -120,9 +124,15 @@ export async function createPendingNoteIssue({
     '## Name',
     '',
     sanitizedName,
-    '',
-    `_Submitted via portfolio website ${kind === 'matrix' ? 'matrix-notes' : 'guestbook'}_`,
-  ].join('\n');
+  ];
+
+  if (validatedSketch) {
+    bodyLines.push('', '## Sketch', '', '```sketch', validatedSketch, '```');
+  }
+
+  bodyLines.push('', `_Submitted via portfolio website ${kind === 'matrix' ? 'matrix-notes' : 'guestbook'}_`);
+
+  const issueBody = bodyLines.join('\n');
 
   const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
@@ -200,13 +210,10 @@ export async function getApprovedNotes(
 
     const issues = (await res.json()) as GitHubIssueSummary[];
     return issues.map((issue) => {
-      const { message, name } = parseIssueBody(issue.body ?? '');
-      return {
-        id: issue.number,
-        message,
-        name,
-        createdAt: issue.created_at,
-      };
+      const { message, name, sketch } = parseIssueBody(issue.body ?? '');
+      return sketch
+        ? { id: issue.number, message, name, createdAt: issue.created_at, sketch }
+        : { id: issue.number, message, name, createdAt: issue.created_at };
     });
   } catch (err) {
     console.error(`[${kind}] getApprovedNotes failed:`, err);

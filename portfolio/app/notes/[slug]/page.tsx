@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import {
   formatLabNoteDate,
   type LabNoteBlock,
@@ -167,6 +168,15 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
         </div>
 
         <footer className="note-footer">
+          <div className="mb-5">
+            <AskAiButton
+              topic="notes"
+              source="generic"
+              focus={{ kind: 'note', id: note.slug }}
+              chatPrompt={`Let's talk through your engineering note "${note.title}" — what were the key trade-offs?`}
+              label="Ask AI Dhruv about this note"
+            />
+          </div>
           {relatedProject ? (
             <div className="note-related-project">
               <div>

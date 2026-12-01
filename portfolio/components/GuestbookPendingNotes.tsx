@@ -8,6 +8,7 @@ import {
   setPendingGuestbookEntries,
 } from '@/lib/guestbookPending';
 import { formatRelativeOrShort, type GuestbookEntry } from '@/lib/guestbook';
+import { GuestbookSketchSvg } from '@/components/GuestbookNote';
 import { usePendingGuestbookEntries } from '@/components/GuestbookPendingStore';
 import { cn } from '@/lib/utils';
 
@@ -52,6 +53,7 @@ export default function GuestbookPendingNotes({ approvedEntries }: GuestbookPend
               <p className="mt-3 max-h-[168px] overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-base leading-relaxed">
                 {entry.message}
               </p>
+              {entry.sketch ? <GuestbookSketchSvg sketch={entry.sketch} /> : null}
               <div className="absolute bottom-2 inset-x-4 flex min-w-0 items-center justify-between gap-3 font-hand text-[10px] opacity-50">
                 <time dateTime={entry.createdAt} suppressHydrationWarning>
                   {formatRelativeOrShort(entry.createdAt)}

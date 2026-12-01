@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ArchOutput from '@/components/ArchOutput';
 import ProjectCaseStudyMedia from '@/components/projects/ProjectCaseStudyMedia';
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { NoteTape } from '@/components/ui/NoteTape';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
@@ -132,6 +133,15 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
                 <dd className="font-body">{project.lang}</dd>
               </div>
             </dl>
+            <div className="mt-3">
+              <AskAiButton
+                topic="projects"
+                source="generic"
+                focus={{ kind: 'project', id: project.slug }}
+                chatPrompt={`Tell me about ${project.name} — what was the architecture and biggest technical challenge?`}
+                label={`Ask AI Dhruv about ${project.name}`}
+              />
+            </div>
           </header>
 
           <ProjectCaseStudyMedia project={project} />

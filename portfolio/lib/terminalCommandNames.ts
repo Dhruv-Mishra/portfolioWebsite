@@ -27,6 +27,7 @@ export const TERMINAL_COMMAND_NAMES = [
     'cheatsheet',
     'sudo',
     'disco',
+    'draw',
     'feedback',
     'unlockstickers',
     'hesoyam',

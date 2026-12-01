@@ -5,6 +5,7 @@ import { APP_VERSION, TERMINAL_USER } from "@/lib/constants";
 import { createNeofetchOutput } from "@/lib/terminalInitialOutput";
 import { TIMING_TOKENS } from '@/lib/designTokens';
 import { EXTERNAL_API_TIMEOUT_MS } from '@/lib/llmConfig';
+import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { PERSONAL_LINKS } from '@/lib/links';
 import { RESUME_NOTE_PATH } from '@/lib/navigationPaths';
 import CheatsheetOutput from '@/components/CheatsheetOutput';
@@ -89,6 +90,7 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
                 { cmd: 'stickers', desc: 'Open the sticker album' },
                 { cmd: 'cheatsheet', desc: 'Browse all stickers' },
                 { cmd: 'disco', desc: 'Engages disco mode (`disco yes` to confirm, `disco off` to exit)' },
+                { cmd: 'draw', desc: 'Toggle chalk/pen doodle mode' },
                 { cmd: 'matrix hint', desc: 'Nudge for the current puzzle stage' },
             ],
         ];
@@ -487,6 +489,16 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
         });
     },
     disco: (args: string[]) => handleDisco(args),
+    draw: () => ({
+        output: (
+            <span className="text-emerald-300">
+                ✎ doodle mode toggled — draw in the margins (Esc to close)
+            </span>
+        ),
+        action: () => {
+            requestDoodleModeToggle();
+        },
+    }),
     feedback: () => ({
         output: (
             <span className="text-emerald-300">Opening feedback form... ✏️</span>

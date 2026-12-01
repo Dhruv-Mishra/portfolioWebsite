@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { BookOpen, Ellipsis, MessageSquare, Moon, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Ellipsis, MessageSquare, Moon, Pencil, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
 import { onSocialPress, SOCIALS } from '@/components/SocialSidebar';
 import { useDiscoActive, useMasterVolume, useSoundsMuted, useStickerProgress } from '@/hooks/useStickers';
 import { DOCK_TOKENS, Z_INDEX } from '@/lib/designTokens';
+import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
 import { commitUserMasterVolume } from '@/lib/soundManager';
 import { prepareThemeSounds, runThemeToggle } from '@/lib/themeToggleAction';
@@ -216,6 +217,20 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
         ) : null}
 
         <div className="mt-2 border-t border-dashed border-[var(--c-grid)]/60 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              openPanel();
+              drawerRef.current?.hidePopover();
+              requestDoodleModeToggle();
+            }}
+            className={cn(ROW, 'w-full text-left')}
+          >
+            <span className="flex size-6 items-center justify-center text-[var(--c-ink-muted)]">
+              <Pencil size={18} aria-hidden="true" />
+            </span>
+            Doodle on page
+          </button>
           <DrawerRow href="/notes" icon={<BookOpen size={18} aria-hidden="true" />}>Engineering notes</DrawerRow>
           <DrawerRow href="/stickers" icon={<Sticker size={18} aria-hidden="true" />}>
             Sticker album <span className="ml-auto font-code text-sm text-[var(--c-ink-muted)]">{unlocked}/{total}</span>

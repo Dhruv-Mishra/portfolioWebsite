@@ -6,6 +6,8 @@
  * in `lib/notes.server.ts`.
  */
 
+import { parseGuestbookSketch } from '@/lib/guestbookSketch';
+
 /** A single approved guestbook entry as rendered on the wall. */
 export interface GuestbookEntry {
   /** GitHub issue number — stable integer used for hashing into color/rotation buckets. */
@@ -16,6 +18,16 @@ export interface GuestbookEntry {
   message: string;
   /** ISO timestamp string (GitHub issue createdAt). */
   createdAt: string;
+  /** Optional quantized polyline doodle in compact wire format. */
+  sketch?: string;
+}
+
+/** Payload sent to POST /api/guestbook. */
+export interface GuestbookSubmission {
+  message: string;
+  name?: string;
+  sketch?: string;
+  website?: string;
 }
 
 /** Successful response from POST /api/guestbook. */
@@ -77,7 +89,7 @@ export function formatRelativeOrShort(createdAt: string, now: Date = new Date())
 }
 
 /**
- * Parse a GitHub issue body back into a `{ message, name }` pair.
+ * Parse a GitHub issue body back into `{ message, name, sketch? }`.
  *
  * Issue body shape (see `createPendingIssue`):
  *   ## Message
@@ -88,25 +100,34 @@ export function formatRelativeOrShort(createdAt: string, now: Date = new Date())
  *
  *   <name text or "Anonymous">
  *
+ *   ## Sketch (optional)
+ *
+ *   ```sketch
+ *   0:12,40 18,32 29,30
+ *   ```
+ *
  *   <details><summary>Metadata</summary>...</details>
  *
  * This is a pure function so it can be shared between the GET route and the
  * server-side `getApprovedEntries()` helper.
  */
-export function parseIssueBody(body: string): { message: string; name: string } {
+export function parseIssueBody(body: string): { message: string; name: string; sketch?: string } {
   const MESSAGE_HEADER = '## Message';
   const NAME_HEADER = '## Name';
+  const SKETCH_HEADER = '## Sketch';
   const DETAILS_MARKER = '<details>';
 
   let message = '';
   let name = '';
+  let sketch: string | undefined;
 
   const msgStart = body.indexOf(MESSAGE_HEADER);
   const nameStart = body.indexOf(NAME_HEADER);
+  const sketchStart = nameStart !== -1 ? body.indexOf(SKETCH_HEADER, nameStart + NAME_HEADER.length) : body.indexOf(SKETCH_HEADER);
 
   if (msgStart !== -1) {
     const sliceStart = msgStart + MESSAGE_HEADER.length;
-    const sliceEnd = nameStart !== -1 ? nameStart : body.length;
+    const sliceEnd = nameStart !== -1 ? nameStart : (sketchStart !== -1 ? sketchStart : body.length);
     message = unescapeMarkdown(body.slice(sliceStart, sliceEnd).trim());
   }
 
@@ -116,6 +137,7 @@ export function parseIssueBody(body: string): { message: string; name: string } 
     const hrIdx = body.indexOf('\n---', sliceStart);
     const footer = /^_Submitted via portfolio website (?:guestbook|matrix-notes)_\s*$/m.exec(body.slice(sliceStart));
     const ends: number[] = [];
+    if (sketchStart !== -1) ends.push(sketchStart);
     if (detailsIdx !== -1) ends.push(detailsIdx);
     if (hrIdx !== -1) ends.push(hrIdx);
     if (footer) ends.push(sliceStart + footer.index);
@@ -124,7 +146,27 @@ export function parseIssueBody(body: string): { message: string; name: string } 
     if (name === 'Anonymous') name = '';
   }
 
-  return { message, name };
+  if (sketchStart !== -1) {
+    const sliceStart = sketchStart + SKETCH_HEADER.length;
+    const detailsIdx = body.indexOf(DETAILS_MARKER, sliceStart);
+    const hrIdx = body.indexOf('\n---', sliceStart);
+    const footer = /^_Submitted via portfolio website (?:guestbook|matrix-notes)_\s*$/m.exec(body.slice(sliceStart));
+    const ends: number[] = [];
+    if (detailsIdx !== -1) ends.push(detailsIdx);
+    if (hrIdx !== -1) ends.push(hrIdx);
+    if (footer) ends.push(sliceStart + footer.index);
+    const sliceEnd = ends.length > 0 ? Math.min(...ends) : body.length;
+    const section = body.slice(sliceStart, sliceEnd);
+    const fenceMatch = /```sketch\r?\n([^\r\n`]+)\r?\n```/.exec(section);
+    if (fenceMatch) {
+      const candidate = fenceMatch[1].trim();
+      if (parseGuestbookSketch(candidate)) {
+        sketch = candidate;
+      }
+    }
+  }
+
+  return sketch ? { message, name, sketch } : { message, name };
 }
 
 /**

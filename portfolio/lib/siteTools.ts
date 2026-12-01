@@ -123,6 +123,7 @@ export const VOICE_SAFE_TERMINAL_COMMANDS = [
   'ls',
   'whoami',
   'date',
+  'draw',
   'cheatsheet',
   'feedback',
 ] as const;

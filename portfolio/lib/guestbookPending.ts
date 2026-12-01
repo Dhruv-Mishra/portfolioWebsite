@@ -1,11 +1,13 @@
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 import type { GuestbookEntry } from '@/lib/guestbook';
+import { isValidGuestbookSketch } from '@/lib/guestbookSketch';
 
 export interface PendingGuestbookEntry {
   id: string;
   message: string;
   name: string;
   createdAt: string;
+  sketch?: string;
 }
 
 export const GUESTBOOK_PENDING_STORAGE_KEY = 'dhruv:guestbook:pending:v1';
@@ -59,12 +61,17 @@ function parsePendingEntry(value: unknown): PendingGuestbookEntry | null {
   const createdAt = Number.isNaN(createdAtTime) ? new Date().toISOString() : rawCreatedAt;
   if (Date.now() - Date.parse(createdAt) > MAX_PENDING_AGE_MS) return null;
 
-  return {
+  const rawSketch = typeof value.sketch === 'string' ? value.sketch.trim() : '';
+  const sketch = rawSketch && isValidGuestbookSketch(rawSketch) ? rawSketch : undefined;
+
+  const entry: PendingGuestbookEntry = {
     id: typeof value.id === 'string' && value.id.trim() ? value.id : createId(),
     message: rawMessage,
     name: rawName,
     createdAt,
   };
+  if (sketch) entry.sketch = sketch;
+  return entry;
 }
 
 function pendingMatchesApproved(pending: PendingGuestbookEntry, approved: Pick<GuestbookEntry, 'name' | 'message'>): boolean {
@@ -114,7 +121,7 @@ export function setPendingGuestbookEntries(entries: readonly PendingGuestbookEnt
   }
 }
 
-export function addPendingGuestbookEntry(input: { message: string; name: string }): PendingGuestbookEntry | null {
+export function addPendingGuestbookEntry(input: { message: string; name: string; sketch?: string }): PendingGuestbookEntry | null {
   const entry = parsePendingEntry({ ...input, id: createId(), createdAt: new Date().toISOString() });
   if (!entry) return null;
 

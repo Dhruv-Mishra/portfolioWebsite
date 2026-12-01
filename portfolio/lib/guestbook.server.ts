@@ -37,6 +37,7 @@ interface CreatePendingIssueArgs {
   message: string;
   name: string;
   ip: string;
+  sketch?: string;
 }
 
 /**

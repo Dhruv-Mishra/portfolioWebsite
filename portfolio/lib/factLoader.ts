@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { isProjectSlug, type ProjectSlug } from './projectCatalog.ts';
 import type { Fact, FactCategory } from './factTypes.ts';
 
-const FACT_CATEGORIES: readonly FactCategory[] = ['core', 'projects', 'resume', 'site', 'personal'] as const;
+export const FACT_CATEGORIES: readonly FactCategory[] = ['core', 'projects', 'resume', 'site', 'personal', 'notes'] as const;
 const FACT_CATEGORY_SET = new Set<string>(FACT_CATEGORIES);
 
 function isFactCategory(value: string): value is FactCategory {
@@ -138,12 +138,13 @@ function toCategory(value: FrontmatterValue | undefined, fallback: FactCategory)
 }
 
 /**
- * Load all fact markdown files from `content/facts/`. The directory layout
- * is `content/facts/<category>/<slug>.md`. Category folder name wins over any
- * `category:` frontmatter value that disagrees, but frontmatter can pin an
- * explicit category for files that live outside their canonical folder.
+ * Load all fact markdown files from `content/facts/` plus any sibling
+ * `content/notes/*.md` lab notes (mapped to `category: 'notes'`, `id: 'note-' + slug`).
+ * Category folder name wins over any `category:` frontmatter value that disagrees,
+ * but frontmatter can pin an explicit category for files that live outside their
+ * canonical folder.
  */
-export function loadFacts(rootDir: string): Fact[] {
+export function loadFacts(rootDir: string, options?: { notesDir?: string }): Fact[] {
   const factsDir = path.resolve(rootDir);
   if (!fs.existsSync(factsDir)) {
     throw new Error(`Facts directory does not exist: ${factsDir}`);
@@ -191,6 +192,52 @@ export function loadFacts(rootDir: string): Fact[] {
         anchor: toAnchor(frontmatter.anchor),
         category: toCategory(frontmatter.category, categoryName),
         slug: toProjectSlug(frontmatter.slug),
+      });
+    }
+  }
+
+  const resolvedNotesDir = options?.notesDir
+    ? path.resolve(options.notesDir)
+    : path.basename(factsDir) === 'facts'
+      ? path.resolve(factsDir, '..', 'notes')
+      : undefined;
+
+  if (resolvedNotesDir && fs.existsSync(resolvedNotesDir)) {
+    const noteEntries = fs.readdirSync(resolvedNotesDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+      .sort((left, right) => left.name.localeCompare(right.name));
+
+    for (const entry of noteEntries) {
+      const filePath = path.join(resolvedNotesDir, entry.name);
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const { frontmatter, body } = parseFrontmatter(raw);
+
+      const noteSlug = typeof frontmatter.slug === 'string' && frontmatter.slug.trim()
+        ? frontmatter.slug.trim()
+        : entry.name.replace(/\.md$/, '');
+      const id = `note-${noteSlug}`;
+
+      if (seenIds.has(id)) {
+        throw new Error(`Duplicate fact id "${id}" — files must have unique ids. File: ${filePath}`);
+      }
+      if (!body) {
+        throw new Error(`Note file has an empty body: ${filePath}`);
+      }
+
+      const title = typeof frontmatter.title === 'string' ? frontmatter.title.trim() : '';
+      const summary = typeof frontmatter.summary === 'string' ? frontmatter.summary.trim() : '';
+      const header = [title ? `# ${title}` : '', summary].filter(Boolean).join('\n\n');
+      const text = header ? `${header}\n\n${body}` : body;
+
+      seenIds.add(id);
+      facts.push({
+        id,
+        text,
+        tags: toTags(frontmatter.tags),
+        priority: toPriority(frontmatter.priority),
+        anchor: false,
+        category: 'notes',
+        slug: toProjectSlug(frontmatter.project),
       });
     }
   }

@@ -1,4 +1,6 @@
 import type { NavigationPath } from '@/lib/navigationPaths';
+import { experienceTimelineEntries } from '@/lib/experienceTimeline';
+import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
 import { isProjectSlug, type ProjectSlug } from '@/lib/projectSlugs';
 import {
   MASTER_VOLUME_PERCENT_MAX,
@@ -14,8 +16,11 @@ import {
   asRecord,
   normalizeRoute,
   readAllowlisted,
+  sanitizeVoiceFocus,
+  topicFromPath as baseTopicFromPath,
   VOICE_SOURCE_SET as SOURCE_SET,
   VOICE_TOPIC_SET as TOPIC_SET,
+  type VoiceFocus,
   type VoiceInvocationSource,
   type VoiceInvocationTopic,
 } from '@/lib/voiceInvocation';
@@ -23,12 +28,29 @@ import {
 export {
   VOICE_INVOCATION_SOURCES,
   VOICE_INVOCATION_TOPICS,
-  topicFromPath,
   parseVoiceInvocationContext,
+  sanitizeVoiceFocus,
+  type VoiceFocus,
   type VoiceInvocationSource,
   type VoiceInvocationTopic,
   type VoiceInvocationContext,
 } from '@/lib/voiceInvocation';
+
+const PROJECT_PATH_PREFIX = '/projects/';
+
+export function readProjectSlugFromPath(path: string | null | undefined): ProjectSlug | undefined {
+  if (!path) return undefined;
+  const trimmed = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  if (!trimmed.startsWith(PROJECT_PATH_PREFIX)) return undefined;
+  const slug = trimmed.slice(PROJECT_PATH_PREFIX.length);
+  if (!slug || slug.includes('/')) return undefined;
+  return isProjectSlug(slug) ? slug : undefined;
+}
+
+export function topicFromPath(path: string | null | undefined): VoiceInvocationTopic {
+  if (readProjectSlugFromPath(path)) return 'projects';
+  return baseTopicFromPath(path);
+}
 
 export interface VoiceClientSnapshot {
   route?: NavigationPath;
@@ -39,6 +61,7 @@ export interface VoiceClientSnapshot {
   source?: VoiceInvocationSource;
   topic?: VoiceInvocationTopic;
   openProject?: ProjectSlug;
+  focus?: VoiceFocus;
 }
 
 const CONTEXTUAL_WELCOMES: Record<VoiceInvocationTopic, readonly VoiceWelcomeVariation[]> = {
@@ -66,6 +89,10 @@ const CONTEXTUAL_WELCOMES: Record<VoiceInvocationTopic, readonly VoiceWelcomeVar
     { greeting: "You're in the sticker album. Want the lore, or a page hop?", hint: VOICE_SUGGESTION_VARIATIONS[3] },
     { greeting: "Sticker shelf is open. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[4] },
   ],
+  notes: [
+    { greeting: "You're on the field notes. Want to dig into one?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
+    { greeting: "This is the notes shelf. Curious about any of the write-ups?", hint: VOICE_SUGGESTION_VARIATIONS[11] },
+  ],
   home: [
     { greeting: "You're on the home page. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
     { greeting: "Home base. Want projects, resume, or a wander?", hint: VOICE_SUGGESTION_VARIATIONS[1] },
@@ -81,7 +108,9 @@ export function parseVoiceClientSnapshot(raw: unknown): VoiceClientSnapshot | un
   if (!record) return undefined;
 
   const snapshot: VoiceClientSnapshot = {};
-  const routeValue = typeof record.route === 'string' ? normalizeRoute(record.route) : undefined;
+  const rawRoute = typeof record.route === 'string' ? record.route : undefined;
+  const pathProject = readProjectSlugFromPath(rawRoute);
+  const routeValue = pathProject ? '/projects' : (rawRoute ? normalizeRoute(rawRoute) : undefined);
   if (routeValue) snapshot.route = routeValue;
   if (record.theme === 'light' || record.theme === 'dark') snapshot.theme = record.theme;
   if (typeof record.disco === 'boolean') snapshot.disco = record.disco;
@@ -98,7 +127,11 @@ export function parseVoiceClientSnapshot(raw: unknown): VoiceClientSnapshot | un
   const topic = readAllowlisted(record, 'topic', TOPIC_SET) as VoiceInvocationTopic | undefined;
   if (source) snapshot.source = source;
   if (topic) snapshot.topic = topic;
-  if (
+  const focus = sanitizeVoiceFocus(record.focus);
+  if (focus) snapshot.focus = focus;
+  if (pathProject) {
+    snapshot.openProject = pathProject;
+  } else if (
     routeValue === '/projects'
     && typeof record.openProject === 'string'
     && isProjectSlug(record.openProject)
@@ -117,6 +150,7 @@ export function buildVoiceClientStateParagraph(snapshot: VoiceClientSnapshot): s
     snapshot.muted === true ? 'sound muted' : snapshot.muted === false ? 'sound on' : null,
     typeof snapshot.volume === 'number' ? `volume ${snapshot.volume}` : null,
     snapshot.openProject ? `open project ${snapshot.openProject}` : null,
+    snapshot.focus ? `focused on ${snapshot.focus.kind} ${snapshot.focus.id}` : null,
     snapshot.topic ? `opened about ${snapshot.topic}` : null,
     snapshot.source ? `from ${snapshot.source}` : null,
   ].filter((part): part is string => Boolean(part));
@@ -124,10 +158,48 @@ export function buildVoiceClientStateParagraph(snapshot: VoiceClientSnapshot): s
   return `Session context: ${parts.join('; ')}. Use this only to stay oriented; do not recap it unless asked.`;
 }
 
+const PROJECT_DISPLAY_NAMES = new Map<string, string>(
+  PROJECT_ACTIONS.map((project) => [
+    project.slug,
+    project.label.replace(/^Show me (?:the )?/i, '').trim() || project.slug,
+  ]),
+);
+
+const EXPERIENCE_DISPLAY_NAMES = new Map<string, string>(
+  experienceTimelineEntries.map((entry) => [entry.id, entry.organization]),
+);
+
+function pickFocusedVoiceWelcome(focus: VoiceFocus): VoiceWelcomeVariation {
+  if (focus.kind === 'project') {
+    const name = PROJECT_DISPLAY_NAMES.get(focus.id) ?? focus.id;
+    return {
+      greeting: `Want to dive into ${name}?`,
+      hint: VOICE_SUGGESTION_VARIATIONS[0],
+    };
+  }
+  if (focus.kind === 'experience') {
+    const org = EXPERIENCE_DISPLAY_NAMES.get(focus.id);
+    return {
+      greeting: org ? `Want to hear about my work at ${org}?` : 'Want to hear more about that role?',
+      hint: VOICE_SUGGESTION_VARIATIONS[7],
+    };
+  }
+  return {
+    greeting: 'Want to talk through that engineering note?',
+    hint: VOICE_SUGGESTION_VARIATIONS[11],
+  };
+}
+
 export function pickContextualVoiceWelcome(
   topic?: VoiceInvocationTopic,
-  random: () => number = Math.random,
+  focusOrRandom?: VoiceFocus | (() => number),
+  maybeRandom?: () => number,
 ): VoiceWelcomeVariation {
+  const focus = typeof focusOrRandom === 'function' ? undefined : focusOrRandom;
+  const random = typeof focusOrRandom === 'function' ? focusOrRandom : (maybeRandom ?? Math.random);
+  if (focus) {
+    return pickFocusedVoiceWelcome(focus);
+  }
   if (!topic || topic === 'generic' || topic === 'home') {
     const genericOrHome = topic ? CONTEXTUAL_WELCOMES[topic] : null;
     if (genericOrHome && random() < 0.5) return pickCatalogItem(genericOrHome, random);

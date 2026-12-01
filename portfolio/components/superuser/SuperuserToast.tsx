@@ -35,16 +35,13 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import { X } from 'lucide-react';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import SuperuserCard from '@/components/superuser/SuperuserCard';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { setSuperuserRevealedAtImperative } from '@/hooks/useStickers';
 import { Z_INDEX } from '@/lib/designTokens';
 import { soundManager } from '@/lib/soundManager';
-
-requestMotion();
 
 interface SuperuserToastProps {
   /** Timestamp the superuser sticker was earned. Drives the confetti seed
@@ -57,7 +54,76 @@ interface SuperuserToastProps {
 
 const AUTO_DISMISS_MS = 7000;
 const FANFARE_TO_DISCO_DELAY_MS = 300;
-const EXIT_ANIMATION_MS = 260;
+const EXIT_ANIMATION_MS = 220;
+
+interface SuperuserToastOverlayProps {
+  earnedAt: number;
+  reducedMotion: boolean;
+  onBackdropClick: () => void;
+  onCardClick: (e: React.MouseEvent) => void;
+  onDismiss: () => void;
+}
+
+function SuperuserToastOverlay({
+  earnedAt,
+  reducedMotion,
+  onBackdropClick,
+  onCardClick,
+  onDismiss,
+}: SuperuserToastOverlayProps) {
+  const [isPresent] = usePresence();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // Autofocus the close button for keyboard users on first mount.
+  useEffect(() => {
+    const el = closeButtonRef.current;
+    if (!el) return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      /* best-effort */
+    }
+  }, []);
+
+  const presenceState = isPresent ? 'entered' : 'exiting';
+
+  return (
+    <div
+      data-superuser-toast
+      data-presence-state={presenceState}
+      role="alert"
+      aria-live="assertive"
+      aria-atomic="true"
+      onClick={onBackdropClick}
+      className="fixed inset-0 flex items-center justify-center presence-backdrop"
+      style={{
+        zIndex: Z_INDEX.toast,
+        background: 'var(--superuser-toast-backdrop, rgba(0,0,0,0.4))',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
+      }}
+    >
+      <div
+        data-presence-state={presenceState}
+        onClick={onCardClick}
+        className="relative pointer-events-auto px-4 w-full max-w-[520px] presence-superuser-card"
+      >
+        {/* Close button — absolute top-right inside the card frame */}
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss superuser reveal"
+          className="absolute top-2 right-2 z-30 w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+
+        <SuperuserCard earnedAt={earnedAt} showConfetti={!reducedMotion} showGlow={!reducedMotion} />
+      </div>
+    </div>
+  );
+}
 
 function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): React.ReactElement | null {
   const reducedMotion = useEffectiveReducedMotion();
@@ -67,7 +133,6 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
   const dismissedRef = useRef<boolean>(false);
   const notifiedDismissedRef = useRef<boolean>(false);
   const exitTimerRef = useRef<number | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Guard so the two sound schedules + timestamp write fire exactly once
   // across the lifecycle, even under React 19 strict-mode double-mount.
@@ -145,19 +210,6 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
     }
   }, [pathname, dismiss]);
 
-  // Autofocus the close button for keyboard users on first mount. We focus
-  // with `preventScroll` so the page doesn't jump to the toast if it's
-  // offscreen (it's centered — it shouldn't be, but we defend anyway).
-  useEffect(() => {
-    const el = closeButtonRef.current;
-    if (!el) return;
-    try {
-      el.focus({ preventScroll: true });
-    } catch {
-      /* best-effort */
-    }
-  }, []);
-
   // Backdrop click handler — any click on the backdrop (not inside the card)
   // dismisses. Prevent click bubbling inside the card from reaching the
   // backdrop via stopPropagation on the card's onClick.
@@ -169,71 +221,23 @@ function SuperuserToastImpl({ earnedAt, onDismissed }: SuperuserToastProps): Rea
     e.stopPropagation();
   }, []);
 
-  // Entrance/exit transitions — reduced-motion users get a pure fade.
-  const initialEntrance = reducedMotion
-    ? { opacity: 0 }
-    : { opacity: 0, scale: 0.75, y: 20 };
-  const animateTarget = { opacity: 1, scale: 1, y: 0 };
-  const exitTarget = reducedMotion
-    ? { opacity: 0 }
-    : { opacity: 0, scale: 0.95, y: -10 };
-  const entranceTransition = reducedMotion
-    ? { duration: 0.22, ease: 'easeOut' as const }
-    : { type: 'spring' as const, stiffness: 220, damping: 16, mass: 0.9 };
-
   // Portal target. On SSR return null; `dynamic(ssr:false)` at the caller
   // already guards this but belt-and-suspenders.
   if (typeof document === 'undefined') return null;
 
   const content = (
-    <AnimatePresence onExitComplete={notifyDismissed}>
+    <Presence exitDurationMs={EXIT_ANIMATION_MS} onExitComplete={notifyDismissed}>
       {visible && (
-        <m.div
-          // Backdrop — click-to-dismiss. Full-viewport fixed overlay with a
-          // soft dim + backdrop-blur. Z-index sits between modal (100) and
-          // the custom cursor. Navigation header (50) is below us.
+        <SuperuserToastOverlay
           key="superuser-toast-backdrop"
-          data-superuser-toast
-          role="alert"
-          aria-live="assertive"
-          aria-atomic="true"
-          onClick={handleBackdropClick}
-          className="fixed inset-0 flex items-center justify-center"
-          style={{
-            zIndex: Z_INDEX.toast,
-            background: 'var(--superuser-toast-backdrop, rgba(0,0,0,0.4))',
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
-          }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-        >
-          <m.div
-            onClick={handleCardClick}
-            className="relative pointer-events-auto px-4 w-full max-w-[520px]"
-            initial={initialEntrance}
-            animate={animateTarget}
-            exit={exitTarget}
-            transition={entranceTransition}
-          >
-            {/* Close button — absolute top-right inside the card frame */}
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={dismiss}
-              aria-label="Dismiss superuser reveal"
-              className="absolute top-2 right-2 z-30 w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-
-            <SuperuserCard earnedAt={earnedAt} showConfetti={!reducedMotion} showGlow={!reducedMotion} />
-          </m.div>
-        </m.div>
+          earnedAt={earnedAt}
+          reducedMotion={reducedMotion}
+          onBackdropClick={handleBackdropClick}
+          onCardClick={handleCardClick}
+          onDismiss={dismiss}
+        />
       )}
-    </AnimatePresence>
+    </Presence>
   );
 
   return createPortal(content, document.body);

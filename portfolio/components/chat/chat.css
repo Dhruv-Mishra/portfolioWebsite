@@ -218,6 +218,51 @@ html:not([data-reduced-motion]) .chat-dots > span { animation: chat-dot 1.2s eas
 
 .chat-note-error { margin-top: .25rem; color: color-mix(in srgb, var(--color-pin-red) 80%, currentColor); font-family: var(--font-clean); font-size: .75rem; line-height: 1.35; }
 
+/* Agent scratchpad footnote under assistant sticky notes. */
+.chat-trace-wrap {
+  padding-bottom: .35rem;
+  line-height: 1.35;
+}
+.chat-trace-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .1rem .35rem;
+  margin-left: -.35rem;
+  border-radius: 4px;
+  color: color-mix(in srgb, currentColor 58%, transparent);
+  cursor: pointer;
+  transition: color var(--dur-quick), background-color var(--dur-quick);
+}
+.chat-trace-toggle:hover,
+.chat-trace-toggle[aria-expanded="true"] {
+  color: inherit;
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+.chat-trace-slip {
+  margin: .3rem 0 0;
+  padding: .45rem .6rem;
+  list-style: none;
+  border: 1px dashed color-mix(in srgb, currentColor 26%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-paper) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+.chat-trace-row {
+  display: flex;
+  align-items: baseline;
+  gap: .35rem;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+.chat-trace-dot {
+  flex-shrink: 0;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.chat-trace-row[data-status="error"] .chat-trace-dot { color: color-mix(in srgb, var(--color-pin-red) 80%, currentColor); }
+.chat-trace-detail { color: color-mix(in srgb, currentColor 55%, transparent); }
+
 .chat-retry {
   display: inline-flex;
   align-items: center;

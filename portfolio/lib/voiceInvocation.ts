@@ -1,4 +1,7 @@
 import { VALID_NAVIGATION_PATHS, type NavigationPath } from '@/lib/navigationPaths';
+import { isProjectSlug } from '@/lib/projectSlugs';
+import { EXPERIENCE_ENTRY_ID_SET } from '@/lib/experienceTimeline';
+import { isValidLabNoteSlug } from '@/lib/labNotes';
 
 export const VOICE_INVOCATION_SOURCES = [
   'home',
@@ -16,6 +19,7 @@ export type VoiceInvocationSource = (typeof VOICE_INVOCATION_SOURCES)[number];
 export const VOICE_INVOCATION_TOPICS = [
   'projects',
   'about',
+  'notes',
   'guestbook',
   'chat',
   'settings',
@@ -26,9 +30,34 @@ export const VOICE_INVOCATION_TOPICS = [
 
 export type VoiceInvocationTopic = (typeof VOICE_INVOCATION_TOPICS)[number];
 
+export interface VoiceFocus {
+  kind: 'project' | 'experience' | 'note';
+  id: string;
+}
+
+const MAX_NOTE_SLUG_LENGTH = 80;
+
+export function sanitizeVoiceFocus(value: unknown): VoiceFocus | undefined {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const { kind, id } = record;
+  if (typeof id !== 'string') return undefined;
+  if (kind === 'project' && isProjectSlug(id)) {
+    return { kind: 'project', id };
+  }
+  if (kind === 'experience' && EXPERIENCE_ENTRY_ID_SET.has(id)) {
+    return { kind: 'experience', id };
+  }
+  if (kind === 'note' && id.length <= MAX_NOTE_SLUG_LENGTH && isValidLabNoteSlug(id)) {
+    return { kind: 'note', id };
+  }
+  return undefined;
+}
+
 export interface VoiceInvocationContext {
   source?: VoiceInvocationSource;
   topic?: VoiceInvocationTopic;
+  focus?: VoiceFocus;
 }
 
 export const VOICE_SOURCE_SET = new Set<string>(VOICE_INVOCATION_SOURCES);
@@ -59,6 +88,7 @@ export function topicFromPath(path: string | null | undefined): VoiceInvocationT
   if (route === '/') return 'home';
   if (route === '/projects') return 'projects';
   if (route === '/about') return 'about';
+  if (route === '/notes' || path?.startsWith('/notes/')) return 'notes';
   if (route === '/guestbook') return 'guestbook';
   if (route === '/chat') return 'chat';
   if (route === '/settings') return 'settings';
@@ -72,6 +102,11 @@ export function parseVoiceInvocationContext(raw: unknown): VoiceInvocationContex
   if ('nativeEvent' in record || 'currentTarget' in record) return undefined;
   const source = readAllowlisted(record, 'source', VOICE_SOURCE_SET) as VoiceInvocationSource | undefined;
   const topic = readAllowlisted(record, 'topic', VOICE_TOPIC_SET) as VoiceInvocationTopic | undefined;
-  if (!source && !topic) return undefined;
-  return { source, topic };
+  const focus = sanitizeVoiceFocus(record.focus);
+  if (!source && !topic && !focus) return undefined;
+  return {
+    ...(source ? { source } : {}),
+    ...(topic ? { topic } : {}),
+    ...(focus ? { focus } : {}),
+  };
 }

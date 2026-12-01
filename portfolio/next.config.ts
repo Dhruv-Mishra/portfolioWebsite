@@ -87,6 +87,7 @@ const nextConfig: NextConfig = {
       './node_modules/@huggingface/**/*',
       './node_modules/onnxruntime-common/**/*',
       './node_modules/onnxruntime-web/**/*',
+      './node_modules/next/dist/compiled/@vercel/og/**/*',
       './.cache/**/*',
       './tmp/**/*',
     ],
@@ -135,7 +136,6 @@ const nextConfig: NextConfig = {
     // path import so unused exports never land in the bundle. Next already
     // includes lucide-react by default; list the other client barrels here.
     optimizePackageImports: [
-      'framer-motion',
       'next-themes',
       'clsx',
       'tailwind-merge',

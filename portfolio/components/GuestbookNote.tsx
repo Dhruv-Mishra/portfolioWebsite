@@ -8,6 +8,48 @@ import {
   GRADIENT_TOKENS,
 } from '@/lib/designTokens';
 import { formatRelativeOrShort, type GuestbookEntry } from '@/lib/guestbook';
+import {
+  GUESTBOOK_SKETCH_PALETTE,
+  SKETCH_HEIGHT,
+  SKETCH_WIDTH,
+  parseGuestbookSketch,
+} from '@/lib/guestbookSketch';
+
+export function GuestbookSketchSvg({
+  sketch,
+  className,
+}: {
+  sketch?: string;
+  className?: string;
+}) {
+  const strokes = parseGuestbookSketch(sketch);
+  if (!strokes) return null;
+
+  return (
+    <svg
+      viewBox={`0 0 ${SKETCH_WIDTH} ${SKETCH_HEIGHT}`}
+      role="img"
+      aria-label="Hand-drawn guestbook doodle"
+      className={cn(
+        'mt-3 block h-auto w-full max-w-[200px] select-none',
+        'rounded border border-dashed border-[var(--c-ink)]/15 bg-[var(--c-paper)]/25',
+        className,
+      )}
+    >
+      {strokes.map((stroke, idx) => (
+        <polyline
+          key={idx}
+          points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="none"
+          stroke={GUESTBOOK_SKETCH_PALETTE[stroke.color].color}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </svg>
+  );
+}
 
 interface GuestbookNoteProps {
   entry: GuestbookEntry;
@@ -84,6 +126,9 @@ export function GuestbookNote({ entry, index }: GuestbookNoteProps) {
         <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed pr-2">
           {entry.message}
         </p>
+
+        {/* Optional mini-sketch */}
+        {entry.sketch ? <GuestbookSketchSvg sketch={entry.sketch} /> : null}
 
         {/* Folded corner — alternates side by hash parity */}
         <div

@@ -3,9 +3,17 @@
 import Image from 'next/image';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Trophy } from 'lucide-react';
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
-import { experienceTimelineEntries, type ExperienceTimelineCategory, type ExperienceTimelineEntry } from '@/lib/experienceTimeline';
+import {
+  EXPERIENCE_ENTRY_IDS,
+  experienceTimelineEntries,
+  type ExperienceTimelineCategory,
+  type ExperienceTimelineEntry,
+} from '@/lib/experienceTimeline';
 import './about/timeline.css';
+
+export { EXPERIENCE_ENTRY_IDS };
 
 const CATEGORY_LABELS: Record<ExperienceTimelineCategory, string> = {
   work: 'Work',
@@ -112,6 +120,16 @@ export default function ExperienceTimeline() {
                 <ul className="pol-sheet-tools font-code" aria-label="Tools and skills">
                   {shown.tools.map((tool) => <li key={tool}>{tool}</li>)}
                 </ul>
+                <div className="mt-4">
+                  <AskAiButton
+                    topic="about"
+                    source="resume"
+                    focus={{ kind: 'experience', id: shown.id }}
+                    chatPrompt={`Tell me more about your experience as ${shown.title} at ${shown.organization}.`}
+                    label="Ask AI Dhruv about this"
+                    compact
+                  />
+                </div>
               </div>
             </div>
           </article>

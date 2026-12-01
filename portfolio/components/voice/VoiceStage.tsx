@@ -1,8 +1,8 @@
 "use client";
 
 import './voice-stage.css';
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
-import { MicOff, Phone, RotateCcw } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
+import { MicOff, NotebookPen, Phone, RotateCcw } from 'lucide-react';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { VOICE_VEIL_TOKENS as VEIL, Z_INDEX } from '@/lib/designTokens';
 import {
@@ -14,8 +14,25 @@ import {
   subscribeVoiceSession,
   VOICE_EXIT_VEIL_MS,
   VOICE_SUBTITLE_FADE_MS,
+  type VoiceToolTraceEntry,
 } from '@/lib/voiceSessionRuntime';
 import VoiceOrb from '@/components/voice/VoiceOrb';
+
+const SCRATCHPAD_CHIP_HIDE_MS = 2_500;
+
+function formatTracePrefix(status: VoiceToolTraceEntry['status']): string {
+  if (status === 'running') return '✎';
+  if (status === 'ok') return '✓';
+  if (status === 'cancelled') return '×';
+  return '!';
+}
+
+function formatTraceChipText(entry: VoiceToolTraceEntry): string {
+  const prefix = formatTracePrefix(entry.status);
+  if (entry.status === 'running') return `${prefix} ${entry.label}…`;
+  const ms = typeof entry.durationMs === 'number' ? ` · ${entry.durationMs}ms` : '';
+  return `${prefix} ${entry.label}${ms}`;
+}
 
 const STAGE_STYLE = {
   zIndex: Z_INDEX.voice,
@@ -31,6 +48,7 @@ const STAGE_STYLE = {
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-focus)]';
 const PILL = `pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/55 px-4 font-hand text-sm text-white/85 ${FOCUS}`;
 const HANGUP = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ${FOCUS}`;
+const SCRATCHPAD_TOGGLE = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--c-ink-faint)] bg-[color-mix(in_srgb,var(--c-paper)_92%,transparent)] text-[var(--c-ink)] shadow-sm transition-colors hover:bg-[var(--c-paper)] ${FOCUS}`;
 
 export default function VoiceStage() {
   const snapshot = useSyncExternalStore(
@@ -45,6 +63,8 @@ export default function VoiceStage() {
   const modalHangupRef = useRef<HTMLButtonElement>(null);
   const dockHangupRef = useRef<HTMLButtonElement>(null);
   const wasModalRef = useRef(false);
+  const [scratchpadGen, setScratchpadGen] = useState<number | null>(null);
+  const [dismissedTraceKey, setDismissedTraceKey] = useState<string | null>(null);
 
   const exiting = snapshot.hud === 'exiting';
   const intro = !exiting && (snapshot.hud === 'intro' || !snapshot.introComplete);
@@ -57,6 +77,23 @@ export default function VoiceStage() {
     !exiting && !snapshot.micLive && !retryable && snapshot.error
     && /microphone|voice input/i.test(snapshot.error),
   );
+  const toolTrace = snapshot.toolTrace ?? [];
+  const scratchpadOpen = scratchpadGen === snapshot.generation && !exiting && toolTrace.length > 0;
+  const latestTrace = toolTrace.length > 0 ? toolTrace[toolTrace.length - 1] : null;
+  const latestTraceKey = latestTrace ? `${latestTrace.id}:${latestTrace.status}` : null;
+  const showTraceChip = Boolean(
+    !modal && !exiting && latestTrace && !scratchpadOpen
+    && (latestTrace.status === 'running' || dismissedTraceKey !== latestTraceKey),
+  );
+
+  useEffect(() => {
+    if (!latestTrace || latestTrace.status === 'running') return;
+    const key = `${latestTrace.id}:${latestTrace.status}`;
+    const timer = setTimeout(() => {
+      setDismissedTraceKey(key);
+    }, SCRATCHPAD_CHIP_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [latestTrace]);
 
   // When the intro hands over to the dock, fly the dock orb in from where the hero orb was.
   useLayoutEffect(() => {
@@ -179,9 +216,62 @@ export default function VoiceStage() {
 
       {modal ? null : (
         <>
+          {showTraceChip && latestTrace ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="voice-scratchpad-chip pointer-events-none absolute font-code text-xs text-[var(--c-ink)]"
+              data-status={latestTrace.status}
+            >
+              <span className="truncate">{formatTraceChipText(latestTrace)}</span>
+            </div>
+          ) : null}
+
+          {scratchpadOpen && toolTrace.length > 0 && !exiting ? (
+            <aside
+              aria-label="Agent scratchpad"
+              className="voice-scratchpad-popover pointer-events-auto absolute"
+            >
+              <div className="voice-scratchpad-head font-hand text-sm text-[var(--c-heading)]">
+                <span>Agent scratchpad</span>
+                <span className="font-code text-[11px] text-[var(--c-ink-muted)]">
+                  {Math.min(toolTrace.length, 5)} {toolTrace.length === 1 ? 'step' : 'steps'}
+                </span>
+              </div>
+              <ol className="voice-scratchpad-list font-code text-xs">
+                {toolTrace.slice(-5).map((entry) => (
+                  <li key={`${entry.id}-${entry.startedAt}`} className="voice-scratchpad-item" data-status={entry.status}>
+                    <span className="voice-scratchpad-mark" aria-hidden="true">{formatTracePrefix(entry.status)}</span>
+                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                    {typeof entry.durationMs === 'number' ? (
+                      <span className="shrink-0 text-[var(--c-ink-muted)]">{entry.durationMs}ms</span>
+                    ) : entry.status === 'running' ? (
+                      <span className="shrink-0 text-[var(--c-ink-muted)]">…</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </aside>
+          ) : null}
+
           <div className="voice-live-dock pointer-events-auto absolute flex items-center gap-3">
             <div ref={dockOrbRef} className="voice-dock-orb"><VoiceOrb phase={snapshot.phase} reducedMotion={reducedMotion} size="dock" showLabel={false} /></div>
-            <div className="voice-dock-controls flex items-center gap-3">{retry}{hangup(dockHangupRef)}</div>
+            <div className="voice-dock-controls flex items-center gap-2.5">
+              {toolTrace.length > 0 && !exiting ? (
+                <button
+                  type="button"
+                  onClick={() => setScratchpadGen((prev) => (prev === snapshot.generation ? null : snapshot.generation))}
+                  className={SCRATCHPAD_TOGGLE}
+                  aria-expanded={scratchpadOpen}
+                  aria-label="Toggle agent scratchpad"
+                  title="Agent scratchpad"
+                >
+                  <NotebookPen size={16} aria-hidden="true" />
+                </button>
+              ) : null}
+              {retry}
+              {hangup(dockHangupRef)}
+            </div>
           </div>
           <div className="voice-live-captions pointer-events-none absolute flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-end gap-3">
             {snapshot.error && !exiting ? (

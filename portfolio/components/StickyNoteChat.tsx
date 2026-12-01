@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { ImagePlus, Loader2, Pause, Play, RotateCcw, Send, Trash2, Volume2, X, Zap } from 'lucide-react';
 import { useStickyChat, ChatMessage } from '@/hooks/useStickyChat';
+import { readChatQueryPrefill } from '@/lib/chatHandoff';
 import {
   MatrixDeniedNote,
   MatrixKeyRevealNote,
@@ -739,6 +740,7 @@ const StickyNote = memo(function StickyNote({
   const hasAction = !!(message.navigateTo || message.themeAction || (message.openUrls && message.openUrls.length > 0) || message.feedbackAction || message.projectSlug || message.voiceSessionAction || message.fieldFill || message.preferenceAction || message.guestbookSubmit);
   const noteStyle = useMemo(() => getNoteStyle(message.id, isUser), [message.id, isUser]);
   const isWelcome = message.id === 'welcome';
+  const [traceOpen, setTraceOpen] = useState(false);
 
   // Typewriter effect for AI notes (skip for user msgs and old/restored messages)
   const { displayedText, isFiller: isDisplayingFiller, isTyping } = useTypewriter(
@@ -753,6 +755,9 @@ const StickyNote = memo(function StickyNote({
   const { outerRef: textHeightRef, innerRef: textRef } = useSmoothHeight(!isUser && (isTyping || !!message.isStreaming));
   const showPencil = !isUser && isLoading;
   const canSpeak = canSpeakAssistantMessage(message) && !isDisplayingFiller && !message.isStreaming;
+  const traceSteps = !isUser && !isDisplayingFiller && !isLoading && message.trace && message.trace.length > 0
+    ? message.trace
+    : null;
 
   return (
     <div
@@ -851,6 +856,34 @@ const StickyNote = memo(function StickyNote({
             </span>
           ) : null}
         </div>
+        {traceSteps ? (
+          <div className="chat-trace-wrap">
+            <button
+              type="button"
+              onClick={() => setTraceOpen((open) => !open)}
+              aria-expanded={traceOpen}
+              className="chat-trace-toggle font-code text-[11px] focus-ring"
+            >
+              <span aria-hidden="true">✎</span>
+              <span>{traceSteps.length} {traceSteps.length === 1 ? 'step' : 'steps'}</span>
+            </button>
+            {traceOpen ? (
+              <ol className="chat-trace-slip font-code text-[11px]" aria-label="Agent steps">
+                {traceSteps.map((step, index) => (
+                  <li key={`${step.kind}-${step.label}-${index}`} className="chat-trace-row" data-status={step.status ?? 'ok'}>
+                    <span className="chat-trace-dot" aria-hidden="true">
+                      {step.status === 'error' ? '!' : step.status === 'fallback' ? '~' : '✓'}
+                    </span>
+                    <span className="min-w-0">
+                      <span>{step.label}</span>
+                      {step.detail ? <span className="chat-trace-detail"> · {step.detail}</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -942,6 +975,19 @@ const ConfirmContent = memo(function ConfirmContent({
 const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessages, onClear, composerRef }: ChatInputAreaProps) {
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<ChatImageAttachment | null>(null);
+  const queryPrefillAppliedRef = useRef(false);
+
+  // External ?q=... links prefill the composer only (never auto-send) to prevent link-driven LLM credit burn.
+  useEffect(() => {
+    if (queryPrefillAppliedRef.current) return;
+    queryPrefillAppliedRef.current = true;
+    const prefill = readChatQueryPrefill();
+    if (!prefill) return;
+    const timer = setTimeout(() => {
+      setInput((current) => current || prefill);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [attachmentStatus, setAttachmentStatus] = useState<string | null>(null);
   const [isCompressingImage, setIsCompressingImage] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);

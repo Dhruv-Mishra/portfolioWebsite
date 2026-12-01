@@ -1017,35 +1017,51 @@ jobs:
             missing_assets=0
             while IFS= read -r asset; do
               [ -n "$asset" ] || continue
-              asset_status="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 \
+              asset_headers="$(mktemp)"
+              asset_status="$(curl -sS -D "$asset_headers" -o /dev/null -w "%{http_code}" --max-time 10 \
                 -H "Cache-Control: no-cache" \
                 "https://${{ env.STAGING_DOMAIN }}${asset}" 2>/dev/null || echo "000")"
+              if [ "$asset_status" = "403" ] && grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$asset_headers"; then
+                rm -f "$asset_headers"
+                echo "::warning::Cloudflare returned a bot challenge for static asset ${asset}. Skipping remaining edge asset assertions."
+                challenge=true
+                break
+              fi
+              rm -f "$asset_headers"
               if [ "$asset_status" != "200" ]; then
                 echo "Static asset failed through Cloudflare: $asset -> $asset_status"
                 missing_assets=1
               fi
             done < "$asset_file"
-            if [ "$missing_assets" != "0" ]; then
+            if [ "$challenge" != "true" ] && [ "$missing_assets" != "0" ]; then
               echo "::error::One or more staging static assets returned non-200"
               exit 1
             fi
 
-            for resource_spec in \
-              "/resources/aboutPhoto.webp:image/webp" \
-              "/resources/video/jarvis-voice-agent.mp4:video/mp4" \
-              "/resources/resume.pdf:application/pdf"; do
-              resource_path="${resource_spec%%:*}"
-              expected_mime="${resource_spec#*:}"
-              resource_headers="$(mktemp)"
-              resource_status="$(curl -sS -r 0-0 -D "$resource_headers" -o /dev/null -w "%{http_code}" --max-time 10 \
-                -H "Cache-Control: no-cache" "https://${{ env.STAGING_DOMAIN }}${resource_path}" 2>/dev/null || echo "000")"
-              if [ "$resource_status" != "206" ] || ! grep -qiE "^content-type:[[:space:]]*${expected_mime}([;[:space:]]|$)" "$resource_headers"; then
+            if [ "$challenge" != "true" ]; then
+              for resource_spec in \
+                "/resources/aboutPhoto.webp:image/webp" \
+                "/resources/video/jarvis-voice-agent.mp4:video/mp4" \
+                "/resources/resume.pdf:application/pdf"; do
+                resource_path="${resource_spec%%:*}"
+                expected_mime="${resource_spec#*:}"
+                resource_headers="$(mktemp)"
+                resource_status="$(curl -sS -r 0-0 -D "$resource_headers" -o /dev/null -w "%{http_code}" --max-time 10 \
+                  -H "Cache-Control: no-cache" "https://${{ env.STAGING_DOMAIN }}${resource_path}" 2>/dev/null || echo "000")"
+                if [ "$resource_status" = "403" ] && grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$resource_headers"; then
+                  rm -f "$resource_headers"
+                  echo "::warning::Cloudflare returned a bot challenge for public resource ${resource_path}. Skipping remaining edge resource assertions."
+                  challenge=true
+                  break
+                fi
+                if [ "$resource_status" != "206" ] || ! grep -qiE "^content-type:[[:space:]]*${expected_mime}([;[:space:]]|$)" "$resource_headers"; then
+                  rm -f "$resource_headers"
+                  echo "::error::Staging public resource failed through Cloudflare: ${resource_path} (HTTP ${resource_status}, expected 206 ${expected_mime})"
+                  exit 1
+                fi
                 rm -f "$resource_headers"
-                echo "::error::Staging public resource failed through Cloudflare: ${resource_path} (HTTP ${resource_status}, expected 206 ${expected_mime})"
-                exit 1
-              fi
-              rm -f "$resource_headers"
-            done
+              done
+            fi
           fi
 
           chat_headers_file="$(mktemp)"

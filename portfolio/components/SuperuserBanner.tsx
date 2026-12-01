@@ -18,12 +18,7 @@
  */
 
 import { memo } from 'react';
-import { m } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import SuperuserCard from '@/components/superuser/SuperuserCard';
-import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
-
-requestMotion();
 
 interface SuperuserBannerProps {
   /** Timestamp the superuser sticker was earned (from store `unlockedAt.superuser`). */
@@ -31,28 +26,17 @@ interface SuperuserBannerProps {
 }
 
 function SuperuserBannerImpl({ earnedAt }: SuperuserBannerProps): React.ReactElement {
-  const reducedMotion = useEffectiveReducedMotion();
-
-  // Persistent quiet entrance — a subtle fade + small slide up. The toast
-  // already played the scale-spring + confetti elsewhere (or is about to).
-  const initialEntrance = reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 };
-  const animateTarget = { opacity: 1, y: 0 };
-  const entranceTransition = { duration: 0.3, ease: 'easeOut' as const };
-
   return (
-    <m.div
+    <div
       role="status"
       aria-live="polite"
       aria-atomic="true"
       aria-label="Superuser sticker unlocked. Every sticker collected."
-      className="superuser-banner relative mx-auto mb-6 md:mb-10 max-w-xl w-full"
-      initial={initialEntrance}
-      animate={animateTarget}
-      transition={entranceTransition}
+      className="superuser-banner animate-banner-in relative mx-auto mb-6 md:mb-10 max-w-xl w-full"
       data-fresh-reveal="false"
     >
       <SuperuserCard earnedAt={earnedAt} showConfetti={false} showGlow={false} />
-    </m.div>
+    </div>
   );
 }
 

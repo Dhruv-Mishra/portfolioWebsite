@@ -106,8 +106,10 @@ export const VOICE_SAFE_TERMINAL_COMMANDS = [
   'hint',
   'joke',
   'about',
+  'arch',
   'contact',
   'projects',
+  'notes',
   'guestbook',
   'settings',
   'stickers',
@@ -121,6 +123,7 @@ export const VOICE_SAFE_TERMINAL_COMMANDS = [
   'ls',
   'whoami',
   'date',
+  'draw',
   'cheatsheet',
   'feedback',
 ] as const;

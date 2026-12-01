@@ -6,18 +6,6 @@ import FeedbackNote from '@/components/FeedbackNote';
 import { TIMING_TOKENS } from '@/lib/designTokens';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => '/guestbook' }));
-vi.mock('@/components/motion/requestMotion', () => ({ requestMotion: vi.fn() }));
-vi.mock('framer-motion', async () => {
-  const { createElement, forwardRef } = await import('react');
-  const tags = new Map();
-  return {
-    m: new Proxy({}, { get: (_, tag: string) => {
-      if (!tags.has(tag)) tags.set(tag, forwardRef((props: Record<string, unknown>, ref) => createElement(tag, { ...props, ref })));
-      return tags.get(tag);
-    } }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  };
-});
 vi.mock('@/components/ui/Modal', () => ({ Modal: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? children : null }));
 vi.mock('@/components/ui/TapeStrip', () => ({ TapeStrip: () => null }));
 vi.mock('@/components/ui/WavyUnderline', () => ({ WavyUnderline: () => null }));

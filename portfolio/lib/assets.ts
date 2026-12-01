@@ -5,6 +5,7 @@ export const HEADER_NOISE_SVG = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200
 /** Portrait used on Home and About. */
 export const ABOUT_PHOTO = {
   src: '/resources/aboutPhoto.webp',
+  thumbSrc: '/resources/aboutPhoto-256.webp',
   alt: 'Dhruv Mishra',
   blurDataURL: 'data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAACQAQCdASoIAAgABUB8JZQAApt4/8AA/tAqOjucrquuceXgAAA=',
 } as const;

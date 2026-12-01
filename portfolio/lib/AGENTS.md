@@ -14,7 +14,10 @@ Scope: shared utilities, server logic, integrations, command registries, retriev
 - `localPreference.ts`: `LocalPreference<T>` + `usePreference` for any single persisted browser setting. Object-shaped stores (admin prefs, stickers) keep their own modules.
 - `boundedJson.server.ts`: API routes read bodies with `readJsonObjectOrError`; return the `Response` it yields on bad input.
 - `replyLength.ts`: the one place that maps a question to a reply length hint and local-model token cap.
-- `chatPromptBlocks.ts`: persona rules shared by server and on-device chat. Keep them short and imperative; small local models follow terse rules better than prose.
+- `chatPromptBlocks.ts`: persona rules shared across server chat layouts. Keep them short and imperative; small local models follow terse rules better than prose.
+- `labNotes.server.ts`: reads Engineering Lab Notes from `content/notes/*.md` (distinct from `notes.server.ts`, which handles Guestbook/Matrix Notes).
+- `guestbookSketch.ts`: validates, quantizes, and renders optional vector polyline mini-sketches on guestbook sticky notes.
+- `chatHandoff.ts`: builds and validates allowlisted `focus` handoff links into `/chat` (used by `<AskAiButton />`).
 
 ## Tests
 

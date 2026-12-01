@@ -4,7 +4,11 @@ import { NextRequest } from 'next/server';
 import { getActionFallbackReply, type ActionExecution } from '@/lib/actions';
 import { resolveAcceptedOffer, resolveChatIntent } from '@/lib/chatActionRouter';
 import { selectRecentChatHistory, signAssistantMessage, verifyAssistantMessage } from '@/lib/chatHistory.server';
-import { buildDhruvSystemPromptParts, hasActionIntent } from '@/lib/chatContext.server';
+import {
+  buildDhruvSystemPromptParts,
+  hasActionIntent,
+  type PublicFactSummary,
+} from '@/lib/chatContext.server';
 import { finalizeAssistantReplyText, sanitizeAssistantReplyText } from '@/lib/chatSanitization';
 import { CHAT_TOOLS, toolCallsToAction, type RawToolCall } from '@/lib/chatTools';
 import { CHAT_CONFIG, getContextualFallback } from '@/lib/chatContext';
@@ -21,6 +25,7 @@ import {
   type ChatImage,
   type ChatReplyPayload,
   type ChatStreamEvent,
+  type ChatTraceStep,
   type ClientChatMessage,
   type SanitizedChatMessage,
 } from '@/lib/chatTransport';
@@ -52,6 +57,24 @@ interface ProviderPrompt {
   conversation: SanitizedChatMessage[];
   /** Per-turn context sent as a system message after the visitor's latest message. */
   trailingSystem?: string;
+  factSummaries?: readonly PublicFactSummary[];
+}
+
+function formatChatActionTraceLabel(action: ActionExecution): string {
+  if (action.projectSlug) return `Opened project: ${action.projectSlug}`;
+  if (action.navigateTo) return `Navigated to ${action.navigateTo}`;
+  if (action.themeAction) {
+    if (action.themeAction === 'disco') return 'Started disco mode';
+    if (action.themeAction === 'disco-off') return 'Stopped disco mode';
+    return `Switched theme (${action.themeAction})`;
+  }
+  if (action.voiceSessionAction) return 'Started voice mode';
+  if (action.feedbackAction) return 'Opened feedback';
+  if (action.openUrls?.length) return 'Opened link';
+  if (action.fieldFill) return `Filled ${action.fieldFill.field}`;
+  if (action.preferenceAction) return `Updated ${action.preferenceAction.key}`;
+  if (action.guestbookSubmit) return 'Submitted guestbook note';
+  return 'Ran site action';
 }
 
 type ProviderFailureCode =
@@ -217,7 +240,11 @@ function getOrderedProviders(
     });
 }
 
-function createFallbackPayload(latestUserMessage: string, reason?: FallbackReason): ChatReplyPayload {
+function createFallbackPayload(
+  latestUserMessage: string,
+  reason?: FallbackReason,
+  trace?: ChatTraceStep[],
+): ChatReplyPayload {
   const reply = finalizeAssistantReplyText(
     reason === 'provider-busy' ? BUSY_FALLBACK_REPLY : getContextualFallback(latestUserMessage),
   );
@@ -227,6 +254,7 @@ function createFallbackPayload(latestUserMessage: string, reason?: FallbackReaso
     degraded: true,
     signature: signAssistantMessage(reply, null),
     ...(reason ? { fallbackReason: reason } : {}),
+    ...(trace && trace.length > 0 ? { trace } : {}),
   };
 }
 
@@ -341,10 +369,14 @@ export async function POST(request: NextRequest) {
 
     if (intent?.kind === 'action') {
       const reply = finalizeAssistantReplyText(intent.reply);
+      const trace: ChatTraceStep[] = [
+        { kind: 'tool', label: formatChatActionTraceLabel(intent.action), status: 'ok' },
+      ];
       return Response.json({
         reply,
         action: intent.action,
         signature: signAssistantMessage(reply, intent.action),
+        trace,
       }, {
         headers: { 'Cache-Control': 'no-store' },
       });
@@ -352,10 +384,14 @@ export async function POST(request: NextRequest) {
 
     if (intent?.kind === 'project-info') {
       const reply = finalizeAssistantReplyText(intent.reply);
+      const trace: ChatTraceStep[] = [
+        { kind: 'facts', label: 'Matched project summary', status: 'ok' },
+      ];
       return Response.json({
         reply,
         action: null,
         signature: signAssistantMessage(reply, null),
+        trace,
       }, {
         headers: { 'Cache-Control': 'no-store' },
       });
@@ -406,7 +442,7 @@ export async function POST(request: NextRequest) {
           fixedSystemPrompt
             ? { factLimit: 6, anchorsInStable: true, siteTools, localRules: lfm3Layout }
             : { factLimit: 8, siteTools },
-        ).then(({ stable, conditional }) => ({
+        ).then(({ stable, conditional, factSummaries }) => ({
           system: [
             { role: 'system' as const, content: stable },
             ...(conditional && !fixedSystemPrompt ? [{ role: 'system' as const, content: conditional }] : []),
@@ -415,15 +451,38 @@ export async function POST(request: NextRequest) {
             ? withTurnContext(normalizedConversation, conditional)
             : normalizedConversation,
           ...(lfm3Layout && conditional ? { trailingSystem: conditional } : {}),
+          factSummaries,
         }));
         prompts.set(siteTools, prompt);
       }
       return prompt;
     };
-    await getPrompt(offersTools(providers[0]));
+    const initialPrompt = await getPrompt(offersTools(providers[0]));
 
-    const generateReply = async (onDelta?: (text: string) => void): Promise<ChatReplyPayload> => {
+    const generateReply = async (
+      onDelta?: (text: string) => void,
+      onTrace?: (step: ChatTraceStep) => void,
+    ): Promise<ChatReplyPayload> => {
+      const trace: ChatTraceStep[] = [];
+      const pushTrace = (step: ChatTraceStep) => {
+        trace.push(step);
+        onTrace?.(step);
+      };
+
+      const factSummaries = initialPrompt.factSummaries ?? [];
+      if (factSummaries.length > 0) {
+        const titles = factSummaries.slice(0, 3).map((item) => item.title).join(', ');
+        pushTrace({
+          kind: 'facts',
+          label: `Retrieved ${factSummaries.length} ${factSummaries.length === 1 ? 'fact' : 'facts'}`,
+          ...(titles ? { detail: titles } : {}),
+          status: 'ok',
+        });
+      }
+
       let result: ProviderCallResult | null = null;
+      let usedProviderLabel: string | null = null;
+      let usedFallbackProvider = false;
       let streamedText = '';
       const emitDelta = onDelta && ((text: string) => {
         streamedText += text;
@@ -463,6 +522,8 @@ export async function POST(request: NextRequest) {
               ...(prompt.trailingSystem ? [{ role: 'system' as const, content: prompt.trailingSystem }] : []),
             ];
             result = await callProvider(provider, apiMessages, routeSignal, attemptTimeoutMs, emitDelta, useTools);
+            usedProviderLabel = provider.label;
+            usedFallbackProvider = i > 0;
             break providerLoop;
           } catch (err) {
             const code = getProviderFailureCode(err, request.signal, routeDeadlineController.signal);
@@ -477,7 +538,11 @@ export async function POST(request: NextRequest) {
             // Text the visitor has already seen stays the reply; swapping it for a canned or different reply reads as a rewrite.
             if (streamedText) {
               const reply = finalizeAssistantReplyText(streamedText);
-              if (reply) result = { reply, action: null, modelId: provider.modelId ?? 'legacy' };
+              if (reply) {
+                result = { reply, action: null, modelId: provider.modelId ?? 'legacy' };
+                usedProviderLabel = provider.label;
+                usedFallbackProvider = i > 0;
+              }
               break providerLoop;
             }
             // A provider that rejects the tool schema still gets one plain attempt.
@@ -496,10 +561,29 @@ export async function POST(request: NextRequest) {
           attempted: providers.map(p => p.label),
           errors: providerErrors,
         });
-        return createFallbackPayload(
-          latestUserMessage,
-          getFallbackReason(providerFailureCodes, request.signal, routeDeadlineController.signal),
-        );
+        const reason = getFallbackReason(providerFailureCodes, request.signal, routeDeadlineController.signal);
+        trace.push({
+          kind: 'model',
+          label: 'Offline fallback reply',
+          detail: reason,
+          status: 'fallback',
+        });
+        return createFallbackPayload(latestUserMessage, reason, trace);
+      }
+
+      if (usedProviderLabel) {
+        trace.push({
+          kind: 'model',
+          label: usedFallbackProvider ? `Fallback: ${usedProviderLabel}` : `Model: ${usedProviderLabel}`,
+          status: usedFallbackProvider ? 'fallback' : 'ok',
+        });
+      }
+      if (result.action) {
+        trace.push({
+          kind: 'tool',
+          label: formatChatActionTraceLabel(result.action),
+          status: 'ok',
+        });
       }
 
       return {
@@ -507,6 +591,7 @@ export async function POST(request: NextRequest) {
         action: result.action,
         signature: signAssistantMessage(result.reply, result.action),
         modelId: result.modelId,
+        ...(trace.length > 0 ? { trace } : {}),
       };
     };
 
@@ -536,7 +621,10 @@ function createReplyResponse({ fallbackReason, ...payload }: ChatReplyPayload): 
 }
 
 function createStreamingResponse(
-  generate: (onDelta: (text: string) => void) => Promise<ChatReplyPayload>,
+  generate: (
+    onDelta: (text: string) => void,
+    onTrace: (step: ChatTraceStep) => void,
+  ) => Promise<ChatReplyPayload>,
   cancelController: AbortController,
   onSettled: () => void,
 ): Response {
@@ -547,7 +635,10 @@ function createStreamingResponse(
         if (!cancelController.signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        const payload = await generate((text) => send({ type: 'delta', text }));
+        const payload = await generate(
+          (text) => send({ type: 'delta', text }),
+          (step) => send({ type: 'trace', step }),
+        );
         send({ type: 'done', ...payload });
       } catch (error) {
         // The client treats a stream without `done` as a failed request.

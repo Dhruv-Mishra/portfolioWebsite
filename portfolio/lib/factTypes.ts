@@ -4,8 +4,8 @@
 
 import type { ProjectSlug } from './projectCatalog.ts';
 
-/** Category folder under content/facts/ */
-export type FactCategory = 'core' | 'projects' | 'resume' | 'site' | 'personal';
+/** Category folder under content/facts/ (plus 'notes' auto-ingested from content/notes/) */
+export type FactCategory = 'core' | 'projects' | 'resume' | 'site' | 'personal' | 'notes';
 
 /** Structured fact loaded from a markdown file. */
 export interface Fact {

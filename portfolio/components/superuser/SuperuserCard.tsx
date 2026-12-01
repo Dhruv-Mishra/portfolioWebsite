@@ -26,14 +26,10 @@
  *     Parent decides when to toggle the reveal flags.
  */
 
-import { memo } from 'react';
-import { m } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
+import { memo, type CSSProperties } from 'react';
 import { Crown } from 'lucide-react';
 import { SUPERUSER_STICKER, StickerSvg, type StickerId } from '@/lib/stickers';
 import { STICKER_TOKENS } from '@/lib/designTokens';
-
-requestMotion();
 
 interface SuperuserCardProps {
   /** Timestamp the superuser sticker was earned. Used for the formatted
@@ -99,28 +95,26 @@ function buildConfetti(seed: number): ConfettiPiece[] {
   return pieces;
 }
 
+type ConfettiStyle = CSSProperties & {
+  '--dx': string;
+  '--dy': string;
+  '--rot': string;
+  '--delay': string;
+};
+
 const ConfettiDot = memo(function ConfettiDot({ piece }: { piece: ConfettiPiece }) {
+  const style: ConfettiStyle = {
+    backgroundColor: piece.color,
+    boxShadow: `0 0 4px ${piece.color}aa`,
+    '--dx': `${piece.dx.toFixed(1)}px`,
+    '--dy': `${piece.dy.toFixed(1)}px`,
+    '--rot': `${piece.rotate.toFixed(1)}deg`,
+    '--delay': `${piece.delay.toFixed(0)}ms`,
+  };
   return (
-    <m.div
-      initial={{ opacity: 0, scale: 0, x: 0, y: 0, rotate: 0 }}
-      animate={{
-        opacity: [0, 1, 1, 0],
-        scale: [0.4, 1.1, 1, 0.8],
-        x: [0, piece.dx * 0.45, piece.dx * 0.85, piece.dx],
-        y: [0, piece.dy * 0.4 - 30, piece.dy * 0.8, piece.dy + 140],
-        rotate: [0, piece.rotate * 0.6, piece.rotate],
-      }}
-      transition={{
-        duration: 1.25,
-        delay: piece.delay / 1000,
-        ease: 'easeOut',
-        times: [0, 0.25, 0.65, 1],
-      }}
-      className="absolute top-1/2 left-1/2 w-2.5 h-2.5 rounded-[1px] pointer-events-none"
-      style={{
-        backgroundColor: piece.color,
-        boxShadow: `0 0 4px ${piece.color}aa`,
-      }}
+    <div
+      className="superuser-confetti-dot absolute top-1/2 left-1/2 w-2.5 h-2.5 rounded-[1px] pointer-events-none"
+      style={style}
       aria-hidden="true"
     />
   );

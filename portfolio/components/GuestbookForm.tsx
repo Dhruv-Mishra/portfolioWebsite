@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, type FormEvent } from 'react';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
-import { Pin, AlertTriangle } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect, type FormEvent, type PointerEvent } from 'react';
+import { Pin, AlertTriangle, Undo2, Trash2, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAppHaptics } from '@/lib/haptics';
 import { soundManager } from '@/lib/soundManager';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { TapeStrip } from '@/components/ui/TapeStrip';
 import { MicButton } from '@/components/ui/MicButton';
 import { VoiceBackendToggle } from '@/components/ui/VoiceBackendToggle';
@@ -19,7 +18,6 @@ import { addPendingGuestbookEntry } from '@/lib/guestbookPending';
 import { appendUserAction } from '@/lib/userActionJournal';
 import { unlockSticker } from '@/hooks/useStickers';
 import {
-  ANIMATION_TOKENS,
   GUESTBOOK_ANIMATION,
   GUESTBOOK_LIMITS,
   Z_INDEX,
@@ -29,13 +27,22 @@ import type {
   GuestbookSubmitResponse,
 } from '@/lib/guestbook';
 import {
+  GUESTBOOK_SKETCH_PALETTE,
+  MAX_SKETCH_STROKES,
+  SKETCH_HEIGHT,
+  SKETCH_WIDTH,
+  encodeGuestbookSketch,
+  simplifyPoints,
+  type GuestbookSketchColor,
+  type GuestbookSketchPoint,
+  type GuestbookSketchStroke,
+} from '@/lib/guestbookSketch';
+import {
   SUBMIT_GUESTBOOK_EVENT,
   attachSiteActionResult,
   registerSiteActionHost,
   type SubmitGuestbookEventDetail,
 } from '@/lib/siteActionEvents';
-
-requestMotion();
 
 /** Lined-notebook textarea style — hoisted to avoid per-render allocation. */
 const TEXTAREA_LINED_STYLE = {
@@ -46,14 +53,30 @@ const TEXTAREA_LINED_STYLE = {
   paddingTop: '26px',
 } as const;
 
-const FORM_INITIAL = { opacity: 0, scale: 0.9 } as const;
-const FORM_ANIMATE = { opacity: 1, scale: 1 } as const;
-const FORM_REFRESH_TRANSITION = { duration: 0.35, delay: 0.4 } as const;
-
-const SUBMIT_BUTTON_HOVER = { scale: 1.05, rotate: -1 } as const;
-const SUBMIT_BUTTON_TAP = { scale: 0.92 } as const;
-
 type FormState = 'idle' | 'submitting' | 'flying' | 'error';
+
+function GuestbookSuccessToast() {
+  const [isPresent] = usePresence();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-presence-state={isPresent ? 'entered' : 'exiting'}
+      style={{ zIndex: Z_INDEX.nav }}
+      className={cn(
+        'fixed top-4 right-4 md:top-6 md:right-6',
+        'max-w-[220px] p-3 pt-4',
+        'bg-note-paper',
+        'font-hand text-sm text-[var(--c-ink)] shadow-md',
+        'border border-orange-300/30',
+        'presence-guestbook-toast',
+      )}
+    >
+      <TapeStrip size="sm" />
+      pinned! pending Dhruv&apos;s review ✎
+    </div>
+  );
+}
 
 export default function GuestbookForm() {
   const router = useRouter();
@@ -62,6 +85,11 @@ export default function GuestbookForm() {
   const [message, setMessage] = useState('');
   const [name, setName] = useState('');
   const [website, setWebsite] = useState(''); // honeypot — real humans leave this blank
+  const [sketchOpen, setSketchOpen] = useState(false);
+  const [sketchColor, setSketchColor] = useState<GuestbookSketchColor>(0);
+  const [sketchStrokes, setSketchStrokes] = useState<GuestbookSketchStroke[]>([]);
+  const [activeStroke, setActiveStroke] = useState<GuestbookSketchStroke | null>(null);
+  const [encodedSketch, setEncodedSketch] = useState('');
   const [state, setState] = useState<FormState>('idle');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [inlineError, setInlineError] = useState<{ field: 'message' | 'name'; message: string } | null>(null);
@@ -70,6 +98,8 @@ export default function GuestbookForm() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const sketchSvgRef = useRef<SVGSVGElement>(null);
+  const activeStrokeRef = useRef<GuestbookSketchStroke | null>(null);
   const { pref: voicePref, setPref: setVoicePref } = useVoiceBackendPref();
   const speech = useVoiceInput({ backend: voicePref });
   const baseMessageRef = useRef('');
@@ -130,6 +160,76 @@ export default function GuestbookForm() {
     speech.start();
   }, [message, setVoicePref, speech]);
 
+  const getSketchPoint = useCallback((e: PointerEvent<SVGSVGElement>): GuestbookSketchPoint | null => {
+    const svg = sketchSvgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.max(0, Math.min(SKETCH_WIDTH, ((e.clientX - rect.left) / rect.width) * SKETCH_WIDTH));
+    const y = Math.max(0, Math.min(SKETCH_HEIGHT, ((e.clientY - rect.top) / rect.height) * SKETCH_HEIGHT));
+    return { x, y };
+  }, []);
+
+  const handleSketchPointerDown = useCallback((e: PointerEvent<SVGSVGElement>) => {
+    if (state === 'submitting' || state === 'flying') return;
+    if (sketchStrokes.length >= MAX_SKETCH_STROKES) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const pt = getSketchPoint(e);
+    if (!pt) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const next: GuestbookSketchStroke = { color: sketchColor, points: [pt, pt] };
+    activeStrokeRef.current = next;
+    setActiveStroke(next);
+  }, [getSketchPoint, sketchColor, sketchStrokes.length, state]);
+
+  const handleSketchPointerMove = useCallback((e: PointerEvent<SVGSVGElement>) => {
+    const current = activeStrokeRef.current;
+    if (!current) return;
+    const pt = getSketchPoint(e);
+    if (!pt) return;
+    const last = current.points[current.points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) < 1.2) return;
+    const next: GuestbookSketchStroke = {
+      color: current.color,
+      points: [...current.points, pt],
+    };
+    activeStrokeRef.current = next;
+    setActiveStroke(next);
+  }, [getSketchPoint]);
+
+  const commitActiveSketchStroke = useCallback(() => {
+    const current = activeStrokeRef.current;
+    if (!current) return;
+    activeStrokeRef.current = null;
+    setActiveStroke(null);
+
+    const simplified = simplifyPoints(current.points);
+    if (simplified.length < 2) return;
+
+    setSketchStrokes((prev) => {
+      if (prev.length >= MAX_SKETCH_STROKES) return prev;
+      const next = [...prev, { color: current.color, points: simplified }];
+      setEncodedSketch(encodeGuestbookSketch(next));
+      return next;
+    });
+  }, []);
+
+  const handleSketchUndo = useCallback(() => {
+    setSketchStrokes((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev.slice(0, -1);
+      setEncodedSketch(encodeGuestbookSketch(next));
+      return next;
+    });
+  }, []);
+
+  const handleSketchClear = useCallback(() => {
+    activeStrokeRef.current = null;
+    setActiveStroke(null);
+    setSketchStrokes([]);
+    setEncodedSketch('');
+  }, []);
+
   const handleSubmit = useCallback(async (
     e?: FormEvent<HTMLFormElement>,
     overrides?: { message?: string; name?: string },
@@ -159,6 +259,8 @@ export default function GuestbookForm() {
     setErrorMsg('');
     setInlineError(null);
 
+    const sketchPayload = encodedSketch || undefined;
+
     try {
       const res = await fetch('/api/guestbook', {
         method: 'POST',
@@ -166,6 +268,7 @@ export default function GuestbookForm() {
         body: JSON.stringify({
           message: trimmedMessage,
           name: trimmedName || undefined,
+          sketch: sketchPayload,
           website,
         }),
       });
@@ -186,7 +289,7 @@ export default function GuestbookForm() {
       success();
       soundManager.play('guestbook-submit');
       appendUserAction({ kind: 'guestbook.submit' });
-      addPendingGuestbookEntry({ message: trimmedMessage, name: trimmedName });
+      addPendingGuestbookEntry({ message: trimmedMessage, name: trimmedName, sketch: sketchPayload });
       setState('flying');
       setShowToast(true);
 
@@ -203,6 +306,11 @@ export default function GuestbookForm() {
         setMessage('');
         setName('');
         setWebsite('');
+        activeStrokeRef.current = null;
+        setActiveStroke(null);
+        setSketchStrokes([]);
+        setEncodedSketch('');
+        setSketchOpen(false);
         setState('idle');
         setFormKey((k) => k + 1);
       }, Math.round(GUESTBOOK_ANIMATION.flyToWall.duration * 1000));
@@ -219,7 +327,7 @@ export default function GuestbookForm() {
       setErrorMsg('the pin fell out — try again ~');
       return false;
     }
-  }, [state, message, name, website, speech, submit, success, warning, router]);
+  }, [state, message, name, website, encodedSketch, speech, submit, success, warning, router]);
 
   useEffect(() => {
     const handler = (raw: Event) => {
@@ -262,36 +370,23 @@ export default function GuestbookForm() {
   const charCountDanger = charCount > 280;
   const isDisabled = state === 'submitting' || state === 'flying';
 
-  const flyingAnim = state === 'flying'
-    ? {
-        y: GUESTBOOK_ANIMATION.flyToWall.y,
-        rotate: GUESTBOOK_ANIMATION.flyToWall.rotate,
-        scale: GUESTBOOK_ANIMATION.flyToWall.scale,
-        opacity: GUESTBOOK_ANIMATION.flyToWall.opacity,
-      }
-    : { y: 0, rotate: -1, scale: 1, opacity: 1 };
-
   return (
     <div className="relative max-w-md md:max-w-lg mx-auto">
-      <AnimatePresence mode="wait">
-        <m.form
-          key={formKey}
-          onSubmit={handleSubmit}
+      <form
+        key={formKey}
+        onSubmit={handleSubmit}
+        className={cn(
+          'note-material relative -rotate-1 shadow-md',
+          'p-5 pt-7 md:p-6 md:pt-9 pb-9 md:pb-10',
+          'border border-yellow-300/40 dark:border-yellow-400/20',
+          'font-hand text-[var(--c-ink)]',
           // The first form is on the page from the first paint; only a fresh one after signing pops in.
-          initial={formKey === 0 ? false : FORM_INITIAL}
-          animate={state === 'flying' ? flyingAnim : FORM_ANIMATE}
-          transition={state === 'flying'
-            ? { duration: GUESTBOOK_ANIMATION.flyToWall.duration, ease: ANIMATION_TOKENS.easing.bounce }
-            : FORM_REFRESH_TRANSITION}
-          className={cn(
-            'note-material relative -rotate-1 shadow-md',
-            'p-5 pt-7 md:p-6 md:pt-9 pb-9 md:pb-10',
-            'border border-yellow-300/40 dark:border-yellow-400/20',
-            'font-hand text-[var(--c-ink)]',
-          )}
-          aria-label="Sign the guestbook"
-          noValidate
-        >
+          formKey > 0 && state !== 'flying' && 'guestbook-form-refresh',
+          state === 'flying' && 'guestbook-form-flying',
+        )}
+        aria-label="Sign the guestbook"
+        noValidate
+      >
           <TapeStrip size="md" />
 
           {/* Message textarea */}
@@ -381,6 +476,136 @@ export default function GuestbookForm() {
             />
           </div>
 
+          {/* Optional collapsible mini-sketch pad */}
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setSketchOpen((prev) => !prev)}
+              disabled={isDisabled}
+              aria-expanded={sketchOpen}
+              aria-controls="guestbook-sketch-pad"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded px-1.5 py-1 font-hand text-xs md:text-sm',
+                'text-[var(--c-ink)]/65 transition-colors hover:text-[var(--c-ink)]',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50',
+                'disabled:opacity-50',
+              )}
+            >
+              <span>✎ add a tiny doodle (optional)</span>
+              {sketchStrokes.length > 0 ? (
+                <span className="font-code text-[10px] opacity-70">
+                  ({sketchStrokes.length}/{MAX_SKETCH_STROKES})
+                </span>
+              ) : null}
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className={cn('transition-transform duration-150', sketchOpen && 'rotate-180')}
+              />
+            </button>
+
+            {sketchOpen ? (
+              <div
+                id="guestbook-sketch-pad"
+                className="mt-2 rounded-md border border-dashed border-[var(--c-ink)]/25 bg-[var(--c-paper)]/35 p-2.5"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Doodle ink color">
+                    {GUESTBOOK_SKETCH_PALETTE.map((swatch) => {
+                      const selected = sketchColor === swatch.index;
+                      return (
+                        <button
+                          key={swatch.index}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={swatch.label}
+                          disabled={isDisabled}
+                          onClick={() => setSketchColor(swatch.index)}
+                          className={cn(
+                            'size-6 rounded-full border-2 transition-transform focus-ring',
+                            selected
+                              ? 'scale-110 border-[var(--c-ink)] shadow-sm'
+                              : 'border-transparent opacity-75 hover:opacity-100',
+                          )}
+                          style={{ backgroundColor: swatch.swatchBg }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-code text-[10px] text-[var(--c-ink)]/55">
+                      {sketchStrokes.length}/{MAX_SKETCH_STROKES}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSketchUndo}
+                      disabled={isDisabled || sketchStrokes.length === 0}
+                      aria-label="Undo last stroke"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                    >
+                      <Undo2 size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSketchClear}
+                      disabled={isDisabled || sketchStrokes.length === 0}
+                      aria-label="Clear doodle"
+                      className="inline-flex size-7 items-center justify-center rounded border border-[var(--c-ink)]/20 text-[var(--c-ink)]/70 hover:bg-[var(--c-ink)]/5 disabled:opacity-35 focus-ring"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <svg
+                  ref={sketchSvgRef}
+                  viewBox={`0 0 ${SKETCH_WIDTH} ${SKETCH_HEIGHT}`}
+                  onPointerDown={handleSketchPointerDown}
+                  onPointerMove={handleSketchPointerMove}
+                  onPointerUp={commitActiveSketchStroke}
+                  onPointerCancel={commitActiveSketchStroke}
+                  role="img"
+                  aria-label="Mini doodle drawing pad"
+                  className={cn(
+                    'block aspect-[2/1] w-full rounded border border-[var(--c-ink)]/20 bg-[var(--c-paper)]/65',
+                    'touch-none select-none',
+                    sketchStrokes.length >= MAX_SKETCH_STROKES ? 'cursor-not-allowed' : 'cursor-crosshair',
+                  )}
+                >
+                  {sketchStrokes.map((stroke, idx) => (
+                    <polyline
+                      key={idx}
+                      points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill="none"
+                      stroke={GUESTBOOK_SKETCH_PALETTE[stroke.color].color}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  {activeStroke ? (
+                    <polyline
+                      points={activeStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                      fill="none"
+                      stroke={GUESTBOOK_SKETCH_PALETTE[activeStroke.color].color}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ) : null}
+                </svg>
+
+                {sketchStrokes.length >= MAX_SKETCH_STROKES ? (
+                  <p className="mt-1 font-code text-[10px] text-[var(--c-ink)]/60">
+                    Stroke limit reached ({MAX_SKETCH_STROKES}/{MAX_SKETCH_STROKES}). Undo or clear to draw more.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
           {/* Honeypot — visually hidden, out of tab order, bots will fill it */}
           <input
             type="text"
@@ -429,16 +654,14 @@ export default function GuestbookForm() {
                 />
               </>
             )}
-            <m.button
+            <button
               type="submit"
-              whileHover={isDisabled ? undefined : SUBMIT_BUTTON_HOVER}
-              whileTap={isDisabled ? undefined : SUBMIT_BUTTON_TAP}
               disabled={isDisabled}
               className={cn(
                 'flex items-center gap-1.5 px-4 min-h-[44px] rounded-md shadow-sm',
                 'bg-[var(--c-ink)] text-[var(--material-tint)]',
                 'font-hand font-bold text-sm',
-                'transition-opacity disabled:opacity-40 disabled:cursor-not-allowed',
+                'sketch-tilt-btn disabled:opacity-40 disabled:cursor-not-allowed',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/60',
                 state === 'submitting' && 'animate-pulse',
               )}
@@ -446,7 +669,7 @@ export default function GuestbookForm() {
             >
               <Pin size={14} aria-hidden="true" />
               {state === 'submitting' ? 'Pinning...' : 'Pin to wall'}
-            </m.button>
+            </button>
           </div>
 
           {speech.requiresLocalTranscription || speech.error ? (
@@ -459,12 +682,10 @@ export default function GuestbookForm() {
 
           {/* Error note — coral sticky */}
           {state === 'error' && errorMsg && (
-            <m.div
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
+            <div
               role="alert"
               className={cn(
-                'relative mt-4 p-3 shadow-sm',
+                'relative mt-4 p-3 shadow-sm animate-inline-error',
                 'bg-paper-coral dark:bg-paper-coral-dark',
                 'text-orange-900 dark:text-orange-200',
                 'font-hand text-sm',
@@ -472,35 +693,14 @@ export default function GuestbookForm() {
             >
               <TapeStrip size="sm" />
               <span className="block pt-1">{errorMsg}</span>
-            </m.div>
+            </div>
           )}
-        </m.form>
-      </AnimatePresence>
+        </form>
 
       {/* Success toast — fixed top-right */}
-      <AnimatePresence>
-        {showToast && (
-          <m.div
-            role="status"
-            aria-live="polite"
-            initial={{ opacity: 0, y: -16, rotate: 8 }}
-            animate={{ opacity: 1, y: 0, rotate: 3 }}
-            exit={{ opacity: 0, y: -12, rotate: 8 }}
-            transition={{ duration: 0.25 }}
-            style={{ zIndex: Z_INDEX.nav }}
-            className={cn(
-              'fixed top-4 right-4 md:top-6 md:right-6',
-              'max-w-[220px] p-3 pt-4',
-              'bg-note-paper',
-              'font-hand text-sm text-[var(--c-ink)] shadow-md',
-              'border border-orange-300/30',
-            )}
-          >
-            <TapeStrip size="sm" />
-            pinned! pending Dhruv&apos;s review ✎
-          </m.div>
-        )}
-      </AnimatePresence>
+      <Presence exitDurationMs={220}>
+        {showToast && <GuestbookSuccessToast key="guestbook-toast" />}
+      </Presence>
     </div>
   );
 }

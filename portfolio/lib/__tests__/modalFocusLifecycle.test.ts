@@ -2,6 +2,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from '@/components/ui/Modal';
+import { ANIMATION_TOKENS } from '@/lib/designTokens';
 
 type ModalHarnessProps = Omit<React.ComponentProps<typeof Modal>, 'children'> & {
   children?: React.ReactNode;
@@ -29,36 +30,6 @@ function DismissibleModalHarness({ onDismiss }: { onDismiss: () => void }) {
 vi.mock('react-dom', () => ({
   createPortal: (children: React.ReactNode) => children,
 }));
-
-vi.mock('framer-motion', async () => {
-  const ReactModule = await import('react');
-  const primitives = new Map<string, React.ComponentType<Record<string, unknown>>>();
-  const motion = new Proxy({}, {
-    get: (_target, tag: string) => {
-      if (!primitives.has(tag)) {
-        const Primitive = ReactModule.forwardRef<unknown, Record<string, unknown>>(function Primitive(
-          props,
-          ref,
-        ) {
-          const domProps = { ...props };
-          delete domProps.initial;
-          delete domProps.animate;
-          delete domProps.exit;
-          delete domProps.transition;
-          return ReactModule.createElement(tag, { ...domProps, ref });
-        });
-        primitives.set(tag, Primitive);
-      }
-      return primitives.get(tag);
-    },
-  });
-
-  return {
-    m: motion,
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-    usePresence: () => [true, vi.fn()],
-  };
-});
 
 vi.mock('@/lib/soundManager', () => ({
   soundManager: { play: vi.fn() },
@@ -130,10 +101,12 @@ const originalDocument = globalThis.document;
 const originalHTMLElement = globalThis.HTMLElement;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
   Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
   Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: originalHTMLElement });
@@ -177,10 +150,16 @@ describe('Modal focus lifecycle', () => {
     });
 
     expect(onDismiss).toHaveBeenCalledOnce();
-    expect(renderedDialogs()).toHaveLength(0);
     expect(documentMock.activeElement).toBe(opener);
     expect(opener.focusCount).toBe(1);
     expect(documentMock.body.style.overflow).toBe('');
+    expect(renderedDialogs()[0]?.props['data-presence-state']).toBe('exiting');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ANIMATION_TOKENS.duration.normal * 1000);
+    });
+
+    expect(renderedDialogs()).toHaveLength(0);
 
     await act(async () => renderer.unmount());
   });

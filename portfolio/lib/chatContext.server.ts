@@ -24,7 +24,8 @@ import {
   SITE_TOOLS_BLOCK,
   STYLE_BLOCK,
 } from '@/lib/chatPromptBlocks';
-import { getAnchorFactContext, getRelevantFactContext } from '@/lib/factRetrieval.server';
+import { getAnchorFactContext, retrieveRelevantFacts } from '@/lib/factRetrieval.server';
+import type { Fact } from '@/lib/factTypes';
 import { getFactFollowUpContext } from '@/lib/factRanking';
 import { REPLY_LENGTH_HINT, classifyReplyLength, isPureGreeting } from '@/lib/replyLength';
 
@@ -42,7 +43,7 @@ const TOOL_UI_ACTION_BLOCK = `Interaction:
 ${UI_ACTION_RULES}`;
 
 const TERMINAL_RULES_BLOCK = `Terminal:
-- Home page hosts a retro terminal accepting real commands: help, about, projects, ls, cat, open, joke, skills, resume, chat, feedback, guestbook, stickers, sudo cheatsheet, etc.
+- Home page hosts a retro terminal accepting real commands: help, about, arch, projects, notes, ls, cat, open, joke, skills, resume, chat, feedback, guestbook, stickers, sudo cheatsheet, etc.
 - Answer terminal questions from facts only. Don't invent commands.`;
 
 /**
@@ -209,9 +210,42 @@ export interface BuildPromptOptions {
  *   the empty string for trivial turns; callers should skip emitting an empty
  *   second system message in that case.
  */
+export interface PublicFactSummary {
+  readonly id: string;
+  readonly title: string;
+}
+
+const SECRET_FACT_ID_PATTERN = /matrix|secret|password|admin|puzzle/i;
+
+function formatPublicFactTitle(fact: Pick<Fact, 'id' | 'slug'>): string {
+  const raw = (fact.slug ?? fact.id)
+    .replace(/^(?:core|project|projects|resume|site|personal|note|notes)-/i, '')
+    .trim();
+  if (!raw) return 'Fact';
+  return raw
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => (part.length <= 3 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1)))
+    .join(' ');
+}
+
+/**
+ * Returns ONLY safe public fact id/title pairs for UI trace footnotes.
+ * Never exposes raw prompt text or hidden/matrix/secret facts.
+ */
+export function toSafePublicFactSummaries(facts: readonly Pick<Fact, 'id' | 'slug'>[]): PublicFactSummary[] {
+  const out: PublicFactSummary[] = [];
+  for (const fact of facts) {
+    if (SECRET_FACT_ID_PATTERN.test(fact.id)) continue;
+    out.push({ id: fact.id, title: formatPublicFactTitle(fact) });
+  }
+  return out;
+}
+
 export interface SystemPromptParts {
   readonly stable: string;
   readonly conditional: string;
+  readonly factSummaries?: readonly PublicFactSummary[];
 }
 
 /**
@@ -279,8 +313,12 @@ export async function buildDhruvSystemPromptParts(
       : { limit: options.factLimit }),
     followUpContext: getFactFollowUpContext(messages),
   };
+  const retrievedFacts = options.factsOverride === undefined && !skipFacts
+    ? await retrieveRelevantFacts(latestMessage, retrievalOptions)
+    : [];
   const facts = options.factsOverride
-    ?? (skipFacts ? '' : await getRelevantFactContext(latestMessage, retrievalOptions));
+    ?? (retrievedFacts.length > 0 ? retrievedFacts.map((fact) => `- ${fact.text}`).join('\n') : '');
+  const factSummaries = toSafePublicFactSummaries(retrievedFacts);
   if (facts) {
     conditionalSections.push(`${anchors ? 'More relevant facts' : 'Relevant facts'}:\n${facts}`);
   }
@@ -293,6 +331,7 @@ export async function buildDhruvSystemPromptParts(
   return {
     stable: [stable, ...(anchors?.text ? [`Relevant facts:\n${anchors.text}`] : []), ...localRules].join('\n\n'),
     conditional: conditionalSections.join('\n\n'),
+    factSummaries,
   };
 }
 

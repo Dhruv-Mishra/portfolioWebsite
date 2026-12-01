@@ -37,10 +37,10 @@ Built by Dhruv Mishra, a software engineer at Microsoft who builds AI agents and
 
 ## Experience
 
-- **Sketchbook UI:** real paper, canvas, and chalkboard textures with paper-stock palettes, textured and torn notes, a cork pin board whose notes fly out and pin back, doodles and wear you can tune in Settings, a handwritten or clean reading font, 3D paper and foil interactions, a neofetch-style terminal, page-leaf transitions, sound, and hidden interactions.
-- **Grounded chat:** a local Markdown corpus and committed embeddings shape server-built context; credentials remain server-side.
-- **Exact model selection:** six allowlisted choices: Groq Qwen 3.8 27B, three NVIDIA models, and two self-hosted LiquidAI models (LFM3 1.7B for text, LFM3 Omni 2B for images). Replies stream into the note as they are generated. Images appear only for vision-capable models, and a provider failure returns a local fallback without changing the selected model.
-- **Voice and workflows:** a live voice agent over Gemini WebSocket, plus browser-native or local Whisper input and Pocket TTS with device-speech fallback in chat, along with guestbook, feedback, stickers, and validated chat actions.
+- **Sketchbook UI:** real paper, canvas, and chalkboard textures with paper-stock palettes, textured and torn notes, a cork pin board whose notes fly out and pin back, viewport-filtered doodles and wear you can tune in Settings, a handwritten or clean reading font, 3D paper and foil interactions, shareable `/projects/[slug]` case studies (with Polaroid OG cards), the `/notes` Engineering Lab Notebook (`/notes/[slug]` + `/notes.md`), a neofetch-style terminal (`arch`, `notes`, `draw`, and more), lazy Chalk/Pen Doodle Mode, page-leaf transitions, sound, and hidden interactions.
+- **Grounded chat:** a local Markdown corpus (`content/facts/` + `content/notes/`) and committed embeddings shape server-built context; credentials remain server-side. Contextual "Ask AI Dhruv" buttons hand off focused prompts into `/chat` or Voice, and both Voice and Chat show a live Agent Scratchpad for tool-call traces.
+- **Exact model selection:** seven allowlisted choices: Groq Qwen 3.8 27B, three NVIDIA models, and three self-hosted local-agent models (Qwen3.5 4B, LFM3 1.7B, and LFM3 Omni 2B for images). Replies stream into the note as they are generated. Images appear only for vision-capable models, and a provider failure returns a local fallback without changing the selected model.
+- **Voice and workflows:** a live voice agent over Gemini WebSocket, plus browser-native or local Whisper input and Pocket TTS with device-speech fallback in chat, along with guestbook (with optional mini-sketch doodles), feedback, stickers, and validated chat actions.
 
 For the component, API, runtime, and delivery boundaries behind these surfaces, read the [architecture HLD](docs/architecture.md).
 
@@ -67,7 +67,7 @@ This keeps enough detail for screenshots and visual questions while reducing bas
 | NVIDIA | MiniMax M3.1 Flash | Vision; research and development use only |
 | NVIDIA | DeepSeek V4.1 Flash | Fast, vision |
 | NVIDIA | Nemotron 3.5 Super VL 120B | Reasoning, vision |
-| Local agent | LFM3 1.7B and LFM3 Omni 2B on a self-hosted Arm VM | Text and vision; one shared CPU queue |
+| Local agent | Qwen3.5 4B, LFM3 1.7B, and LFM3 Omni 2B on a self-hosted Arm VM | Text and vision; one shared CPU queue |
 
 The picker reads a short-lived, same-origin status snapshot. It can flag configured-unavailable models, display deployment-canary models, and replace the local-agent label with its healthy backend model name. A failed request marks that model as having issues for the current tab; it never causes a silent model switch.
 
@@ -77,7 +77,7 @@ The LLM is not given arbitrary browser or operating-system access. Recognized re
 
 | Tool | Allowed result |
 |---|---|
-| Navigate | Open home, about (which hosts the resume), projects, chat, guestbook, stickers, or settings |
+| Navigate | Open home, about (which hosts the resume), projects, notes, chat, guestbook, stickers, or settings |
 | Project | Open one of the nine allowlisted project detail modals |
 | Open link | Open approved profile, contact, resume, project source, demo, or research links |
 | Appearance | Switch light/dark theme or enter/exit disco mode |
@@ -118,8 +118,8 @@ Deploy health checks validate each VM, release SHA, and TTS synthesis before act
 ### Stack
 
 - Next.js 16 App Router, React 19, and strict TypeScript 6
-- Tailwind CSS 4, Framer Motion 14, and Lucide icons
-- Groq SDK plus OpenAI-compatible NVIDIA and optional legacy providers
+- Tailwind CSS 4, pure CSS `linear()` springs + WAAPI flights (no `framer-motion`), and Lucide icons
+- OpenAI v7 SDK for Groq, NVIDIA, and self-hosted local-agent endpoints
 - Transformers.js for local transcription and Pocket TTS 2.1 for server speech
 - Vitest 5 and ESLint 9
 - Dockerized standalone output on Linux VMs behind Cloudflare and Nginx
@@ -155,6 +155,7 @@ Configuration, container setup, Pocket TTS requirements, and deployment contract
 portfolio/app/              pages, public routes, and API handlers
 portfolio/components/       sketchbook UI and interactive surfaces
 portfolio/content/facts/    retrieval corpus for grounded chat
+portfolio/content/notes/    Engineering Lab Notebook markdown entries
 portfolio/context/          React providers
 portfolio/hooks/            client controllers and persistence
 portfolio/lib/              models, actions, integrations, and tests

@@ -7,6 +7,8 @@ import ExperienceTimeline from '@/components/ExperienceTimeline';
 import AboutVoiceLink from '@/components/about/AboutVoiceLink';
 import { experienceTimelineEntries } from '@/lib/experienceTimeline';
 
+vi.mock('next/link', () => ({ default: 'a' }));
+
 describe('experience timeline content', () => {
   it('presents the six milestones in the specified order', () => {
     expect(experienceTimelineEntries.map(({ id }) => id)).toEqual([

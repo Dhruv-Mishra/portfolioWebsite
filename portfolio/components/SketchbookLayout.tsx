@@ -4,11 +4,16 @@ import dynamic from 'next/dynamic';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { PAPER_NOISE_SVG } from '@/lib/assets';
 import { GRID_PATTERN, Z_INDEX } from '@/lib/designTokens';
+import { TOGGLE_DOODLE_MODE_EVENT } from '@/lib/doodleModeEvents';
 import SocialSidebar from './SocialSidebar';
 
 const FeedbackNote = dynamic(() => import('./FeedbackNote'), { ssr: false });
 // Mobile-only chrome; desktop visitors never download it.
 const SiteDock = dynamic(() => import('./SiteDock'), { ssr: false });
+// Client-only page doodles; kept out of SSR HTML and filtered to active viewport, density, and theme.
+const SketchbookDecor = dynamic(() => import('./SketchbookDecorClient'), { ssr: false });
+// Opt-in chalk/pen canvas overlay; 0 KB initial bundle until toggled.
+const SketchbookDoodleOverlay = dynamic(() => import('./SketchbookDoodleOverlay'), { ssr: false });
 
 /** Hoisted paper noise overlay style — avoids re-allocation per render */
 const PAPER_NOISE_STYLE = {
@@ -27,9 +32,11 @@ const GRID_PATTERN_STYLE = {
 const BINDING_STYLE = { zIndex: Z_INDEX.binding } as const;
 const BASE_STYLE = { zIndex: Z_INDEX.base } as const;
 
-export default function SketchbookLayout({ children, doodles }: { children: React.ReactNode; doodles?: React.ReactNode }) {
+export default function SketchbookLayout({ children }: { children: React.ReactNode }) {
     const [feedbackOpen, setFeedbackOpen] = useState(false);
     const [feedbackLoaded, setFeedbackLoaded] = useState(false);
+    const [doodleMounted, setDoodleMounted] = useState(false);
+    const [doodleOpen, setDoodleOpen] = useState(false);
     const isMobile = useIsMobile();
 
     // Listen for 'open-feedback' custom event (from terminal command)
@@ -38,10 +45,20 @@ export default function SketchbookLayout({ children, doodles }: { children: Reac
         setFeedbackOpen(true);
     }, []);
     const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
+    const toggleDoodle = useCallback(() => {
+        setDoodleMounted(true);
+        setDoodleOpen((prev) => !prev);
+    }, []);
+    const closeDoodle = useCallback(() => setDoodleOpen(false), []);
+
     useEffect(() => {
         window.addEventListener('open-feedback', openFeedback);
-        return () => window.removeEventListener('open-feedback', openFeedback);
-    }, [openFeedback]);
+        window.addEventListener(TOGGLE_DOODLE_MODE_EVENT, toggleDoodle);
+        return () => {
+            window.removeEventListener('open-feedback', openFeedback);
+            window.removeEventListener(TOGGLE_DOODLE_MODE_EVENT, toggleDoodle);
+        };
+    }, [openFeedback, toggleDoodle]);
 
     return (
         <div className="h-[100dvh] w-full max-w-full bg-paper transition-colors duration-500 relative flex overflow-hidden">
@@ -83,7 +100,7 @@ export default function SketchbookLayout({ children, doodles }: { children: Reac
                     style={BASE_STYLE}
                     aria-hidden="true"
                 >
-                    {doodles}
+                    <SketchbookDecor />
                 </div>
 
                 {/* Crease Shadow near spiral — width derived from --c-spiral-w */}
@@ -103,6 +120,7 @@ export default function SketchbookLayout({ children, doodles }: { children: Reac
                 <SocialSidebar onFeedbackClick={openFeedback} />
                 {isMobile ? <SiteDock onFeedbackClick={openFeedback} /> : null}
                 {feedbackLoaded ? <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} /> : null}
+                {doodleMounted ? <SketchbookDoodleOverlay open={doodleOpen} onClose={closeDoodle} /> : null}
             </div>
         </div>
     );

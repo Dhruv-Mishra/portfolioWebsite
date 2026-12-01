@@ -65,8 +65,9 @@ scripts/deploy.local.conf
 !**/*.instructions.md
 !**/*.prompt.md
 !**/SKILL.md
-# …except the RAG fact corpus — these power the build-time embeddings pipeline.
+# …except the RAG fact corpus and engineering lab notes — these power the build-time embeddings & /notes pipelines.
 !content/facts/**/*.md
+!content/notes/**/*.md
 # …and except the LLM-crawler markdown route handlers (per llmstxt.org).
 # The directory names literally end in `.md` so the route serves at /about.md
 # etc. — the route.ts files inside must be tracked.

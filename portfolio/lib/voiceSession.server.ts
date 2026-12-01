@@ -74,7 +74,7 @@ function toSessionHandle(
   lowNetwork: boolean,
   snapshot?: VoiceClientSnapshot,
 ): VoiceSessionHandle {
-  const welcome = pickContextualVoiceWelcome(snapshot?.topic);
+  const welcome = pickContextualVoiceWelcome(snapshot?.topic, snapshot?.focus);
   const clientState = snapshot ? buildVoiceClientStateParagraph(snapshot) : '';
   return {
     token: token.name as string,

@@ -67,6 +67,7 @@ const NAVIGATION_REPLIES: Record<NavigationTarget, string> = {
   '/': 'Taking you back to the home page ~',
   '/about': 'Opening the about page ~',
   '/projects': 'Taking you to the projects page ~',
+  '/notes': 'Opening the engineering notes ~',
   [RESUME_NOTE_PATH]: 'Opening my resume on the about page ~',
   '/chat': 'Bringing you back to the chat page ~',
   '/guestbook': 'Opening the guestbook ~',
@@ -161,6 +162,10 @@ export const ACTION_REGISTRY: ActionDef[] = [
   {
     label: 'Take me to the projects page',
     navigateTo: '/projects',
+  },
+  {
+    label: 'Read engineering notes',
+    navigateTo: '/notes',
   },
   {
     label: 'Show me your experience timeline',

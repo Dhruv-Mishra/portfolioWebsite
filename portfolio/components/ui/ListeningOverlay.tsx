@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { cn } from '@/lib/utils';
-
-requestMotion();
 
 export interface ListeningOverlayProps {
   isListening: boolean;
@@ -20,10 +17,7 @@ export interface ListeningOverlayProps {
 }
 
 const NUM_BARS = 14;
-const SURFACE_INITIAL = { opacity: 0, y: 4 } as const;
-const SURFACE_ANIMATE = { opacity: 1, y: 0 } as const;
-const SURFACE_EXIT = { opacity: 0, y: 2 } as const;
-const SURFACE_TRANSITION = { duration: 0.18, ease: 'easeOut' } as const;
+const SURFACE_EXIT_MS = 180;
 
 function formatTimer(totalSec: number): string {
   const m = Math.floor(totalSec / 60);
@@ -178,6 +172,89 @@ function Waveform({ analyser, active }: WaveformProps) {
  * Background is intentionally transparent — the host sticky-note paper
  * shows through, keeping the sketchbook aesthetic intact.
  */
+function ListeningSurface({
+  isListening,
+  backend,
+  interim,
+  analyser,
+  className,
+}: Pick<ListeningOverlayProps, 'isListening' | 'backend' | 'interim' | 'analyser' | 'className'>) {
+  const [isPresent] = usePresence();
+  return (
+    <div
+      data-presence-state={isPresent ? 'entered' : 'exiting'}
+      aria-live="polite"
+      aria-label="Recording voice note"
+      className={cn(
+        'absolute inset-0 z-10 pointer-events-none',
+        'flex flex-col justify-center gap-1',
+        'text-[var(--c-ink)] presence-listening-surface',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2 max-[480px]:gap-1.5 md:gap-3 w-full px-1">
+        {/* Pulsing red dot + REC label */}
+        <span className="inline-flex items-center gap-1.5 max-[480px]:gap-1 shrink-0 font-hand text-[11px] max-[480px]:text-[10px] md:text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+          <span aria-hidden className="relative inline-flex w-2.5 h-2.5 max-[480px]:w-2 max-[480px]:h-2">
+            <span className="absolute inset-0 rounded-full bg-red-500/40 animate-ping" />
+            <span className="relative inline-block w-2.5 h-2.5 rounded-full bg-red-500" />
+          </span>
+          REC
+        </span>
+
+        {/* Waveform — flexes to fill */}
+        <div className="flex-1 min-w-0 h-7 max-[480px]:h-6 md:h-8 text-[var(--c-ink)]/80">
+          <Waveform analyser={analyser ?? null} active={isListening} />
+        </div>
+
+        {/* Monospace timer */}
+        <span
+          className="shrink-0 font-code text-xs max-[480px]:text-[11px] md:text-sm tabular-nums text-[var(--c-ink)]/70"
+          aria-hidden
+        >
+          <ElapsedTimer />
+        </span>
+      </div>
+
+      {/* Hint / interim transcript line */}
+      <div className="flex items-center justify-center px-1 min-h-[1em]">
+        {backend === 'native' && interim ? (
+          <span className="font-hand text-xs max-[480px]:text-[11px] md:text-sm italic opacity-80 line-clamp-1 text-center max-w-full">
+            {interim}
+          </span>
+        ) : (
+          <span className="font-hand text-[10px] max-[480px]:text-[9px] md:text-[11px] italic opacity-50 text-center">
+            {backend === 'whisper'
+              ? 'tap mic to stop · transcribes when you stop'
+              : 'tap mic to stop'}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TranscribingSurface({ className }: { className?: string }) {
+  const [isPresent] = usePresence();
+  return (
+    <div
+      data-presence-state={isPresent ? 'entered' : 'exiting'}
+      aria-live="polite"
+      className={cn(
+        'absolute inset-0 z-10 pointer-events-none',
+        'flex items-center justify-center gap-2',
+        'text-[var(--c-ink)] presence-listening-surface',
+        className,
+      )}
+    >
+      <span className="inline-block w-3 h-3 max-[480px]:w-2.5 max-[480px]:h-2.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden />
+      <span className="font-hand text-xs max-[480px]:text-[11px] md:text-sm italic opacity-80">
+        transcribing…
+      </span>
+    </div>
+  );
+}
+
 export function ListeningOverlay({
   isListening,
   isTranscribing = false,
@@ -187,85 +264,21 @@ export function ListeningOverlay({
   className,
 }: ListeningOverlayProps) {
   return (
-    <AnimatePresence>
+    <Presence exitDurationMs={SURFACE_EXIT_MS}>
       {isListening && (
-        <m.div
+        <ListeningSurface
           key="listening-surface"
-          initial={SURFACE_INITIAL}
-          animate={SURFACE_ANIMATE}
-          exit={SURFACE_EXIT}
-          transition={SURFACE_TRANSITION}
-          aria-live="polite"
-          aria-label="Recording voice note"
-          className={cn(
-            'absolute inset-0 z-10 pointer-events-none',
-            'flex flex-col justify-center gap-1',
-            'text-[var(--c-ink)]',
-            className,
-          )}
-        >
-          <div className="flex items-center gap-2 max-[480px]:gap-1.5 md:gap-3 w-full px-1">
-            {/* Pulsing red dot + REC label */}
-            <span className="inline-flex items-center gap-1.5 max-[480px]:gap-1 shrink-0 font-hand text-[11px] max-[480px]:text-[10px] md:text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-              <span aria-hidden className="relative inline-flex w-2.5 h-2.5 max-[480px]:w-2 max-[480px]:h-2">
-                <span className="absolute inset-0 rounded-full bg-red-500/40 animate-ping" />
-                <span className="relative inline-block w-2.5 h-2.5 rounded-full bg-red-500" />
-              </span>
-              REC
-            </span>
-
-            {/* Waveform — flexes to fill */}
-            <div className="flex-1 min-w-0 h-7 max-[480px]:h-6 md:h-8 text-[var(--c-ink)]/80">
-              <Waveform analyser={analyser ?? null} active={isListening} />
-            </div>
-
-            {/* Monospace timer */}
-            <span
-              className="shrink-0 font-code text-xs max-[480px]:text-[11px] md:text-sm tabular-nums text-[var(--c-ink)]/70"
-              aria-hidden
-            >
-              <ElapsedTimer />
-            </span>
-          </div>
-
-          {/* Hint / interim transcript line */}
-          <div className="flex items-center justify-center px-1 min-h-[1em]">
-            {backend === 'native' && interim ? (
-              <span className="font-hand text-xs max-[480px]:text-[11px] md:text-sm italic opacity-80 line-clamp-1 text-center max-w-full">
-                {interim}
-              </span>
-            ) : (
-              <span className="font-hand text-[10px] max-[480px]:text-[9px] md:text-[11px] italic opacity-50 text-center">
-                {backend === 'whisper'
-                  ? 'tap mic to stop · transcribes when you stop'
-                  : 'tap mic to stop'}
-              </span>
-            )}
-          </div>
-        </m.div>
+          isListening={isListening}
+          backend={backend}
+          interim={interim}
+          analyser={analyser}
+          className={className}
+        />
       )}
       {!isListening && isTranscribing && (
-        <m.div
-          key="transcribing-surface"
-          initial={SURFACE_INITIAL}
-          animate={SURFACE_ANIMATE}
-          exit={SURFACE_EXIT}
-          transition={SURFACE_TRANSITION}
-          aria-live="polite"
-          className={cn(
-            'absolute inset-0 z-10 pointer-events-none',
-            'flex items-center justify-center gap-2',
-            'text-[var(--c-ink)]',
-            className,
-          )}
-        >
-          <span className="inline-block w-3 h-3 max-[480px]:w-2.5 max-[480px]:h-2.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden />
-          <span className="font-hand text-xs max-[480px]:text-[11px] md:text-sm italic opacity-80">
-            transcribing…
-          </span>
-        </m.div>
+        <TranscribingSurface key="transcribing-surface" className={className} />
       )}
-    </AnimatePresence>
+    </Presence>
   );
 }
 

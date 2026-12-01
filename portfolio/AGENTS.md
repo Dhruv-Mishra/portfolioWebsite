@@ -4,21 +4,34 @@ Scope: the Next.js application under this directory.
 
 ## App Rules
 
-- Next.js 16 App Router, React 19, TypeScript 6 strict mode, Tailwind CSS 4, Framer Motion 14 (`LazyMotion` + `m`), Vitest 5.
+- Next.js 16 App Router, React 19, TypeScript 6 strict mode, Tailwind CSS 4, pure CSS `linear()` springs + `components/ui/Presence.tsx` + native WAAPI (`lib/flight.ts`) (no `framer-motion`), Vitest 5.
 - Server components by default. Add `"use client"` only for browser state, effects, events, or client-only libraries.
 - Use `@/*` imports and `cn()` from `@/lib/utils` for conditional class names.
 - Preserve light/dark theme support and mobile behavior. Use `h-[100dvh]` for viewport-height UI.
 - Look-and-feel values come from tokens: TS values from `lib/designTokens.ts`, Tailwind utilities from the `@theme` block in `app/globals.css`, theme-dependent values from CSS custom properties. Do not add raw hex, rgba, z-index, or font-stack literals to components.
 - `dark:` utilities follow the site theme (`.dark` on `<html>` via next-themes), not the OS setting.
 
+## Canonical Registries (Update Once / Sync Map)
+
+| Surface | Canonical source(s) | Downstream surfaces / sync notes |
+|---|---|---|
+| **Projects** | `lib/projectSlugs.ts`, `lib/projects.ts` | `/projects`, `/projects/[slug]`, `/projects/[slug]/opengraph-image`, `app/sitemap.ts`, `lib/projectCatalog.ts` |
+| **Engineering Notes** | `content/notes/*.md`, `lib/labNotes.server.ts` | `/notes`, `/notes/[slug]`, `/notes.md`, `llms*.txt`, `loadFacts()` RAG embeddings, `app/sitemap.ts` (`portfolio/.gitignore` unignores `!content/notes/**/*.md`; `lib/notes.server.ts` is for Guestbook/Matrix Notes, not Lab Notes) |
+| **Routes** | `lib/navigationPaths.ts`, `lib/actions.ts`, `lib/voiceInvocation.ts`, `lib/voiceClientSnapshot.ts`, `app/sitemap.ts` | Nav tabs, chat/voice navigation allowlists, page snapshots, sitemap, and `content/facts/site/pages.md` |
+| **Site Tools** | `lib/siteTools.ts`, `lib/siteToolDeclarations.ts`, `lib/siteToolExecutor.ts` | Shared Voice + Chat action schemas, validation (`lib/siteToolValidation.ts`), and browser execution |
+| **Terminal Commands** | `lib/terminalCommandNames.ts`, `lib/terminalCommands.tsx`, `lib/siteTools.ts`, `lib/chatContext.server.ts` | Terminal parser, voice `run_terminal_command` allowlist, chat grounding, and `content/facts/site/terminal.md` |
+| **Animations** | `components/ui/Presence.tsx`, CSS `linear()` springs in `app/globals.css`, WAAPI `lib/flight.ts` | No `framer-motion` or `components/motion/`; respect reduced motion |
+| **Guestbook & Sketches** | `lib/guestbookSketch.ts`, `lib/guestbook.ts`, `lib/notes.server.ts` | `/guestbook` form & wall, `/api/guestbook`, quantized vector polyline mini-sketches |
+| **Textures & Preloads** | `lib/lookBoot.ts`, `app/look.css`, `scripts/build-textures.py` | Pre-paint surface/chalkboard AVIF+WebP preloads, `lib/lookPrefs.ts` defaults, `public/resources/textures/` |
+
 ## Commands
 
-- Use the package scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run test:watch`.
+- Use the package scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm run typecheck:native`, `npm test`, and `npm run test:watch`.
 
 ## Runtime Content
 
-- `content/facts/**/*.md` powers chat retrieval and embeddings.
-- `app/*.md` route directories serve public markdown routes.
+- `content/facts/**/*.md` and `content/notes/*.md` power chat retrieval, `llms*.txt`, and embeddings.
+- `app/*.md` route directories (`about.md`, `projects.md`, `notes.md`, `index.md`, `resume.md`) serve public markdown routes.
 - `lib/facts.embeddings.json` is committed fallback data, not generated bloat to delete casually.
 
 ## Validation

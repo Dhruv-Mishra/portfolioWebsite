@@ -2,9 +2,8 @@
 
 import { memo, useMemo, Fragment, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import { X } from 'lucide-react';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { TapeStrip } from '@/components/ui/TapeStrip';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { Kbd } from '@/components/ui/Kbd';
@@ -12,15 +11,12 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { cn } from '@/lib/utils';
 import {
   ANIMATION_TOKENS,
-  INTERACTION_TOKENS,
   OVERLAY_TOKENS,
   SHADOW_TOKENS,
   GRADIENT_TOKENS,
   Z_INDEX,
 } from '@/lib/designTokens';
 import { KEYBINDINGS, type Keybinding, type KeybindingGroup } from '@/lib/keybindings';
-
-requestMotion();
 
 // ── Static style objects (hoisted) ─────────────────────────────────
 
@@ -33,13 +29,7 @@ const CARD_STYLE = {
 } as const;
 
 const FOLD_CORNER_STYLE = { background: GRADIENT_TOKENS.foldCorner } as const;
-
-const PAPER_PIN_TRANSITION = {
-  type: 'spring' as const,
-  ...ANIMATION_TOKENS.spring.gentle,
-};
-
-const BACKDROP_TRANSITION = { duration: ANIMATION_TOKENS.duration.normal };
+const EXIT_DURATION_MS = ANIMATION_TOKENS.duration.normal * 1000;
 
 const SECTION_ORDER: KeybindingGroup[] = ['Navigate', 'Actions', 'Dismiss'];
 const subscribeToHydration = () => () => {};
@@ -113,6 +103,141 @@ interface ShortcutsOverlayProps {
   onClose: () => void;
 }
 
+function ShortcutsContent({
+  onClose,
+  grouped,
+}: {
+  onClose: () => void;
+  grouped: Record<KeybindingGroup, Keybinding[]>;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [isPresent] = usePresence();
+  const presenceState = isPresent ? 'entered' : 'exiting';
+
+  useDialogFocus({
+    containerRef: cardRef,
+    isOpen: isPresent,
+    onClose,
+    initialFocus: 'container',
+  });
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        data-presence-state={presenceState}
+        onClick={onClose}
+        className={cn('fixed inset-0 presence-backdrop', OVERLAY_TOKENS.backdrop.strong)}
+        style={{ zIndex: Z_INDEX.modal }}
+        aria-hidden="true"
+      />
+
+      {/* Scrollable viewport wrapper */}
+      <div
+        className="fixed inset-0 overflow-y-auto overscroll-contain flex justify-center"
+        onClick={onClose}
+        style={{ zIndex: Z_INDEX.modal }}
+      >
+        <div
+          ref={cardRef}
+          data-presence-state={presenceState}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcuts-heading"
+          onClick={(e) => e.stopPropagation()}
+          style={CARD_STYLE}
+          className={cn(
+            'relative w-[calc(100vw-1.5rem)]',
+            'my-[var(--c-modal-top)] md:my-[var(--c-modal-top-md)]',
+            'bg-[var(--c-paper)]',
+            'border-2 border-[var(--c-ink)]/20 rounded-md',
+            'shadow-xl font-hand',
+            'flex flex-col overflow-hidden',
+            'will-change-transform outline-none presence-paper-pin',
+          )}
+        >
+          {/* Tape strip at top */}
+          <TapeStrip size="md" />
+
+          {/* Spiral binding holes */}
+          <div
+            className={cn(
+              'absolute top-0 left-0 right-0 h-6',
+              'bg-[var(--c-paper)] border-2 border-b-0 border-[var(--c-grid)]/30',
+              'rounded-t-md z-10',
+              'flex items-center justify-evenly px-2',
+            )}
+            aria-hidden="true"
+          >
+            {SPIRAL_HOLES.map((_, i) => (
+              <div
+                key={i}
+                className="w-2.5 h-2.5 flex-shrink-0 rounded-full border-2 border-[var(--c-grid)]/40 bg-[var(--c-paper)]"
+                style={SPIRAL_HOLE_SHADOW}
+              />
+            ))}
+          </div>
+
+          {/* Close button */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close shortcuts overlay"
+            className={cn(
+              'absolute top-1 right-1 z-30 rounded-full',
+              'min-w-[44px] min-h-[44px] flex items-center justify-center',
+              'text-[var(--c-ink)]/60 hover:text-[var(--c-ink)]',
+              'hover:bg-[var(--c-ink)]/5',
+              'transition-[color,background-color,transform] duration-200',
+              'hover:scale-110 hover:rotate-6',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/60',
+            )}
+          >
+            <X size={16} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+
+          {/* Content — flex-1 + min-h-0 so it honors the card's max-h and scrolls
+              when the roster outgrows the available height (the spiral-binding
+              strip above plus footer padding previously let content spill). */}
+          <div className="flex-1 min-h-0 pt-10 pb-5 px-5 md:px-6 overflow-y-auto ruler-scrollbar">
+            <div className="text-center">
+              <h2
+                id="shortcuts-heading"
+                className="text-2xl md:text-3xl font-bold text-[var(--c-heading)] font-hand inline-block"
+              >
+                Keyboard shortcuts
+              </h2>
+              <WavyUnderline className="max-w-[260px] mx-auto" />
+              <p className="font-hand text-sm text-[var(--c-ink)]/50 mt-1 mb-3">
+                Scribbled for the power users ~
+              </p>
+            </div>
+
+            {SECTION_ORDER.map((group) => (
+              <Section key={group} title={group} bindings={grouped[group]} />
+            ))}
+
+            {/* Footer hint */}
+            <p className="mt-5 text-center font-hand italic text-xs text-[var(--c-ink)] opacity-40 flex items-center justify-center flex-wrap gap-1.5">
+              <span>Press</span>
+              <Kbd>Esc</Kbd>
+              <span>to close</span>
+            </p>
+          </div>
+
+          {/* Folded corner */}
+          <div
+            className="absolute bottom-0 right-0 w-[20px] h-[20px] pointer-events-none"
+            style={FOLD_CORNER_STYLE}
+            aria-hidden="true"
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
 /**
  * ShortcutsOverlay — a notebook-style modal that lists every global keyboard
  * shortcut, grouped by purpose. Rendered via portal to document.body; uses its
@@ -120,19 +245,11 @@ interface ShortcutsOverlayProps {
  * animation is the single applied transform.
  */
 function ShortcutsOverlay({ isOpen, onClose }: ShortcutsOverlayProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
   const isClient = useSyncExternalStore(
     subscribeToHydration,
     getClientHydrationSnapshot,
     getServerHydrationSnapshot,
   );
-
-  useDialogFocus({
-    containerRef: cardRef,
-    isOpen,
-    onClose,
-    initialFocus: 'container',
-  });
 
   const grouped = useMemo(() => {
     const buckets: Record<KeybindingGroup, Keybinding[]> = {
@@ -147,131 +264,9 @@ function ShortcutsOverlay({ isOpen, onClose }: ShortcutsOverlayProps) {
   if (!isClient) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <m.div
-            key="shortcuts-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={BACKDROP_TRANSITION}
-            onClick={onClose}
-            className={cn('fixed inset-0', OVERLAY_TOKENS.backdrop.strong)}
-            style={{ zIndex: Z_INDEX.modal }}
-            aria-hidden="true"
-          />
-
-          {/* Scrollable viewport wrapper */}
-          <div
-            className="fixed inset-0 overflow-y-auto overscroll-contain flex justify-center"
-            onClick={onClose}
-            style={{ zIndex: Z_INDEX.modal }}
-          >
-            <m.div
-              ref={cardRef}
-              key="shortcuts-card"
-              tabIndex={-1}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="shortcuts-heading"
-              initial={INTERACTION_TOKENS.entrance.paperPin.initial}
-              animate={INTERACTION_TOKENS.entrance.paperPin.animate}
-              exit={INTERACTION_TOKENS.exit.paperUnpin}
-              transition={PAPER_PIN_TRANSITION}
-              onClick={(e) => e.stopPropagation()}
-              style={CARD_STYLE}
-              className={cn(
-                'relative w-[calc(100vw-1.5rem)]',
-                'my-[var(--c-modal-top)] md:my-[var(--c-modal-top-md)]',
-                'bg-[var(--c-paper)]',
-                'border-2 border-[var(--c-ink)]/20 rounded-md',
-                'shadow-xl font-hand',
-                'flex flex-col overflow-hidden',
-                'will-change-transform outline-none',
-              )}
-            >
-              {/* Tape strip at top */}
-              <TapeStrip size="md" />
-
-              {/* Spiral binding holes */}
-              <div
-                className={cn(
-                  'absolute top-0 left-0 right-0 h-6',
-                  'bg-[var(--c-paper)] border-2 border-b-0 border-[var(--c-grid)]/30',
-                  'rounded-t-md z-10',
-                  'flex items-center justify-evenly px-2',
-                )}
-                aria-hidden="true"
-              >
-                {SPIRAL_HOLES.map((_, i) => (
-                  <div
-                    key={i}
-                    className="w-2.5 h-2.5 flex-shrink-0 rounded-full border-2 border-[var(--c-grid)]/40 bg-[var(--c-paper)]"
-                    style={SPIRAL_HOLE_SHADOW}
-                  />
-                ))}
-              </div>
-
-              {/* Close button */}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close shortcuts overlay"
-                className={cn(
-                  'absolute top-1 right-1 z-30 rounded-full',
-                  'min-w-[44px] min-h-[44px] flex items-center justify-center',
-                  'text-[var(--c-ink)]/60 hover:text-[var(--c-ink)]',
-                  'hover:bg-[var(--c-ink)]/5',
-                  'transition-[color,background-color,transform] duration-200',
-                  'hover:scale-110 hover:rotate-6',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/60',
-                )}
-              >
-                <X size={16} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-
-              {/* Content — flex-1 + min-h-0 so it honors the card's max-h and scrolls
-                  when the roster outgrows the available height (the spiral-binding
-                  strip above plus footer padding previously let content spill). */}
-              <div className="flex-1 min-h-0 pt-10 pb-5 px-5 md:px-6 overflow-y-auto ruler-scrollbar">
-                <div className="text-center">
-                  <h2
-                    id="shortcuts-heading"
-                    className="text-2xl md:text-3xl font-bold text-[var(--c-heading)] font-hand inline-block"
-                  >
-                    Keyboard shortcuts
-                  </h2>
-                  <WavyUnderline className="max-w-[260px] mx-auto" />
-                  <p className="font-hand text-sm text-[var(--c-ink)]/50 mt-1 mb-3">
-                    Scribbled for the power users ~
-                  </p>
-                </div>
-
-                {SECTION_ORDER.map((group) => (
-                  <Section key={group} title={group} bindings={grouped[group]} />
-                ))}
-
-                {/* Footer hint */}
-                <p className="mt-5 text-center font-hand italic text-xs text-[var(--c-ink)] opacity-40 flex items-center justify-center flex-wrap gap-1.5">
-                  <span>Press</span>
-                  <Kbd>Esc</Kbd>
-                  <span>to close</span>
-                </p>
-              </div>
-
-              {/* Folded corner */}
-              <div
-                className="absolute bottom-0 right-0 w-[20px] h-[20px] pointer-events-none"
-                style={FOLD_CORNER_STYLE}
-                aria-hidden="true"
-              />
-            </m.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>,
+    <Presence exitDurationMs={EXIT_DURATION_MS}>
+      {isOpen && <ShortcutsContent key="shortcuts-content" onClose={onClose} grouped={grouped} />}
+    </Presence>,
     document.body,
   );
 }

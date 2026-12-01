@@ -79,6 +79,7 @@ export function buildLlmsTxt(): string {
     `- [About Dhruv](${url}/about.md): Background, role at Microsoft, education, and what he works on.`,
     `- [Resume](${url}/resume.md): Work history, achievements, skills, and education in markdown.`,
     `- [Projects](${url}/projects.md): Engineering and research projects with stack, scope, and outcomes.`,
+    `- [Engineering Notes](${url}/notes.md): Technical teardowns on voice AI, low-RAM Next.js hosting, and Azure backend systems.`,
     `- [Site overview](${url}/index.md): One-page summary of who Dhruv is and what this site contains.`,
     ``,
     `## Full corpus`,
@@ -109,6 +110,7 @@ export function buildLlmsFullTxt(): string {
     { title: 'Identity', category: 'core' },
     { title: 'Resume', category: 'resume' },
     { title: 'Projects', category: 'projects' },
+    { title: 'Engineering Notes', category: 'notes' },
     { title: 'Personal', category: 'personal' },
     { title: 'Site', category: 'site' },
   ];
@@ -152,6 +154,7 @@ export function buildIndexMarkdown(): string {
     `- [About](${SITE.url}/about.md)`,
     `- [Resume](${SITE.url}/resume.md)`,
     `- [Projects](${SITE.url}/projects.md)`,
+    `- [Engineering Notes](${SITE.url}/notes.md)`,
     `- [Full corpus](${SITE.url}/llms-full.txt)`,
     ``,
     `## Contact`,

@@ -1,9 +1,11 @@
 "use client";
-import { Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, Check, Link2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
-import { usePresence } from 'framer-motion';
+import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
+import Link from 'next/link';
 import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/components/MediaCarousel';
+import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
@@ -14,6 +16,7 @@ import { Z_INDEX } from '@/lib/designTokens';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
+import { SITE } from '@/lib/links';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
 import {
   CONTROL_PROJECT_VIDEO_EVENT,
@@ -183,6 +186,26 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
   const [isPlaying, setIsPlaying] = useState(false);
   // Reduced motion never autoplays: the poster waits behind a play button.
   const [showPlay, setShowPlay] = useState(reducedMotion);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const handleCopyCaseStudyLink = useCallback(async () => {
+    selection();
+    const url = `${SITE.url}/projects/${project.slug}`;
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard access can be denied in non-secure contexts; ignore quietly.
+    }
+  }, [project.slug, selection]);
 
   const play = useCallback(async (): Promise<boolean> => {
     const video = videoRef.current;
@@ -414,6 +437,38 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
           >
             {project.linkLabel ?? 'Source code'}{NEW_TAB}
           </a>
+          <Link
+            href={`/projects/${project.slug}`}
+            prefetch={false}
+            onClick={() => { tap(); }}
+            className="project-sheet-source inline-flex items-center gap-1 focus-ring"
+            data-clickable
+          >
+            Full case study
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => { void handleCopyCaseStudyLink(); }}
+            className="project-sheet-source inline-flex items-center gap-1.5 focus-ring"
+            data-clickable
+            aria-label={`Copy link to ${project.name} case study`}
+          >
+            {copied ? <Check size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
+            <span>{copied ? 'copied ~' : 'Copy link'}</span>
+          </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? 'Link copied to clipboard' : ''}
+          </span>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center">
+          <AskAiButton
+            topic="projects"
+            source="generic"
+            focus={{ kind: 'project', id: project.slug }}
+            chatPrompt={`Tell me about ${project.name} — how did you build it and what were the hardest trade-offs?`}
+            label={`Ask AI Dhruv about ${project.name}`}
+          />
         </div>
       </article>
     </>

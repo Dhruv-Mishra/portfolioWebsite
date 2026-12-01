@@ -8,10 +8,9 @@
  * Mounted once by EagerEnhancements so the toast listener is live.
  */
 import { memo, useCallback, useEffect, useRef } from 'react';
-import { m, AnimatePresence } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Presence, usePresence } from '@/components/ui/Presence';
 import { getSticker, StickerSvg, SUPERUSER_STICKER } from '@/lib/stickers';
 import {
   useActiveStickerToast,
@@ -24,11 +23,8 @@ import { useAppHaptics } from '@/lib/haptics';
 import { soundManager } from '@/lib/soundManager';
 import { Z_INDEX, STICKER_TOKENS } from '@/lib/designTokens';
 
-const TOAST_INITIAL = { opacity: 0, y: 40, rotate: -4, scale: 0.9 } as const;
-const TOAST_ANIMATE = { opacity: 1, y: 0, rotate: -2, scale: 1 } as const;
-const TOAST_EXIT = { opacity: 0, y: 40, rotate: -4, scale: 0.9 } as const;
-const TOAST_SPRING = { type: 'spring' as const, stiffness: 400, damping: 15 };
 const TOAST_AUTO_DISMISS_MS = 4500;
+const TOAST_EXIT_MS = 220;
 
 export default function StickerToastListener(): React.ReactElement | null {
   // Narrow subscription: only re-renders when the active toast slot itself
@@ -50,7 +46,6 @@ export default function StickerToastListener(): React.ReactElement | null {
   useEffect(() => {
     if (!activeToast) return;
     if (!renderToast) return;
-    requestMotion();
     success();
     if (activeToast !== SUPERUSER_STICKER.id) {
       soundManager.play('sticker-ding');
@@ -107,16 +102,17 @@ export default function StickerToastListener(): React.ReactElement | null {
       aria-live="polite"
       aria-atomic="true"
     >
-      <AnimatePresence>
+      <Presence exitDurationMs={TOAST_EXIT_MS}>
         {activeToast && (
           <ToastCard
+            key={activeToast}
             id={activeToast}
             onTap={handleTap}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
           />
         )}
-      </AnimatePresence>
+      </Presence>
     </div>
   );
 }
@@ -130,16 +126,14 @@ interface ToastCardProps {
 
 const ToastCard = memo(function ToastCard({ id, onTap, onMouseEnter, onMouseLeave }: ToastCardProps) {
   const sticker = getSticker(id);
+  const [isPresent] = usePresence();
   return (
-    <m.div
-      initial={TOAST_INITIAL}
-      animate={TOAST_ANIMATE}
-      exit={TOAST_EXIT}
-      transition={TOAST_SPRING}
+    <div
+      data-presence-state={isPresent ? 'entered' : 'exiting'}
       data-sticker-toast
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="pointer-events-auto relative w-full max-w-[260px] md:max-w-[280px] bg-[var(--note-user)] text-[var(--note-user-ink)] shadow-lg rounded-sm font-hand opacity-95 backdrop-blur-[2px] scale-[0.96] md:scale-100"
+      className="pointer-events-auto relative w-full max-w-[260px] md:max-w-[280px] bg-[var(--note-user)] text-[var(--note-user-ink)] shadow-lg rounded-sm font-hand opacity-95 backdrop-blur-[2px] scale-[0.96] md:scale-100 presence-toast-slide"
     >
       <TapeStrip size="sm" />
       <Link
@@ -155,6 +149,6 @@ const ToastCard = memo(function ToastCard({ id, onTap, onMouseEnter, onMouseLeav
         </div>
         <span className="text-xs opacity-60 whitespace-nowrap pl-1 pt-0.5" aria-hidden="true">tap &#x2197;</span>
       </Link>
-    </m.div>
+    </div>
   );
 });

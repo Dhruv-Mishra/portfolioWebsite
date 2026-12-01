@@ -22,12 +22,8 @@
 
 import { memo } from 'react';
 import Link from 'next/link';
-import { m } from 'framer-motion';
-import { requestMotion } from '@/components/motion/requestMotion';
 import { Terminal } from 'lucide-react';
 import { FONT_STACKS, MATRIX_COLORS } from '@/lib/designTokens';
-
-requestMotion();
 
 interface EscapeBannerProps {
   /** Timestamp the user first escaped (from the sticker store). Drives
@@ -57,14 +53,11 @@ function EscapeBannerImpl({
   const dateLabel = escapedAt ? formatEscapedAt(escapedAt) : '';
 
   return (
-    <m.div
+    <div
       role="status"
       aria-live="polite"
       aria-label="Escape the Matrix achievement unlocked"
-      className="escape-banner relative mx-auto mb-6 md:mb-10 max-w-2xl w-full"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className="escape-banner animate-banner-in relative mx-auto mb-6 md:mb-10 max-w-2xl w-full"
     >
       <div
         data-hover-tilt
@@ -125,7 +118,7 @@ function EscapeBannerImpl({
           />
         ) : null}
       </div>
-    </m.div>
+    </div>
   );
 }
 

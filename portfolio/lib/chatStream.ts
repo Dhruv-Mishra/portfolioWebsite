@@ -1,9 +1,10 @@
-import type { ChatReplyPayload, ChatStreamEvent } from '@/lib/chatTransport';
+import type { ChatReplyPayload, ChatStreamEvent, ChatTraceStep } from '@/lib/chatTransport';
 
-/** Reads an NDJSON chat stream, reporting deltas as they arrive, and resolves with the final payload. */
+/** Reads an NDJSON chat stream, reporting deltas and trace steps as they arrive, and resolves with the final payload. */
 export async function readChatStream(
   body: ReadableStream<Uint8Array>,
   onDelta: (text: string) => void,
+  onTrace?: (step: ChatTraceStep) => void,
 ): Promise<ChatReplyPayload> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -16,9 +17,21 @@ export async function readChatStream(
       if (typeof event.text === 'string' && event.text) onDelta(event.text);
       return null;
     }
+    if (event.type === 'trace') {
+      if (event.step && typeof event.step.label === 'string') onTrace?.(event.step);
+      return null;
+    }
     if (event.type === 'done') {
-      const { reply, action, signature, modelId, degraded, fallbackReason } = event;
-      return { reply, action, signature, modelId, degraded, fallbackReason };
+      const { reply, action, signature, modelId, degraded, fallbackReason, trace } = event;
+      return {
+        reply,
+        action,
+        signature,
+        modelId,
+        degraded,
+        fallbackReason,
+        ...(Array.isArray(trace) ? { trace } : {}),
+      };
     }
     return null;
   };

@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { m, AnimatePresence, usePresence } from 'framer-motion';
 import { requestMotion } from '@/components/motion/requestMotion';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { cn } from '@/lib/utils';
 import { ANIMATION_TOKENS, INTERACTION_TOKENS, Z_INDEX } from '@/lib/designTokens';
-import { moveFocus } from '@/lib/quietFocus';
 import { soundManager } from '@/lib/soundManager';
 
 requestMotion();
@@ -52,16 +52,8 @@ function ModalContent({
   backdropClassName = "bg-black/20 dark:bg-black/40",
   modalRef,
 }: ModalContentProps) {
-  const openerRef = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
   const [isPresent, safeToRemove] = usePresence();
   const removeFromPresence = useEffectEvent(() => safeToRemove?.());
-
-  const requestClose = useCallback(() => onCloseRef.current(), []);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
 
   useEffect(() => {
     if (isPresent) return;
@@ -70,55 +62,11 @@ function ModalContent({
     return () => window.clearTimeout(timer);
   }, [isPresent]);
 
-  useEffect(() => {
-    const modal = modalRef.current;
-    if (!modal) return;
-
-    const originalOverflow = document.body.style.overflow;
-    const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-    openerRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-
-    const getFocusable = (): HTMLElement[] => Array.from(
-      modal.querySelectorAll<HTMLElement>(focusableSelector),
-    ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-    document.body.style.overflow = 'hidden';
-    moveFocus(getFocusable()[0] ?? modal);
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        requestClose();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const focusable = getFocusable();
-      if (focusable.length === 0) {
-        event.preventDefault();
-        modal.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-      moveFocus(openerRef.current);
-    };
-  }, [modalRef, requestClose]);
+  useDialogFocus({
+    containerRef: modalRef,
+    isOpen: true,
+    onClose,
+  });
 
   return (
     <>
@@ -128,7 +76,7 @@ function ModalContent({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: ANIMATION_TOKENS.duration.normal }}
-        onClick={requestClose}
+        onClick={onClose}
         className={cn("fixed inset-0", backdropClassName)}
         style={{ zIndex: Z_INDEX.modal }}
         aria-hidden="true"
@@ -136,7 +84,7 @@ function ModalContent({
 
       <div
         className="fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain"
-        onClick={requestClose}
+        onClick={onClose}
         style={{ zIndex: Z_INDEX.modal }}
       >
         <div

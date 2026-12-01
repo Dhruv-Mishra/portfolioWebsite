@@ -1,13 +1,12 @@
 import type { CSSProperties } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { FileText, MessageCircle, PenLine, type LucideIcon } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
+import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
 import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
 import HomeTerminalIsland from "@/components/HomeTerminalIsland";
 import { RoutePendingMarker } from "@/components/Navigation";
 import HomeVoiceNote from "@/components/voice/HomeVoiceNote";
-import { ABOUT_PHOTO } from "@/lib/assets";
 import { RESUME_PDF_URL } from "@/lib/siteVersion";
 import "@/components/home/home.css";
 
@@ -78,21 +77,7 @@ export default function Home() {
           About me
         </h2>
         <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:gap-5 sm:text-left">
-          <div data-hover-tilt className="-rotate-3 shrink-0 bg-[var(--c-polaroid)] p-1.5 pb-5 shadow-polaroid">
-            <span className="print-gloss block">
-              <Image
-                src={ABOUT_PHOTO.src}
-                alt={ABOUT_PHOTO.alt}
-                width={128}
-                height={128}
-                unoptimized
-                loading="lazy"
-                placeholder="blur"
-                blurDataURL={ABOUT_PHOTO.blurDataURL}
-                className="size-28 object-cover sepia-[.2] md:size-32"
-              />
-            </span>
-          </div>
+          <HomeAboutPolaroid />
           <div className="min-w-0">
             <p className="max-w-[36ch] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
               Software engineer at Microsoft since 2024, IIIT Delhi Honors grad and Codeforces Expert. Off the clock: lifting, chess and overclocking.

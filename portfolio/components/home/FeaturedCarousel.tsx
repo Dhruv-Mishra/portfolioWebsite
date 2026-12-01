@@ -188,8 +188,8 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                       alt={`${slide.name} preview`}
                       fill
                       sizes="(max-width: 639px) calc(100vw - 5.25rem), (min-width: 1800px) 290px, 240px"
-                      loading="lazy"
-                      fetchPriority="low"
+                      loading={i === 0 ? 'eager' : 'lazy'}
+                      fetchPriority={i === 0 ? 'high' : 'low'}
                       placeholder="blur"
                       blurDataURL={slide.blurDataURL}
                       className="object-cover"

@@ -5,7 +5,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { performance } from 'node:perf_hooks';
 
-import { adaptTextForSpeech } from '../lib/ttsPrompts';
+import { adaptTextForSpeech } from '../lib/ttsPrompts.ts';
 
 const DEFAULT_TEXT = 'Hello from local Pocket TTS. The Python worker is loaded and speaking.';
 const OUTPUT_PATH = process.env.LOCAL_TTS_OUTPUT ?? path.join('tmp', 'local-tts-smoke.wav');

@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-import { isProjectSlug, type ProjectSlug } from '@/lib/projectCatalog';
-import type { Fact, FactCategory } from '@/lib/factTypes';
+import { isProjectSlug, type ProjectSlug } from './projectCatalog.ts';
+import type { Fact, FactCategory } from './factTypes.ts';
 
 const FACT_CATEGORIES: readonly FactCategory[] = ['core', 'projects', 'resume', 'site', 'personal'] as const;
 const FACT_CATEGORY_SET = new Set<string>(FACT_CATEGORIES);

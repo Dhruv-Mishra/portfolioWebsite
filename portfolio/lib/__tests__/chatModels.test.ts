@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_MODELS,
   DEFAULT_CHAT_MODEL_ID,
-  ON_DEVICE_CHAT_ENABLED,
   SELECTABLE_CHAT_MODELS,
   getChatModel,
-  isBrowserChatModelId,
   isChatModelId,
   isLocalChatModelId,
   isSelectableChatModelId,
@@ -22,7 +20,7 @@ describe('chat model catalog', () => {
       supportsImages: true,
       isRecommended: true,
     });
-    expect(CHAT_MODELS).toHaveLength(8);
+    expect(CHAT_MODELS).toHaveLength(7);
     expect(CHAT_MODELS.map((model) => model.upstreamModel)).toEqual([
       'qwen/qwen3.8-27b',
       'minimaxai/minimax-m3.1-flash',
@@ -31,7 +29,6 @@ describe('chat model catalog', () => {
       'Qwen3.5-4B',
       'LFM3-1.7B',
       'LFM3-Omni-2B',
-      'daveycodez/LFM3-1.7B-Web',
     ]);
     expect(getChatModel('lfm3-1.7b-local')).toEqual({
       id: 'lfm3-1.7b-local',
@@ -66,25 +63,16 @@ describe('chat model catalog', () => {
     expect(isLocalChatModelId('qwen-3.8-27b')).toBe(false);
   });
 
-  it('rejects unknown client model identifiers', () => {
+  it('rejects unknown client model identifiers and falls back to the default pref', () => {
     expect(isChatModelId('llama-3.1-8b-instant')).toBe(false);
     expect(isChatModelId('diffusiongemma-26b')).toBe(false);
+    expect(isChatModelId('on-device')).toBe(false);
+    expect(isSelectableChatModelId('on-device')).toBe(false);
+    expect(SELECTABLE_CHAT_MODELS).toEqual(CHAT_MODELS);
+    expect(readChatModelPref('on-device')).toBe(DEFAULT_CHAT_MODEL_ID);
     expect(isChatModelId('qwen-3.8-27b')).toBe(true);
     expect(isChatModelId('lfm3-1.7b-local')).toBe(true);
     expect(isChatModelId('qwen-3.5-4b-local')).toBe(true);
-  });
-
-  it('marks only the on-device model as browser-run', () => {
-    expect(CHAT_MODELS.filter((model) => isBrowserChatModelId(model.id)).map((model) => model.id)).toEqual(['on-device']);
-    expect(isBrowserChatModelId('qwen-3.8-27b')).toBe(false);
-    expect(isBrowserChatModelId('unknown')).toBe(false);
-  });
-
-  it('keeps the on-device model unselectable while the feature is off', () => {
-    expect(ON_DEVICE_CHAT_ENABLED).toBe(false);
-    expect(SELECTABLE_CHAT_MODELS.map((model) => model.id)).not.toContain('on-device');
-    expect(isSelectableChatModelId('on-device')).toBe(false);
-    expect(readChatModelPref('on-device')).toBe(DEFAULT_CHAT_MODEL_ID);
   });
 
   it('declares picker capabilities explicitly for every model', () => {
@@ -96,7 +84,6 @@ describe('chat model catalog', () => {
       'qwen-3.5-4b-local': ['fast'],
       'lfm3-1.7b-local': ['fast'],
       'lfm3-omni-local': ['image', 'slow'],
-      'on-device': ['slow'],
     });
   });
 
@@ -119,7 +106,6 @@ describe('chat model catalog', () => {
       'qwen-3.5-4b-local': null,
       'lfm3-1.7b-local': null,
       'lfm3-omni-local': 'image-first',
-      'on-device': null,
     });
     for (const model of CHAT_MODELS) {
       expect(model.capabilities.some((capability) => capability === 'image')).toBe(model.supportsImages);

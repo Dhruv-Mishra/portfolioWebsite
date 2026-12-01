@@ -5,7 +5,6 @@ import {
   CHAT_MODELS,
   DEFAULT_CHAT_MODEL_ID,
   getChatModel,
-  isBrowserChatModelId,
   isLocalChatModelId,
   type ChatImageInputOrder,
   type ChatModelId,
@@ -217,23 +216,15 @@ export function getChatProviders(selectedModelId: ChatModelId = DEFAULT_CHAT_MOD
     return toChatProviders([getLocalAgentProvider(selectedModelId)]);
   }
 
-  if (isBrowserChatModelId(selectedModelId)) {
-    return toChatProviders([]);
-  }
-
   return toChatProviders([getNvidiaProvider(selectedModelId)]);
 }
 
 export function getChatModelRuntimeCatalog(): ChatModelRuntimeCatalog {
-  const models: ChatModelRuntimeStatus[] = CHAT_MODELS.flatMap((model) => (
-    model.provider === 'browser'
-      ? []
-      : [{
-          id: model.id,
-          provider: model.provider,
-          available: getChatProviders(model.id).primary !== null,
-        }]
-  ));
+  const models: ChatModelRuntimeStatus[] = CHAT_MODELS.map((model) => ({
+    id: model.id,
+    provider: model.provider,
+    available: getChatProviders(model.id).primary !== null,
+  }));
   const configuredProviders = new Set<ChatModelRuntimeStatus['provider']>();
   const deploymentCanaryModelIds = models.flatMap((model) => {
     if (!model.available || configuredProviders.has(model.provider)) {

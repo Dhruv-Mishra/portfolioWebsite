@@ -128,73 +128,200 @@
 }
 .pol:nth-child(4n + 4) .pol-frame::after { --crease-angle: 136deg; --crease-corner: 0 0; }
 
-[data-category="work"] { --pol-a: #3a6ea3; --pol-b: #12263f; }
-[data-category="internship"] { --pol-a: #2e8a8f; --pol-b: #0f3437; }
-[data-category="research"] { --pol-a: #7558aa; --pol-b: #261a42; }
-[data-category="education"] { --pol-a: #468658; --pol-b: #16301d; }
-[data-category="achievement"] { --pol-a: #c27833; --pol-b: #45210c; }
+[data-category="work"] { --pol-a: #1b3454; --pol-b: #132640; }
+[data-category="internship"] { --pol-a: #163739; --pol-b: #10282a; }
+[data-category="research"] { --pol-a: #342449; --pol-b: #231834; }
+[data-category="education"] { --pol-a: #1e3d2b; --pol-b: #142a1d; }
+[data-category="achievement"] { --pol-a: #5c3a1d; --pol-b: #3b2310; }
 
-/* The print: a lit backdrop with out-of-focus lights, film grain and a vignette. Its layers share one grid cell. */
+/* The print: tactile archival material surfaces per category, sharing one grid cell. */
 .pol-picture {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-areas: "print";
   aspect-ratio: 1;
-  color: #fff;
-  background-image:
-    var(--tex-paper),
-    radial-gradient(circle at 82% 12%, rgb(255 206 140 / .5), transparent 38%),
-    radial-gradient(circle at 16% 80%, rgb(255 255 255 / .2) 0 3%, transparent 10%),
-    radial-gradient(circle at 28% 18%, rgb(255 255 255 / .14) 0 2%, transparent 7%),
-    radial-gradient(circle at 76% 70%, rgb(255 255 255 / .12) 0 4%, transparent 12%),
-    linear-gradient(165deg, var(--pol-a), var(--pol-b));
-  background-size: 200px 200px, auto, auto, auto, auto, auto;
-  background-blend-mode: soft-light, normal, normal, normal, normal, normal;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3), inset 0 0 2.25rem rgb(0 0 0 / .5);
+  color: #f8f5ec;
+  background-color: var(--pol-b);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .35),
+    inset 0 0 1.75rem rgb(0 0 0 / .42);
 }
 .pol-picture > * { grid-area: print; }
+
+/* Work: architectural cyanotype / blueprint contact print with crisp hairlines. */
+[data-category="work"] .pol-picture {
+  background-image:
+    radial-gradient(125% 115% at 50% 45%, transparent 52%, rgb(7 15 28 / .38)),
+    repeating-linear-gradient(90deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(0deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
+    linear-gradient(160deg, rgb(255 255 255 / .08), transparent 45%, rgb(0 0 0 / .16)),
+    var(--tex-paper),
+    linear-gradient(160deg, var(--pol-a), var(--pol-b));
+  background-size: 100% 100%, auto, auto, 100% 100%, 240px 240px, 100% 100%;
+  background-blend-mode: normal, normal, normal, soft-light, soft-light, normal;
+}
+
+/* Internship: studio slate / blackboard study with chalk grain and faint margin rule. */
+[data-category="internship"] .pol-picture {
+  background-image:
+    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(4 16 17 / .4)),
+    linear-gradient(90deg, transparent 13%, rgb(224 242 239 / .18) 13% calc(13% + 1px), transparent calc(13% + 1px)),
+    var(--tex-smudge),
+    var(--tex-slate),
+    linear-gradient(160deg, var(--pol-a), var(--pol-b));
+  background-size: 100% 100%, 100% 100%, 360px 360px, 280px 280px, 100% 100%;
+  background-blend-mode: normal, normal, normal, soft-light, normal;
+}
+[data-category="internship"] .pol-picture::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tex-chalk) 0 0 / 160px;
+  opacity: .08;
+  pointer-events: none;
+}
+
+/* Research: archival linen lab notebook print with ruled lines and faint foxing. */
+[data-category="research"] .pol-picture {
+  background-image:
+    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(14 8 24 / .42)),
+    var(--tex-foxing),
+    repeating-linear-gradient(0deg, transparent 0 19px, rgb(236 226 248 / .1) 19px 20px),
+    var(--tex-canvas),
+    linear-gradient(160deg, var(--pol-a), var(--pol-b));
+  background-size: 100% 100%, 280px 280px, 100% 100%, 220px 220px, 100% 100%;
+  background-blend-mode: normal, normal, normal, overlay, normal;
+}
+
+/* Education: cloth-bound sage/forest ledger print with subtle dot-grid. */
+[data-category="education"] .pol-picture {
+  background-image:
+    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(6 18 11 / .4)),
+    radial-gradient(circle, rgb(224 242 228 / .2) 1px, transparent 1.25px),
+    var(--tex-canvas),
+    var(--tex-paper),
+    linear-gradient(160deg, var(--pol-a), var(--pol-b));
+  background-size: 100% 100%, 18px 18px, 220px 220px, 240px 240px, 100% 100%;
+  background-blend-mode: normal, normal, soft-light, soft-light, normal;
+}
+
+/* Achievement: corrugated kraft / warm umber studio print with faint ruled accents. */
+[data-category="achievement"] .pol-picture {
+  background-image:
+    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(24 12 4 / .42)),
+    linear-gradient(
+      0deg,
+      transparent 10%,
+      rgb(246 232 208 / .14) 10% calc(10% + 1px),
+      transparent calc(10% + 1px) 90%,
+      rgb(246 232 208 / .14) 90% calc(90% + 1px),
+      transparent calc(90% + 1px)
+    ),
+    var(--tex-paper),
+    linear-gradient(160deg, rgb(92 58 29 / .84), rgb(59 35 16 / .9)),
+    var(--tex-cardboard);
+  background-size: 100% 100%, 100% 100%, 220px 220px, 100% 100%, 260px 260px;
+  background-blend-mode: normal, normal, soft-light, multiply, normal;
+}
+
 .pol-scene {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: .5rem;
-  padding: 10% 9% 14%;
+  gap: .55rem;
+  padding: 11% 9% 16%;
   text-align: center;
 }
+
+/* Tactile matte paper sticker / archival emblem held with a tiny masking-tape tab. */
 .pol-logo {
+  position: relative;
   display: grid;
   width: 36%;
   aspect-ratio: 1;
   place-items: center;
-  border-radius: 20%;
-  background: #fbfaf6;
+  border: 1px solid rgb(45 42 46 / .18);
+  border-radius: 3px 6px 4px 5px;
+  background-color: #f6f1e4;
+  background-image:
+    linear-gradient(155deg, rgb(255 255 255 / .45), transparent 50%, rgb(0 0 0 / .08)),
+    var(--tex-paper);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: soft-light, soft-light;
   color: #3b3328;
-  box-shadow: 0 6px 14px rgb(0 0 0 / .4), inset 0 -2px 0 rgb(0 0 0 / .08);
+  rotate: -2deg;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .5),
+    0 2px 3px rgb(0 0 0 / .35),
+    0 6px 10px -4px rgb(0 0 0 / .4);
 }
-.pol-logo > * { width: 60%; height: 60%; }
+.pol:nth-child(even) .pol-logo { rotate: 1.5deg; }
+.pol-logo::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 52%;
+  height: 11px;
+  translate: -50% 0;
+  rotate: 2.5deg;
+  border-radius: 1px;
+  background: rgb(236 224 192 / .72);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / .28),
+    0 1px 2px rgb(0 0 0 / .22);
+  pointer-events: none;
+}
+.pol:nth-child(even) .pol-logo::before { rotate: -2deg; }
+html:not([data-pref-tape="on"]) .pol-logo::before { display: none; }
+.pol-logo > * { width: 62%; height: 62%; object-fit: contain; }
+
 .pol-title {
+  color: #f8f5ec;
   font-size: var(--t-body);
   line-height: 1.15;
-  text-shadow: 0 1px 2px rgb(0 0 0 / .65);
+  text-shadow: 0 1px 3px rgb(0 0 0 / .55);
   text-wrap: balance;
 }
 .pol-open { color: inherit; text-align: inherit; outline: none; }
 .pol-open::after { content: ""; position: absolute; z-index: 2; inset: 0; }
-/* The orange date imprint of an old film camera. */
+
+/* Inked rubber stamp pressed onto the bottom-right corner of the print. */
 .pol-stamp {
+  position: relative;
+  z-index: 1;
   align-self: end;
   justify-self: end;
-  margin: 0 7% 6% 0;
-  color: #ffa24a;
+  margin: 0 6% 5.5% 0;
+  padding: .125rem .375rem;
+  border: 1px solid rgb(246 241 228 / .45);
+  border-radius: 2px;
+  background: rgb(0 0 0 / .14);
+  color: rgb(246 241 228 / .82);
   font-size: .625rem;
+  line-height: 1.1;
   letter-spacing: .08em;
   text-transform: uppercase;
-  text-shadow: 0 0 4px rgb(255 120 20 / .7);
-  opacity: .9;
+  rotate: -3deg;
+}
+
+/* Lite devices: drop heavy blend modes and gray-50 texture layers while keeping full contrast. */
+html[data-lite] .pol-picture {
+  background-image: linear-gradient(160deg, var(--pol-a), var(--pol-b));
+  background-blend-mode: normal;
+}
+html[data-lite] [data-category="internship"] .pol-picture::before { display: none; }
+html[data-lite] .pol-logo {
+  background-image: none;
+  background-blend-mode: normal;
 }
 /* An instant print starts a milky grey and develops. */
 .pol-develop {
-  z-index: 1;
+  z-index: 2;
   background: linear-gradient(160deg, #77736a, #938d82);
   opacity: 0;
   pointer-events: none;
@@ -336,9 +463,11 @@ html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
   background-color: var(--c-polaroid);
   color: var(--c-polaroid-ink);
 }
-.pol-sheet .pol-picture { aspect-ratio: 16 / 7; }
-.pol-sheet .pol-logo { width: auto; height: 38%; }
+.pol-sheet .pol-picture { aspect-ratio: 16 / 7; min-height: 11.5rem; }
+.pol-sheet .pol-scene { gap: .625rem; padding: 1.25rem 1.5rem 2.25rem; }
+.pol-sheet .pol-logo { width: 3.5rem; height: 3.5rem; }
 .pol-sheet .pol-title { font-size: var(--t-h3); }
+.pol-sheet .pol-stamp { margin: 0 .875rem .75rem 0; }
 .pol-sheet-body { padding: 1rem .5rem 0; font-size: var(--t-body); line-height: var(--lh-lead); }
 .pol-sheet-when { color: var(--marker, #22306a); font-size: var(--t-lead); rotate: -1deg; }
 .pol-sheet-where { margin-top: .25rem; opacity: .75; }
@@ -359,6 +488,8 @@ html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
 
 @media (min-width: 768px) {
   .pol-sheet { padding: 1.125rem 1.125rem 2rem; }
+  .pol-sheet .pol-scene { gap: .75rem; padding: 1.5rem 2rem 2.5rem; }
+  .pol-sheet .pol-logo { width: 4.5rem; height: 4.5rem; }
   .pol-sheet .pol-title { font-size: var(--t-h2); }
   .pol-sheet-body { padding: 1.25rem 1.25rem 0; font-size: var(--t-body-md); }
 }

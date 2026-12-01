@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { CHORD_ROUTE_MAP, CHORD_WINDOW_MS } from '@/lib/keybindings';
 import { FINE_POINTER_QUERY } from '@/hooks/useMediaQuery';
@@ -28,17 +28,26 @@ interface UseGlobalHotkeysArgs {
   toggleTheme: () => void;
   /** When false, the hook is a no-op (e.g. SSR / disabled state) */
   enabled?: boolean;
+  /** Allow `?` on touch-primary devices once a hardware keyboard has been detected */
+  allowShortcutsOnTouch?: boolean;
+  /** Start with the `g` chord already armed (when a hybrid device's first key was `g`) */
+  initialChordArmed?: boolean;
+}
+
+export interface UseGlobalHotkeysResult {
+  /** True during the `g <letter>` chord window */
+  chordActive: boolean;
 }
 
 /**
  * Global single-listener hotkey handler. Recognized bindings:
- *   `?`              — open shortcuts overlay (suppressed on no-hover devices)
+ *   `?`              — open shortcuts overlay (suppressed on touch-only devices unless a keyboard was detected)
  *   `t`              — toggle theme
  *   `g <letter>`     — chord-navigate to a route (expires after 1.2s)
  *
  * A single `window.keydown` listener is mounted — all branching happens in the
  * handler so that (a) we don't stack up listeners and (b) chord state is
- * encapsulated via a ref.
+ * synchronized with `chordActive` for the corner chit.
  *
  * The handler bails out if the user is typing in an input/textarea/contentEditable.
  */
@@ -47,38 +56,48 @@ export function useGlobalHotkeys({
   openShortcuts,
   toggleTheme,
   enabled = true,
-}: UseGlobalHotkeysArgs): void {
+  allowShortcutsOnTouch = false,
+  initialChordArmed = false,
+}: UseGlobalHotkeysArgs): UseGlobalHotkeysResult {
+  const [chordActive, setChordActive] = useState(initialChordArmed);
+  const chordArmedRef = useRef(initialChordArmed);
+  const chordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const navigateTo = useEffectEvent((target: string) => {
     router.push(target);
   });
   const showShortcuts = useEffectEvent(() => openShortcuts());
   const changeTheme = useEffectEvent(() => toggleTheme());
 
+  const disarmChord = useCallback(() => {
+    chordArmedRef.current = false;
+    if (chordTimerRef.current) {
+      clearTimeout(chordTimerRef.current);
+      chordTimerRef.current = null;
+    }
+    setChordActive(false);
+  }, []);
+
+  const armChord = useCallback(() => {
+    chordArmedRef.current = true;
+    setChordActive(true);
+    if (chordTimerRef.current) clearTimeout(chordTimerRef.current);
+    chordTimerRef.current = setTimeout(disarmChord, CHORD_WINDOW_MS);
+  }, [disarmChord]);
+
   useEffect(() => {
     if (!enabled) return;
     if (typeof window === 'undefined') return;
 
+    // If mounted with an already-armed chord (hybrid device pressed `g` first), start its expiry timer.
+    if (chordArmedRef.current && !chordTimerRef.current) {
+      chordTimerRef.current = setTimeout(disarmChord, CHORD_WINDOW_MS);
+    }
+
     // Probe pointer capability — `?` is a power-user shortcut and is suppressed
-    // on touch-only devices (no hardware keyboard). Chord nav is left enabled
-    // because external keyboards still send `g`, even on hybrid devices.
+    // on touch-only devices unless a hardware keyboard was detected. Chord nav
+    // is left enabled because external keyboards still send `g`, even on hybrid devices.
     const hoverMql = window.matchMedia(FINE_POINTER_QUERY);
-
-    let chordArmed = false;
-    let chordTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const disarmChord = () => {
-      chordArmed = false;
-      if (chordTimer) {
-        clearTimeout(chordTimer);
-        chordTimer = null;
-      }
-    };
-
-    const armChord = () => {
-      chordArmed = true;
-      if (chordTimer) clearTimeout(chordTimer);
-      chordTimer = setTimeout(disarmChord, CHORD_WINDOW_MS);
-    };
 
     const handler = (e: KeyboardEvent) => {
       // Never hijack when the user is typing somewhere.
@@ -97,7 +116,7 @@ export function useGlobalHotkeys({
       const key = e.key;
 
       // ── Chord continuation: `g` was pressed, now look for letter ──
-      if (chordArmed) {
+      if (chordArmedRef.current) {
         const target = CHORD_ROUTE_MAP[key.toLowerCase()];
         disarmChord();
         if (target) {
@@ -112,7 +131,7 @@ export function useGlobalHotkeys({
 
       // ── `?` → show shortcuts (requires shift in most layouts) ──
       if (key === '?') {
-        if (!hoverMql.matches) return; // suppressed on touch-only devices
+        if (!hoverMql.matches && !allowShortcutsOnTouch) return;
         e.preventDefault();
         showShortcuts();
         return;
@@ -135,7 +154,13 @@ export function useGlobalHotkeys({
     window.addEventListener('keydown', handler);
     return () => {
       window.removeEventListener('keydown', handler);
-      disarmChord();
+      chordArmedRef.current = false;
+      if (chordTimerRef.current) {
+        clearTimeout(chordTimerRef.current);
+        chordTimerRef.current = null;
+      }
     };
-  }, [enabled]);
+  }, [enabled, allowShortcutsOnTouch, armChord, disarmChord]);
+
+  return { chordActive: enabled && chordActive };
 }

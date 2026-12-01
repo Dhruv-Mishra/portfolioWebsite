@@ -11,7 +11,7 @@ import { Analytics } from "@/components/Analytics";
 import DeferredEnhancements from "@/components/DeferredEnhancements";
 import EagerEnhancements from "@/components/EagerEnhancements";
 import { PERSONAL_LINKS, SITE } from "@/lib/links";
-import { DEFAULT_SURFACE_TEXTURES, LOOK_BOOT_SNIPPET, TEXTURE_PRELOAD_SNIPPET } from "@/lib/lookBoot";
+import { AVIF_TEXTURES, DEFAULT_SURFACE_TEXTURES, LOOK_BOOT_SNIPPET, TEXTURE_PRELOAD_SNIPPET, texturePreloadHref } from "@/lib/lookBoot";
 import { OG_IMAGE, SITE_DESCRIPTION } from "@/lib/pageMetadata";
 import "./globals.css";
 import "./look.css";
@@ -148,7 +148,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  for (const name of DEFAULT_SURFACE_TEXTURES) preload(`/resources/textures/${name}.webp`, { as: "image", fetchPriority: "high" });
+  for (const name of DEFAULT_SURFACE_TEXTURES) {
+    const isAvif = AVIF_TEXTURES.has(name);
+    preload(texturePreloadHref(name), { as: "image", fetchPriority: "high", ...(isAvif ? { type: "image/avif" } : {}) });
+  }
   return (
     <html lang="en" className={`${patrickHand.variable} ${firaCode.variable} ${atkinson.variable}`} suppressHydrationWarning>
       <head>

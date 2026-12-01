@@ -18,7 +18,7 @@ import {
   getChatModelPref,
 } from '@/lib/chatModelPref';
 import { markChatModelFacingIssues, refreshChatModelStatus } from '@/lib/chatModelStatus';
-import { isBrowserChatModelId, isLocalChatModelId } from '@/lib/chatModels';
+import { isLocalChatModelId } from '@/lib/chatModels';
 import { CHAT_STREAM_CONTENT_TYPE } from '@/lib/chatTransport';
 import { readChatStream } from '@/lib/chatStream';
 import type { ChatImageAttachment } from '@/lib/chatImageCompression';
@@ -441,11 +441,6 @@ export function useStickyChat(): UseStickyChat {
       (m) => m.id !== 'welcome' && !m.oracleEmitted,
     );
     if (currentMessages.length === 0) return;
-    // On-device chats stay local; server suggestions would send the conversation upstream.
-    if (isBrowserChatModelId(getChatModelPref())) {
-      setSuggestions([]);
-      return;
-    }
 
     // Abort any in-flight suggestion request to prevent stale results / leaks
     suggestionsAbortRef.current?.abort('superseded');
@@ -922,86 +917,76 @@ export function useStickyChat(): UseStickyChat {
       ];
 
       let data: { reply?: unknown; action?: unknown; signature?: unknown; degraded?: unknown };
-      if (isBrowserChatModelId(requestedModelId)) {
-        const { generateBrowserChatReply } = await import('@/lib/browserChatClient');
-        const reply = await generateBrowserChatReply(
-          conversationMessages.map(({ role, content }) => ({ role, content })),
-          controller.signal,
-        );
-        clearFillerTimers();
-        data = { reply };
-      } else {
-        timeoutId = setTimeout(() => {
-          controller.abort('timeout');
-        }, CHAT_CONFIG.responseTimeoutMs);
+      timeoutId = setTimeout(() => {
+        controller.abort('timeout');
+      }, CHAT_CONFIG.responseTimeoutMs);
 
-        const response = await fetch(CHAT_RESPONSE_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: conversationMessages,
-            model: requestedModelId,
-            stream: true,
-            ...(image ? { image: { dataUrl: image.dataUrl } } : {}),
-          }),
-          signal: controller.signal,
-        });
+      const response = await fetch(CHAT_RESPONSE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: conversationMessages,
+          model: requestedModelId,
+          stream: true,
+          ...(image ? { image: { dataUrl: image.dataUrl } } : {}),
+        }),
+        signal: controller.signal,
+      });
 
-        if (abortControllerRef.current !== controller) return;
-        const streamBody = response.ok && (response.headers.get('Content-Type') ?? '').includes(CHAT_STREAM_CONTENT_TYPE)
-          ? response.body
-          : null;
-        // Streamed replies keep the filler notes until the first words arrive.
-        if (!streamBody) clearFillerTimers();
-        if (
-          response.headers.get('X-Chat-Fallback') === 'localStatic'
-          && response.headers.get('X-Chat-Fallback-Reason') !== 'provider-busy'
-        ) {
-          markChatModelFacingIssues(requestedModelId);
-        }
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-          if (isRecoverableServerFailure(response.status)) {
-            setError(null);
-            showFallbackReply();
-            return;
-          }
-
-          throw new Error(errorData.error || `Error (${response.status})`);
-        }
-
-        if (streamBody) {
-          let frame: number | null = null;
-          const flushStreamedText = () => {
-            frame = null;
-            const text = streamedText;
-            setMessages(prev =>
-              prev.map(m =>
-                m.id === assistantId ? { ...m, content: text, isFiller: false, isStreaming: true } : m
-              )
-            );
-          };
-          try {
-            const payload = await readChatStream(streamBody, (delta) => {
-              if (abortControllerRef.current !== controller) return;
-              if (!streamedText) clearFillerTimers();
-              streamedText += delta;
-              frame ??= requestAnimationFrame(flushStreamedText);
-            });
-            data = payload;
-            if (payload.degraded === true && payload.fallbackReason !== 'provider-busy') {
-              markChatModelFacingIssues(requestedModelId);
-            }
-          } finally {
-            if (frame !== null) cancelAnimationFrame(frame);
-            clearFillerTimers();
-          }
-        } else {
-          data = await response.json();
-        }
-        clearTimeout(timeoutId);
+      if (abortControllerRef.current !== controller) return;
+      const streamBody = response.ok && (response.headers.get('Content-Type') ?? '').includes(CHAT_STREAM_CONTENT_TYPE)
+        ? response.body
+        : null;
+      // Streamed replies keep the filler notes until the first words arrive.
+      if (!streamBody) clearFillerTimers();
+      if (
+        response.headers.get('X-Chat-Fallback') === 'localStatic'
+        && response.headers.get('X-Chat-Fallback-Reason') !== 'provider-busy'
+      ) {
+        markChatModelFacingIssues(requestedModelId);
       }
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        if (isRecoverableServerFailure(response.status)) {
+          setError(null);
+          showFallbackReply();
+          return;
+        }
+
+        throw new Error(errorData.error || `Error (${response.status})`);
+      }
+
+      if (streamBody) {
+        let frame: number | null = null;
+        const flushStreamedText = () => {
+          frame = null;
+          const text = streamedText;
+          setMessages(prev =>
+            prev.map(m =>
+              m.id === assistantId ? { ...m, content: text, isFiller: false, isStreaming: true } : m
+            )
+          );
+        };
+        try {
+          const payload = await readChatStream(streamBody, (delta) => {
+            if (abortControllerRef.current !== controller) return;
+            if (!streamedText) clearFillerTimers();
+            streamedText += delta;
+            frame ??= requestAnimationFrame(flushStreamedText);
+          });
+          data = payload;
+          if (payload.degraded === true && payload.fallbackReason !== 'provider-busy') {
+            markChatModelFacingIssues(requestedModelId);
+          }
+        } finally {
+          if (frame !== null) cancelAnimationFrame(frame);
+          clearFillerTimers();
+        }
+      } else {
+        data = await response.json();
+      }
+      clearTimeout(timeoutId);
       if (abortControllerRef.current !== controller) return;
       const rawReply = typeof data.reply === 'string' ? data.reply : '';
       const safeReply = sanitizeAssistantReplyText(rawReply);
@@ -1061,9 +1046,7 @@ export function useStickyChat(): UseStickyChat {
         return;
       }
 
-      if (isBrowserChatModelId(requestedModelId)) {
-        markChatModelFacingIssues(requestedModelId);
-      } else if (isRecoverableClientFailure(err)) {
+      if (isRecoverableClientFailure(err)) {
         setError(null);
         showFallbackReply();
         return;

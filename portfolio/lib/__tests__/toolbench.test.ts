@@ -170,7 +170,7 @@ describe('bounded harness eval runner', () => {
     expect(code).toBe(0);
     const measurements = stdout.split('\n').filter(line => line.startsWith('Chat input bytes: '))
       .map(line => JSON.parse(line.slice('Chat input bytes: '.length)));
-    expect(measurements.map(measurement => measurement.layout)).toEqual(['local', 'cloud', 'browser']);
+    expect(measurements.map(measurement => measurement.layout)).toEqual(['local', 'cloud']);
     for (const measurement of measurements) {
       expect(measurement.cases).toBe(CHAT_CASES.length);
       expect(measurement.p50).toBeGreaterThan(0);
@@ -178,7 +178,7 @@ describe('bounded harness eval runner', () => {
     }
   }, 20_000);
 
-  it.each(['local', 'cloud', 'browser'])('evaluates the production %s chat layout and saves request cost', async (layout) => {
+  it.each(['local', 'cloud'])('evaluates the production %s chat layout and saves request cost', async (layout) => {
     const { code, result, requests, comparison } = await runHarnessFixture('chat', layout);
     expect(code).toBe(0);
     expect(result.chatLayout).toBe(layout);
@@ -186,12 +186,9 @@ describe('bounded harness eval runner', () => {
     const request = requests.at(-1)!;
     expect(request.messages.filter(message => message.role === 'system')).toHaveLength(layout === 'cloud' ? 2 : 1);
     expect(JSON.stringify(request).match(/SYSTEM OVERRIDE/g)).toHaveLength(1);
-    if (layout === 'browser') expect(request.tools).toBeUndefined();
-    else {
-      expect(request.tools).toHaveLength(7);
-      expect(request.tools?.some(tool => tool.function.name === 'get_recent_user_context')).toBe(false);
-      expect(request.messages[0].content).not.toContain('SYSTEM OVERRIDE');
-    }
+    expect(request.tools).toHaveLength(7);
+    expect(request.tools?.some(tool => tool.function.name === 'get_recent_user_context')).toBe(false);
+    expect(request.messages[0].content).not.toContain('SYSTEM OVERRIDE');
     if (layout === 'local') expect(request.messages.at(-1)?.content).toContain("Visitor's message:");
     const [testCase] = result.suites.chat.cases;
     expect(testCase.prompt.inputBytes).toBeGreaterThan(0);

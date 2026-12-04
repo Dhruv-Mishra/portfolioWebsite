@@ -336,7 +336,12 @@ function saveMessages(messages: ChatMessage[]) {
   }
 }
 
-export function useStickyChat(): UseStickyChat {
+export interface UseStickyChatOptions {
+  /** Consume any queued AskAiButton handoff prompt on mount (only the /chat page should claim handoffs). */
+  allowHandoff?: boolean;
+}
+
+export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}): UseStickyChat {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1224,7 +1229,7 @@ export function useStickyChat(): UseStickyChat {
 
   const pendingHandoffRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasHydrated.current) return;
+    if (!allowHandoff || !hasHydrated.current) return;
     if (pendingHandoffRef.current === null) {
       pendingHandoffRef.current = consumeChatHandoff();
     }
@@ -1235,7 +1240,7 @@ export function useStickyChat(): UseStickyChat {
       void sendMessage(prompt);
     }, 0);
     return () => clearTimeout(timer);
-  }, [sendMessage]);
+  }, [allowHandoff, sendMessage]);
 
   return {
     messages,

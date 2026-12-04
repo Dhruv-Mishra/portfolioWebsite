@@ -7,7 +7,110 @@
 .chat-head { flex-shrink: 0; padding: .5rem 0 .25rem; text-align: center; }
 /* The tilt is a transform so disco's wiggle (which animates `rotate`) keeps it. */
 .chat-title { display: inline-block; color: var(--c-heading); font-size: 1.5rem; line-height: var(--lh-snug); transform: rotate(-2deg); }
-.chat-sub { display: none; margin-top: .375rem; color: var(--c-ink-muted); font-size: var(--t-lead-md); }
+.chat-sub { display: none; color: var(--c-ink-muted); font-size: var(--t-lead-md); }
+
+/* "Hear Dhruv" toggle pill — works cleanly on both the /chat header and the homepage desk widget. */
+.chat-hear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2.25rem;
+  padding: 0 .75rem;
+  border: 1.5px dashed color-mix(in srgb, var(--c-ink) 36%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--c-paper) 72%, transparent);
+  color: var(--c-ink);
+  font-family: var(--font-hand);
+  font-size: .875rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-quick), color var(--dur-quick), border-color var(--dur-quick), scale var(--dur-micro);
+}
+.chat-hear-btn:hover {
+  border-style: solid;
+  background-color: color-mix(in srgb, var(--c-ink) 10%, var(--c-paper));
+}
+.chat-hear-btn:active { scale: .96; }
+.chat-hear-btn[data-active="true"] {
+  border-style: solid;
+  border-color: var(--c-heading);
+  background-color: var(--c-heading);
+  color: var(--c-paper);
+}
+.chat-hear-btn[data-active="true"]:hover {
+  opacity: .92;
+}
+
+.chat-home-expand {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--c-ink-muted);
+  transition: color var(--dur-quick), background-color var(--dur-quick);
+}
+.chat-home-expand:hover {
+  color: var(--c-heading);
+  background-color: color-mix(in srgb, var(--c-ink) 10%, transparent);
+}
+
+/* Compact desk proportions for the homepage embedded widget. */
+.chat-shell[data-variant="home"] .chat-thread {
+  gap: 1.125rem;
+  padding: .875rem .75rem calc(var(--chat-composer-height, 0px) + 1.125rem);
+}
+.chat-shell[data-variant="home"] .chat-slot {
+  max-width: min(88%, 30rem);
+}
+.chat-shell[data-variant="home"] .chat-note {
+  font-size: .95rem;
+}
+.chat-shell[data-variant="home"] .chat-note[data-from="ai"] {
+  --rule: 1.5rem;
+  --head: 2.125rem;
+  padding: 0 .875rem .125rem 1rem;
+}
+.chat-shell[data-variant="home"] .chat-note[data-from="user"] {
+  padding: .625rem .875rem .125rem;
+  line-height: 1.5rem;
+}
+.chat-shell[data-variant="home"] .chat-chips {
+  gap: .5rem .45rem;
+  justify-content: flex-start;
+}
+.chat-shell[data-variant="home"] .chat-chip {
+  min-height: 2.35rem;
+  padding: .3rem .65rem .375rem;
+  font-size: .85rem;
+}
+.chat-shell[data-variant="home"] .chat-chip[data-kind="action"] {
+  padding-left: 1.4rem;
+}
+.chat-shell[data-variant="home"] .chat-composer {
+  padding: 0 .75rem .625rem;
+}
+.chat-shell[data-variant="home"] .chat-dock > .chat-pad {
+  padding: .2rem .5rem .1rem;
+}
+.chat-shell[data-variant="home"] .chat-input,
+.chat-shell[data-variant="home"] .chat-placeholder {
+  font-size: .975rem;
+  line-height: 1.45rem;
+}
+@media (min-width: 768px) {
+  .chat-shell[data-variant="home"] .chat-thread {
+    gap: 1.25rem;
+    padding-inline: 1.125rem;
+  }
+  .chat-shell[data-variant="home"] .chat-note {
+    font-size: 1rem;
+  }
+  .chat-shell[data-variant="home"] .chat-composer {
+    padding: 0 1.125rem .75rem;
+  }
+}
 
 @media (min-width: 768px) {
   .chat-head { padding: 2.5rem 0 .25rem; }

@@ -160,3 +160,68 @@ html:not([data-notes="sticky"]) .clipboard::after { background: color-mix(in srg
     transform: scaleX(1);
   }
 }
+
+/* Home chat widget: recessed sketchbook desk tray matching every surface, chalkboard, paper stock and disco. */
+.chat-home-wrap {
+  contain: layout style;
+}
+
+.chat-home-shadow {
+  background: rgb(0 0 0 / .08);
+  transform: translate(0.35rem, 0.5rem) rotate(-1.2deg);
+}
+.dark .chat-home-shadow {
+  background: rgb(0 0 0 / .32);
+}
+
+.chat-home-frame {
+  border: 2.5px solid color-mix(in srgb, var(--c-ink) 22%, transparent);
+  background-color: color-mix(in srgb, var(--c-paper) 82%, var(--c-binding-bg) 35%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 10px 24px -14px rgb(0 0 0 / .22);
+  transition: background-color 400ms, border-color 400ms;
+}
+
+.dark .chat-home-frame {
+  background-color: color-mix(in srgb, var(--c-paper) 76%, #000 24%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 16px 28px -16px rgb(0 0 0 / .6);
+}
+
+html[data-disco="on"] .chat-home-frame {
+  background-color: color-mix(in srgb, var(--c-paper) 55%, transparent);
+}
+
+.chat-home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  height: 3.25rem;
+  padding: 0 .75rem 0 1rem;
+  border-bottom: 2px dashed color-mix(in srgb, var(--c-ink) 18%, transparent);
+  background-color: color-mix(in srgb, var(--c-binding-bg) 72%, var(--c-paper));
+}
+
+.dark .chat-home-head {
+  background-color: color-mix(in srgb, var(--c-paper) 64%, #000 36%);
+}
+
+@media (min-width: 768px) {
+  .chat-home-head {
+    height: 3.5rem;
+    padding: 0 1rem 0 1.25rem;
+  }
+}
+
+.chat-home-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 65%, transparent);
+  border-radius: 55% 45% 52% 48% / 48% 56% 44% 52%;
+  color: var(--c-heading);
+  font-size: .95rem;
+  line-height: 1;
+  rotate: -7deg;
+}

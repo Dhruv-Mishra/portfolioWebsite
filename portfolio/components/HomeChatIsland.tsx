@@ -26,9 +26,9 @@ function ChatWidgetPlaceholder({
       <div className="chat-home-shadow pointer-events-none absolute inset-0" style={FRAME_STYLE} aria-hidden="true" />
       <div className="chat-home-frame relative overflow-hidden" style={FRAME_STYLE}>
         <div className="chat-home-head">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span aria-hidden="true" className="chat-home-mark font-hand font-bold">D</span>
-            <h2 id="home-chat-heading" className="truncate font-hand text-xl font-bold leading-tight text-[var(--c-heading)] md:text-2xl">
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="chat-home-mark hidden font-hand font-bold sm:inline-grid">D</span>
+            <h2 id="home-chat-heading" className="truncate font-hand text-lg font-bold leading-tight text-[var(--c-heading)] sm:text-xl md:text-2xl">
               Pass me a note
             </h2>
           </div>

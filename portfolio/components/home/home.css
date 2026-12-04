@@ -194,9 +194,9 @@ html[data-disco="on"] .chat-home-frame {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
+  gap: .5rem;
   height: 3.25rem;
-  padding: 0 .75rem 0 1rem;
+  padding: 0 .5rem 0 .875rem;
   border-bottom: 2px dashed color-mix(in srgb, var(--c-ink) 18%, transparent);
   background-color: color-mix(in srgb, var(--c-binding-bg) 72%, var(--c-paper));
 }

@@ -13,19 +13,27 @@
 .chat-hear-btn {
   display: inline-flex;
   align-items: center;
-  gap: .375rem;
-  min-height: 2.25rem;
-  padding: 0 .75rem;
+  gap: .3rem;
+  min-height: 2.15rem;
+  padding: 0 .625rem;
   border: 1.5px dashed color-mix(in srgb, var(--c-ink) 36%, transparent);
   border-radius: 999px;
   background-color: color-mix(in srgb, var(--c-paper) 72%, transparent);
   color: var(--c-ink);
   font-family: var(--font-hand);
-  font-size: .875rem;
+  font-size: .84rem;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-quick), color var(--dur-quick), border-color var(--dur-quick), scale var(--dur-micro);
+}
+@media (min-width: 640px) {
+  .chat-hear-btn {
+    gap: .375rem;
+    min-height: 2.25rem;
+    padding: 0 .75rem;
+    font-size: .875rem;
+  }
 }
 .chat-hear-btn:hover {
   border-style: solid;

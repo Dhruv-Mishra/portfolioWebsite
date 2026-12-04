@@ -38,15 +38,28 @@ export function useDialogFocus({
     if (!container) return;
 
     const originalOverflow = document.body.style.overflow;
+    const scroller = typeof document.querySelector === 'function'
+      ? document.querySelector<HTMLElement>('[data-route-scroll-container]')
+      : null;
+    const originalScrollerOverflow = scroller?.style.overflow ?? '';
     const opener = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
 
     const getFocusable = (): HTMLElement[] => Array.from(
       container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
+    ).filter((element) => {
+      if (element.hasAttribute('disabled') || element.getAttribute('aria-hidden') === 'true') return false;
+      if (typeof element.closest === 'function' && element.closest('[inert]')) return false;
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+      return true;
+    });
 
     document.body.style.overflow = 'hidden';
+    if (scroller) scroller.style.overflow = 'hidden';
     moveFocus(initialFocus === 'container' ? container : (getFocusable()[0] ?? container));
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -79,6 +92,7 @@ export function useDialogFocus({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = originalOverflow;
+      if (scroller) scroller.style.overflow = originalScrollerOverflow;
       moveFocus(opener);
     };
   }, [containerRef, isOpen, initialFocus]);

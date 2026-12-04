@@ -241,14 +241,14 @@ export default function SketchbookDoodleOverlay({ open, onClose }: SketchbookDoo
     return () => window.removeEventListener('resize', redraw);
   }, [open, strokes, redraw]);
 
-  // Escape exits doodle mode cleanly.
+  // Escape exits doodle mode cleanly when no modal/dialog is open above it.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault();
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

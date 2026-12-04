@@ -38,9 +38,9 @@
   --shadow-torn: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45)) drop-shadow(0 8px 9px rgb(0 0 0 / 0.45));
 }
 
-html.dark[data-paper-stock="blueprint"] { --note-physical: #dde8f6; }
-html.dark[data-paper-stock="kraft"] { --note-physical: #ecdcbe; }
-html.dark[data-paper-stock="sage"] { --note-physical: #dde9d7; }
+html.dark[data-paper-stock="blueprint"] { --note-physical: #dde8f6; --sheet-physical: #e6eff9; }
+html.dark[data-paper-stock="kraft"] { --note-physical: #ecdcbe; --sheet-physical: #efe3cd; }
+html.dark[data-paper-stock="sage"] { --note-physical: #dde9d7; --sheet-physical: #e5efe1; }
 
 @media (min-width: 768px) {
   :root { --c-grid-opacity: 0.2; }
@@ -48,13 +48,13 @@ html.dark[data-paper-stock="sage"] { --note-physical: #dde9d7; }
 
 /* ── Page surfaces ─────────────────────────────────────────────────────────── */
 
-html[data-surface="paper"]:not(.dark) { --c-grid-opacity: 0.07; }
-html[data-surface="canvas"]:not(.dark) { --c-grid-opacity: 0; }
-html.dark:not([data-chalkboard="slate"]) { --c-grid-opacity: 0.04; }
+html[data-surface="paper"]:not(.dark):not([data-paper-stock]) { --c-grid-opacity: 0.07; }
+html[data-surface="canvas"]:not(.dark):not([data-paper-stock]) { --c-grid-opacity: 0; }
+html.dark:not([data-chalkboard="slate"]):not([data-paper-stock]) { --c-grid-opacity: 0.04; }
 
 @media (min-width: 768px) {
-  html[data-surface="paper"]:not(.dark) { --c-grid-opacity: 0.13; }
-  html.dark:not([data-chalkboard="slate"]) { --c-grid-opacity: 0.07; }
+  html[data-surface="paper"]:not(.dark):not([data-paper-stock]) { --c-grid-opacity: 0.13; }
+  html.dark:not([data-chalkboard="slate"]):not([data-paper-stock]) { --c-grid-opacity: 0.07; }
 }
 
 /* Board and canvas colours apply to the default cream stock; the other stocks keep their own palettes. */
@@ -98,7 +98,7 @@ html[data-pref-paper="on"][data-surface="canvas"]:not(.dark) .page-surface {
   background-blend-mode: soft-light, soft-light, overlay;
 }
 
-html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]) .page-surface {
+html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]) .page-surface {
   background-image:
     var(--tex-smudge),
     radial-gradient(130% 120% at 50% 40%, transparent 50%, rgb(0 0 0 / 0.5)),
@@ -109,7 +109,7 @@ html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]) .page-surface {
 
 /* Real textures replace the synthetic noise. */
 html[data-pref-paper="on"]:not(.dark):not([data-surface="graph"]) [data-paper-grain],
-html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]) [data-paper-grain] {
+html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]) [data-paper-grain] {
   display: none;
 }
 
@@ -130,7 +130,7 @@ html[data-pref-paper="on"]:not(.dark):not([data-surface="graph"]):not([data-disc
   background-repeat: repeat-y, repeat;
   background-blend-mode: normal, soft-light;
 }
-html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-disco="on"]) .page-binding {
+html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]):not([data-disco="on"]) .page-binding {
   background: url("/resources/textures/wood-spine.webp") 0 0 / auto 100% #4a3523;
   border-right-color: rgb(0 0 0 / 0.6);
   box-shadow: inset -3px 0 4px rgb(0 0 0 / 0.45), inset 1px 0 0 rgb(255 255 255 / 0.12);

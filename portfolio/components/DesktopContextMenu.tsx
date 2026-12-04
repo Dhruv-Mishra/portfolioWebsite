@@ -238,13 +238,14 @@ export default function DesktopContextMenu() {
 
   useLayoutEffect(() => {
     if (!activeMenu || !menuRef.current) return;
+    itemRefs.current.length = commands.length;
     const rect = menuRef.current.getBoundingClientRect();
     setPosition({
       x: Math.max(VIEWPORT_MARGIN, Math.min(activeMenu.x, window.innerWidth - rect.width - VIEWPORT_MARGIN)),
       y: Math.max(VIEWPORT_MARGIN, Math.min(activeMenu.y, window.innerHeight - rect.height - VIEWPORT_MARGIN)),
     });
     itemRefs.current[0]?.focus({ preventScroll: true });
-  }, [activeMenu]);
+  }, [activeMenu, commands.length]);
 
   const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const currentIndex = itemRefs.current.indexOf(document.activeElement as HTMLButtonElement);

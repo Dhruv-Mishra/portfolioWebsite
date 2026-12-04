@@ -110,6 +110,10 @@
   transform: rotate(2.5deg);
 }
 
+html:not([data-pref-tape="on"]) .notes-card::before {
+  display: none;
+}
+
 .notes-card:hover {
   transform: translateY(-3px);
   border-color: var(--c-ink-muted);

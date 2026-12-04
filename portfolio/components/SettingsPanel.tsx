@@ -187,8 +187,7 @@ function SegmentedChoice<T extends string>({
             name={name}
             value={option.value}
             checked={value === option.value}
-            onClick={() => onChange(option.value)}
-            onChange={() => undefined}
+            onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
           <span className="absolute inset-1 rounded-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-amber-500" />
@@ -397,8 +396,7 @@ function PaperStockPicker({
               name="paper-stock"
               value={stockId}
               checked={selected}
-              onClick={() => onChange(stockId)}
-              onChange={() => undefined}
+              onChange={() => onChange(stockId)}
               className="peer sr-only"
             />
             <span className="absolute inset-0.5 rounded-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-amber-500" />
@@ -529,11 +527,11 @@ export default function SettingsPanel() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-3xl pl-4 pr-14 pb-8 pt-2 md:px-8">
+    <div className="relative mx-auto w-full max-w-3xl px-4 pb-8 pt-2 md:px-8">
       <div className="pointer-events-none absolute left-2 top-10 h-24 w-1 -rotate-2 bg-rose-400/55 md:left-5" aria-hidden />
       <header className="relative px-1 text-center">
         <TapeStrip size="sm" className="-top-5 rotate-2 opacity-75 md:-top-6" />
-        <p className="font-code text-[10px] uppercase text-[var(--c-ink)]/45">site preferences</p>
+        <p className="font-code text-[10px] uppercase text-[var(--c-ink-muted)]">site preferences</p>
         <h1 className="mt-1 font-hand text-[length:var(--t-h1)] font-bold leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h1-md)]">
           Settings
         </h1>
@@ -816,7 +814,7 @@ export default function SettingsPanel() {
           Back to the sketchbook
         </Link>
       </nav>
-      <p className="mt-6 text-center font-code text-[10px] uppercase text-[var(--c-ink)]/45">
+      <p className="mt-6 text-center font-code text-[10px] uppercase text-[var(--c-ink-muted)]">
         Website {SITE_VERSION_LABEL}
       </p>
       <Modal

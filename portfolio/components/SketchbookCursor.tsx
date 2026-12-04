@@ -168,8 +168,12 @@ export default function SketchbookCursor() {
         const root = rootRef.current;
         const raise = () => {
             if (!root || typeof root.showPopover !== 'function') return;
-            root.hidePopover();
-            root.showPopover();
+            try {
+                if (root.matches?.(':popover-open')) root.hidePopover();
+                root.showPopover();
+            } catch {
+                // Ignore transient top-layer state errors during rapid modal transitions.
+            }
         };
         const handleToggle = (event: Event) => {
             if (event.target !== root && (event as ToggleEvent).newState === 'open') raise();
@@ -196,6 +200,7 @@ export default function SketchbookCursor() {
         document.addEventListener('mouseenter', handleMouseEnter);
         window.addEventListener('sketchbook:hideCursor', handleHideCursor);
         window.addEventListener('sketchbook:showCursor', handleShowCursor);
+        window.addEventListener('sketchbook:raiseCursor', raise);
         window.addEventListener('resize', handleResize, { passive: true });
         document.addEventListener('toggle', handleToggle, true);
 
@@ -209,6 +214,7 @@ export default function SketchbookCursor() {
             document.removeEventListener('mouseenter', handleMouseEnter);
             window.removeEventListener('sketchbook:hideCursor', handleHideCursor);
             window.removeEventListener('sketchbook:showCursor', handleShowCursor);
+            window.removeEventListener('sketchbook:raiseCursor', raise);
             window.removeEventListener('resize', handleResize);
             document.removeEventListener('toggle', handleToggle, true);
             clearTimeout(resizeTimer);

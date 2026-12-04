@@ -64,23 +64,23 @@ export const DISCO_EXIT_ACTION_LABEL = 'Exit disco mode';
 const DISCO_EXPLAINER_LABEL = "What's disco mode?";
 
 const NAVIGATION_REPLIES: Record<NavigationTarget, string> = {
-  '/': 'Taking you back to the home page ~',
-  '/about': 'Opening the about page ~',
-  '/projects': 'Taking you to the projects page ~',
-  '/notes': 'Opening the engineering notes ~',
-  [RESUME_NOTE_PATH]: 'Opening my resume on the about page ~',
-  '/chat': 'Bringing you back to the chat page ~',
-  '/guestbook': 'Opening the guestbook ~',
-  '/stickers': 'Opening the sticker collection ~',
-  '/settings': 'Opening the settings page ~',
+  '/': 'Back to home.',
+  '/about': 'Heading to about.',
+  '/projects': 'Pulling up projects.',
+  '/notes': 'Opening the notes.',
+  [RESUME_NOTE_PATH]: 'Pulling up the resume.',
+  '/chat': 'Opening full chat.',
+  '/guestbook': 'Opening the guestbook.',
+  '/stickers': 'Opening the sticker drawer.',
+  '/settings': 'Opening settings.',
 };
 
 const THEME_REPLIES: Record<ThemeAction, string> = {
-  dark: 'Switching to dark mode ~',
-  light: 'Switching to light mode ~',
-  toggle: 'Toggling the theme ~',
-  disco: 'Engaging disco mode — turn the music up ~',
-  'disco-off': 'Exiting disco mode ~',
+  dark: 'Lights down.',
+  light: 'Lights on.',
+  toggle: 'Flipped the lights.',
+  disco: 'Disco mode on — turn it up.',
+  'disco-off': 'Exiting disco mode.',
 };
 
 const OPEN_LINK_TOOL_OPTIONS = [

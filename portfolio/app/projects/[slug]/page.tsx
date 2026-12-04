@@ -138,8 +138,8 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
                 topic="projects"
                 source="generic"
                 focus={{ kind: 'project', id: project.slug }}
-                chatPrompt={`Tell me about ${project.name} — what was the architecture and biggest technical challenge?`}
-                label={`Ask AI Dhruv about ${project.name}`}
+                chatPrompt={`Walk me through ${project.name}`}
+                label={`Ask about ${project.name}`}
               />
             </div>
           </header>

@@ -50,8 +50,8 @@ export default async function GuestbookPage({ searchParams }: GuestbookPageProps
           Guestbook
         </h1>
         <WavyUnderline className="max-w-xs mx-auto" />
-        <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] opacity-60 mt-2">
-          leave your mark on the wall ~
+        <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] text-[var(--c-ink-muted)] mt-2">
+          scribble something on the wall
         </p>
 
         {/* Meta row — note count + sticker album link */}

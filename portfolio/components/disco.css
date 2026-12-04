@@ -532,10 +532,16 @@ html[data-disco="on"].dark h1,
 html[data-disco="on"].dark h2,
 html[data-disco="on"].dark h3 {
   color: #fbcfe8;
+  animation-name: disco-heading-color-dark;
   text-shadow:
-    0 0 2px rgba(0, 0, 0, 0.6),
-    0 1px 0 rgba(0, 0, 0, 0.5),
-    0 0 14px rgba(255, 255, 255, 0.15);
+    0 0 2px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(255, 255, 255, 0.18);
+}
+
+html[data-disco="on"] :is(.note-material, .sheet-material) :is(h1, h2, h3) {
+  animation-name: disco-heading-color;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="wiggle"] {
@@ -592,6 +598,17 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="bob"] {
   100% { color: #dc2626; }
 }
 
+@keyframes disco-heading-color-dark {
+  0% { color: #fda4af; }
+  14% { color: #fdba74; }
+  28% { color: #fde047; }
+  42% { color: #86efac; }
+  57% { color: #67e8f9; }
+  71% { color: #c4b5fd; }
+  85% { color: #f9a8d4; }
+  100% { color: #fda4af; }
+}
+
 html[data-disco="on"] [data-terminal-placeholder] {
   opacity: 0.55;
 }
@@ -624,6 +641,7 @@ html[data-reduced-motion][data-disco="on"] :where(
   button[data-clickable],
   .bg-binding-bg,
   .bg-note-paper,
+  .disco-spot,
   h1,
   h2,
   h3,

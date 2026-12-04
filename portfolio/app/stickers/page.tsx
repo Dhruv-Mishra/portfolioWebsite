@@ -101,8 +101,8 @@ export default function StickerDrawerPage() {
             The Sticker Drawer
           </h1>
           <WavyUnderline className="max-w-[360px] mx-auto" />
-          <p className="mt-2 font-hand text-lg md:text-xl text-[var(--c-ink)] opacity-60">
-            Collect them by poking around ~
+          <p className="mt-2 font-hand text-lg md:text-xl text-[var(--c-ink-muted)]">
+            poking around pays off
           </p>
         </header>
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState, useRef, useEffect, useEffectEvent, useCallback, useLayoutEffect, useSyncExternalStore, memo, useMemo, type CSSProperties, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { ImagePlus, Loader2, Pause, Play, RotateCcw, Send, Trash2, Volume2, X, Zap } from 'lucide-react';
+import { AudioLines, ImagePlus, Loader2, Maximize2, Pause, Play, RotateCcw, Send, Trash2, Volume2, X, Zap } from 'lucide-react';
 import { useStickyChat, ChatMessage } from '@/hooks/useStickyChat';
 import { readChatQueryPrefill } from '@/lib/chatHandoff';
 import {
@@ -36,7 +36,7 @@ import { ListeningOverlay } from '@/components/ui/ListeningOverlay';
 import { useVoiceBackendPref } from '@/lib/voiceBackendPref';
 import { useVoiceOutputPref } from '@/lib/voiceOutputPref';
 import { useSpeakByDefaultPref } from '@/lib/speakByDefaultPref';
-import { MOTION, TIMING_TOKENS, NOTE_ROTATION } from '@/lib/designTokens';
+import { MOTION, TIMING_TOKENS, NOTE_ROTATION, SKETCH_RADIUS } from '@/lib/designTokens';
 import {
   ACTION_REGISTRY,
   DISCO_ACTION_LABEL,
@@ -257,12 +257,11 @@ function useTypewriter(
 // ─── Typing Ellipsis — bouncing dots with staggered scale wave ───
 // ─── Placeholder Typewriter — cycles through hint texts in the input box ———
 const PLACEHOLDER_TEXTS = [
-  'Write a note...',
+  'Pass a note...',
   'Ask about my projects...',
-  'What tech do I use?',
-  'Tell me a fun fact...',
-  'What games do I play?',
-  'Ask me anything...',
+  "What's the stack?",
+  'What do I build at Microsoft?',
+  'Go ahead, ask...',
 ] as const;
 const PLACEHOLDER_TYPE_SPEED = TIMING_TOKENS.placeholderTypeSpeed;
 const PLACEHOLDER_ERASE_SPEED = TIMING_TOKENS.placeholderEraseSpeed;
@@ -660,6 +659,40 @@ const SpeakResponseButton = memo(function SpeakResponseButton({
   );
 });
 
+const HearDhruvButton = memo(function HearDhruvButton({
+  enabled,
+  isSpeaking,
+  onToggle,
+}: {
+  enabled: boolean;
+  isSpeaking: boolean;
+  onToggle: () => void;
+}) {
+  const label = enabled ? 'Hearing Dhruv' : 'Hear Dhruv';
+  const title = enabled ? 'Replies read aloud — click to mute' : 'Have Dhruv read replies out loud';
+  return (
+    <Tooltip label={title}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={enabled}
+        data-active={enabled ? 'true' : undefined}
+        data-speaking={isSpeaking ? 'true' : undefined}
+        data-clickable
+        className="chat-hear-btn focus-ring"
+        title={title}
+      >
+        {enabled ? (
+          <AudioLines size={14} aria-hidden="true" className={isSpeaking ? 'animate-pulse' : undefined} />
+        ) : (
+          <Volume2 size={14} aria-hidden="true" />
+        )}
+        <span>{label}</span>
+      </button>
+    </Tooltip>
+  );
+});
+
 const SpeakControlsTray = memo(function SpeakControlsTray({
   isLoading,
   onCycleSpeed,
@@ -896,7 +929,7 @@ const RateLimitNote = memo(function RateLimitNote({ seconds }: { seconds: number
   return (
     <div className="chat-alert note-material" data-tone="rate">
       <TapeStrip />
-      Whoa, slow down! Even sticky notes need a breather. Try again in {seconds} seconds.
+      Easy there — give me {seconds}s to catch up.
     </div>
   );
 });
@@ -917,6 +950,7 @@ interface ChatInputAreaProps {
   hasMessages: boolean;
   onClear: () => void;
   composerRef: React.RefObject<HTMLDivElement | null>;
+  enableQueryPrefill?: boolean;
 }
 
 const subscribeToComposerHydration = () => () => { };
@@ -972,14 +1006,14 @@ const ConfirmContent = memo(function ConfirmContent({
   );
 });
 
-const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessages, onClear, composerRef }: ChatInputAreaProps) {
+const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessages, onClear, composerRef, enableQueryPrefill = true }: ChatInputAreaProps) {
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<ChatImageAttachment | null>(null);
   const queryPrefillAppliedRef = useRef(false);
 
   // External ?q=... links prefill the composer only (never auto-send) to prevent link-driven LLM credit burn.
   useEffect(() => {
-    if (queryPrefillAppliedRef.current) return;
+    if (!enableQueryPrefill || queryPrefillAppliedRef.current) return;
     queryPrefillAppliedRef.current = true;
     const prefill = readChatQueryPrefill();
     if (!prefill) return;
@@ -987,7 +1021,7 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
       setInput((current) => current || prefill);
     }, 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [enableQueryPrefill]);
   const [attachmentStatus, setAttachmentStatus] = useState<string | null>(null);
   const [isCompressingImage, setIsCompressingImage] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -1392,8 +1426,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         {confirmKind === 'clear' && (
           <ConfirmContent
             titleId="chat-confirm-title"
-            title="Clear this conversation?"
-            body="This erases the entire chat from this device — every note in the thread above will be removed and cannot be recovered. Your suggestions will reset to the starter set."
+            title="Clear this chat?"
+            body="Wipes the notes above from this browser and resets the starter prompts."
             confirmLabel="Clear chat"
             confirmTone="danger"
             onCancel={() => setConfirmKind(null)}
@@ -1408,8 +1442,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         {confirmKind === 'enableLocal' && (
           <ConfirmContent
             titleId="chat-confirm-title"
-            title="Enable Local Transcription?"
-            body="Switches voice input from the browser's online speech API to an on-device Whisper model. First use downloads about 60-170 MB, depending on your browser, and stores it in the browser cache when available. Recorded audio stays on this device. The browser may download the files again if it clears the cache."
+            title="Use offline Whisper?"
+            body="Downloads a ~60–170 MB speech model once and caches it locally so mic audio stays on your device."
             confirmLabel="Download & enable"
             confirmTone="primary"
             onCancel={() => setConfirmKind(null)}
@@ -1424,16 +1458,23 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
   );
 });
 
+export interface StickyNoteChatProps {
+  variant?: 'page' | 'home';
+}
+
+const HOME_FRAME_STYLE = { borderRadius: SKETCH_RADIUS.terminal } as const;
+
 // ═════════════════════════════════════════════════
 // ─── Main StickyNoteChat Component ───
 // ═════════════════════════════════════════════════
-export default function StickyNoteChat() {
-  const { messages, isLoading, error, sendMessage, retryMessage, sendHardcoded, clearMessages, markOpenUrlsFailed, rateLimitRemaining, fetchSuggestions, suggestions: llmSuggestions, isSuggestionsLoading } = useStickyChat();
+export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps = {}) {
+  const isHome = variant === 'home';
+  const { messages, isLoading, error, sendMessage, retryMessage, sendHardcoded, clearMessages, markOpenUrlsFailed, rateLimitRemaining, fetchSuggestions, suggestions: llmSuggestions, isSuggestionsLoading } = useStickyChat({ allowHandoff: !isHome });
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
   const { clear, closePanel, error: errorHaptic, externalLink, navigate, openPanel, selection, submit, success, warning } = useAppHaptics();
   const { pref: voiceOutput } = useVoiceOutputPref();
-  const { enabled: speakByDefault } = useSpeakByDefaultPref();
+  const { enabled: speakByDefault, setEnabled: setSpeakByDefault } = useSpeakByDefaultPref();
   const {
     activeMessageId: ttsActiveMessageId,
     error: ttsPlaybackError,
@@ -1899,7 +1940,7 @@ export default function StickyNoteChat() {
       )));
     };
     const openHandler = (raw: Event) => {
-      raw.preventDefault();
+      if (!isHome) raw.preventDefault();
     };
     const unregister = registerSiteActionHost('chat');
     window.addEventListener(SEND_CHAT_MESSAGE_EVENT, handler);
@@ -1909,7 +1950,7 @@ export default function StickyNoteChat() {
       window.removeEventListener(SEND_CHAT_MESSAGE_EVENT, handler);
       window.removeEventListener(OPEN_CHAT_EVENT, openHandler);
     };
-  }, [handleSendFromInput, isLoading]);
+  }, [handleSendFromInput, isHome, isLoading]);
 
   useEffect(() => {
     if (isLoading && !previousLoadingRef.current) {
@@ -1975,6 +2016,26 @@ export default function StickyNoteChat() {
     setTtsControlsMessageId(message.id);
   }, [setTtsPlaybackSpeed, ttsPlaybackSpeed]);
 
+  const handleToggleHearDhruv = useCallback(() => {
+    const next = !speakByDefault;
+    selection();
+    setSpeakByDefault(next);
+    if (!next) {
+      stopTtsPlayback();
+      return;
+    }
+    if (ttsPlaybackStatus !== 'playing' && ttsPlaybackStatus !== 'loading') {
+      const latestSpeakable = messages.findLast(canSpeakAssistantMessage);
+      if (latestSpeakable) {
+        autoSpokenAssistantRef.current = latestSpeakable.id;
+        setTtsControlsMessageId(latestSpeakable.id);
+        void toggleTtsPlayback(latestSpeakable.id, latestSpeakable.content, {
+          preferClientSpeech: voiceOutput === 'device',
+        });
+      }
+    }
+  }, [messages, selection, setSpeakByDefault, speakByDefault, stopTtsPlayback, toggleTtsPlayback, ttsPlaybackStatus, voiceOutput]);
+
   const handleClearDesk = useCallback(() => {
     if (navigationTimeoutRef.current !== null) {
       clearTimeout(navigationTimeoutRef.current);
@@ -2029,13 +2090,19 @@ export default function StickyNoteChat() {
   const shownBaseSuggestions = baseSuggestions.slice(0, chipSlots);
   const shownExtraSuggestions = extraSuggestions.slice(0, Math.max(0, chipSlots - baseSuggestions.length));
 
-  return (
+  const isTtsSpeaking = ttsPlaybackStatus === 'playing' || ttsPlaybackStatus === 'loading';
+
+  const shellContent = (
     <div
       ref={shellRef}
-      className="chat-shell flex h-full max-h-full flex-col"
+      data-variant={variant}
+      className={cn(
+        'chat-shell flex flex-col',
+        isHome ? 'h-full min-h-0' : 'h-full max-h-full',
+      )}
       data-disco-chat-shell
-      data-disco-motion="breath"
-      style={SHELL_DISCO_STYLE}
+      data-disco-motion={isHome ? undefined : 'breath'}
+      style={isHome ? undefined : SHELL_DISCO_STYLE}
     >
       {projectModalLoaded ? <ChatProjectModal projectSlug={selectedProjectSlug} onClose={handleCloseProjectModal} /> : null}
       <div className="sr-only" aria-live="polite">
@@ -2050,18 +2117,55 @@ export default function StickyNoteChat() {
         ) : null}
       </div>
       {/* ─── Header ─── */}
-      <div data-disco-motion="bob" style={HEAD_DISCO_STYLE} className="chat-head">
-        <h1 data-disco-motion="wiggle" style={TITLE_DISCO_STYLE} className="chat-title font-hand font-bold">
-          Pass me a note
-        </h1>
-        <WavyUnderline />
-        <p data-disco-motion="shimmy" style={SUB_DISCO_STYLE} className="chat-sub font-hand">
-          Ask me anything ~
-        </p>
-      </div>
+      {isHome ? (
+        <div className="chat-home-head">
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="chat-home-mark hidden font-hand font-bold sm:inline-grid">D</span>
+            <h2 id="home-chat-heading" className="truncate font-hand text-lg font-bold leading-tight text-[var(--c-heading)] sm:text-xl md:text-2xl">
+              Pass me a note
+            </h2>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <HearDhruvButton
+              enabled={speakByDefault}
+              isSpeaking={isTtsSpeaking}
+              onToggle={handleToggleHearDhruv}
+            />
+            <Tooltip label="Open full chat">
+              <Link
+                href="/chat"
+                prefetch={false}
+                data-clickable
+                className="chat-home-expand focus-ring"
+                aria-label="Open full-page chat"
+                title="Open full chat"
+              >
+                <Maximize2 size={15} aria-hidden="true" />
+              </Link>
+            </Tooltip>
+          </div>
+        </div>
+      ) : (
+        <div data-disco-motion="bob" style={HEAD_DISCO_STYLE} className="chat-head">
+          <h1 data-disco-motion="wiggle" style={TITLE_DISCO_STYLE} className="chat-title font-hand font-bold">
+            Pass me a note
+          </h1>
+          <WavyUnderline />
+          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5">
+            <p data-disco-motion="shimmy" style={SUB_DISCO_STYLE} className="chat-sub font-hand">
+              Scribble something below
+            </p>
+            <HearDhruvButton
+              enabled={speakByDefault}
+              isSpeaking={isTtsSpeaking}
+              onToggle={handleToggleHearDhruv}
+            />
+          </div>
+        </div>
+      )}
 
       {/* ─── Messages + Input (overlaid) ─── */}
-      <div className="relative min-h-0 flex-1">
+      <div className={cn('relative min-h-0 flex-1', isHome && 'h-[var(--c-home-chat-h)] flex-none md:h-[var(--c-home-chat-h-md)]')}>
         <PillScrollbar scrollRef={messagesScrollRef} />
         <div ref={messagesScrollRef} className="chat-scroll">
           <div ref={threadRef} className="chat-thread">
@@ -2130,9 +2234,21 @@ export default function StickyNoteChat() {
           hasMessages={hasMessages}
           onClear={handleClearDesk}
           composerRef={composerRef}
+          enableQueryPrefill={!isHome}
         />
       </div>
 
+    </div>
+  );
+
+  if (!isHome) return shellContent;
+
+  return (
+    <div className="chat-home-wrap relative mx-auto w-full max-w-[var(--c-terminal-max-w)]">
+      <div className="chat-home-shadow pointer-events-none absolute inset-0" style={HOME_FRAME_STYLE} aria-hidden="true" />
+      <div className="chat-home-frame relative overflow-hidden" style={HOME_FRAME_STYLE}>
+        {shellContent}
+      </div>
     </div>
   );
 }

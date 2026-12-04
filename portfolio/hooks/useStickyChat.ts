@@ -125,60 +125,48 @@ function generateId(): string {
   return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Tiered filler messages — each tier shown at its corresponding delay.
-// Written to sound like Dhruv: casual, thoughtful, a little nerdy, and still in-theme.
+// Tiered filler messages — short, casual, human.
 const FILLER_5S = [
-  "Let me think for a sec, I want to answer this properly...",
-  "One sec, flipping through the mental sketchbook...",
-  "Working on it. I have thoughts, just lining them up...",
-  "Hang on, I am piecing this together...",
-  "Give me a moment, I do not want to hand-wave this one...",
-  "Scribbling out a real answer, not just vibes...",
+  "One sec...",
+  "Let me think...",
+  "Flipping through my notes...",
+  "Hang on...",
+  "Thinking on it...",
 ];
 
 const FILLER_10S = [
-  "Still with me. This needs a slightly less lazy answer...",
-  "Pulling a few details together so I do not butcher it...",
-  "Almost there, just connecting the useful dots...",
-  "This is the kind of question I would usually answer with a whiteboard...",
-  "Trying to keep this crisp instead of dumping raw brain-noise on you...",
-  "One more minute, I am tightening the answer up...",
+  "Still here, lining this up...",
+  "Pulling the details together...",
+  "Almost there...",
+  "Trimming the fluff...",
 ];
 
 const FILLER_15S = [
-  "Okay, this one is taking actual brainpower now...",
-  "Still here. I am making sure the answer is worth the wait...",
-  "This got bigger than a quick sticky note, but I am on it...",
-  "Running through the mental notes and trimming the nonsense...",
-  "I could answer faster, but it would be worse. So, doing it properly...",
-  "This is somewhere between a reply and a mini design review now...",
+  "Okay, this one's a thinker...",
+  "Still with me, nearly got it...",
+  "Working through it...",
+  "Writing a proper answer...",
 ];
 
 const FILLER_20S = [
-  "At this point I have promoted the problem from sticky note to full notebook page...",
-  "Pretty sure this answer wants coffee, a whiteboard, and maybe a compiler...",
-  "My brain is doing the software-engineer thing where it checks edge cases before speaking...",
-  "Still cooking. Trying to make this useful, not just impressive-looking...",
-  "If this were an interview, this is the part where I ask for a marker...",
-  "This is taking long enough that it now feels performance-sensitive...",
+  "Bigger than a quick sticky note...",
+  "Still cooking...",
+  "Grabbing a bigger sheet...",
+  "Hang tight, almost done...",
 ];
 
 const FILLER_30S = [
-  "Still on it. I am deep enough in the weeds that I should at least come back with something solid...",
-  "This answer has officially crossed from quick reply into proper thought...",
-  "I am still here, just making sure I do not give you a polished-sounding wrong answer...",
-  "Somewhere between system design mode and overthinking mode right now...",
-  "This is one of those answers where the last 20 percent takes most of the time...",
-  "I promise I did not wander off, I am just debugging the wording in my head...",
+  "Still here, promise...",
+  "Deep in the weeds now...",
+  "Last few words...",
+  "Taking a beat on this one...",
 ];
 
 const FILLER_40S = [
-  "Okay, this is taking long enough that I owe you a good answer now...",
-  "Still writing. At this point the response has gone from sticky note to mini essay...",
-  "Hanging in there. Trying to return something thoughtful instead of AI-flavored wallpaper...",
-  "I am in the final stretch, just pressure-testing the answer before I hand it over...",
-  "This turned into the conversational equivalent of a long compile, but it is still running...",
-  "If I had a real notepad here, this would be page two already...",
+  "Okay, I owe you a good answer now...",
+  "Still writing, nearly there...",
+  "Final stretch...",
+  "Page two already...",
 ];
 
 const FILLER_TIERS = [
@@ -336,7 +324,12 @@ function saveMessages(messages: ChatMessage[]) {
   }
 }
 
-export function useStickyChat(): UseStickyChat {
+export interface UseStickyChatOptions {
+  /** Consume any queued AskAiButton handoff prompt on mount (only the /chat page should claim handoffs). */
+  allowHandoff?: boolean;
+}
+
+export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}): UseStickyChat {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -779,7 +772,7 @@ export function useStickyChat(): UseStickyChat {
       isLoadingRef.current = false; // Reset guard — rate limit rejection is not a loading state
       const remaining = rateLimiter.getRemainingTime('chat', RATE_LIMITS.CHAT_API);
       setRateLimitRemaining(remaining);
-      setError(`Whoa, slow down! Even sticky notes need a breather. Try again in ${remaining} seconds.`);
+      setError(`Easy there — give me ${remaining}s to catch up.`);
       return Promise.resolve(false);
     }
     setRateLimitRemaining(null);
@@ -1224,7 +1217,7 @@ export function useStickyChat(): UseStickyChat {
 
   const pendingHandoffRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasHydrated.current) return;
+    if (!allowHandoff || !hasHydrated.current) return;
     if (pendingHandoffRef.current === null) {
       pendingHandoffRef.current = consumeChatHandoff();
     }
@@ -1235,7 +1228,7 @@ export function useStickyChat(): UseStickyChat {
       void sendMessage(prompt);
     }, 0);
     return () => clearTimeout(timer);
-  }, [sendMessage]);
+  }, [allowHandoff, sendMessage]);
 
   return {
     messages,

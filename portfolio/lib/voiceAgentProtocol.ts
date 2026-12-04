@@ -81,75 +81,72 @@ export interface VoiceCaller {
   on<K extends keyof VoiceCallerEventMap>(event: K, listener: VoiceCallerListener<K>): () => void;
 }
 
-export const VOICE_WELCOME_HINT = 'Try saying open projects, or just ask what I can show you.';
+export const VOICE_WELCOME_HINT = 'Say open projects, or ask me anything.';
 
 export const VOICE_SUGGESTION_VARIATIONS: readonly string[] = [
-  'Try saying open projects if you want to wander the work.',
-  'You could ask me to open the projects page and look around.',
-  'Curious about the work, try saying show me the projects.',
-  'Have you tried the easter egg yet by going to the terminal to type hint?',
-  'There is a small easter egg hiding in the terminal if you type hint.',
-  'Try saying open the resume if you want the shorter path through the work.',
-  'You could ask me to pull up the resume if you would rather see the paper trail.',
-  'Want the story first, try saying take me to about.',
-  'The guestbook is open if you would like to leave a note, so try saying open the guestbook.',
-  'Feel like signing the wall, you could ask me to bring up the guestbook.',
-  'Cropio is worth a look if you want one of the bigger projects, so try saying open Cropio.',
-  'If something is off or you have a thought, try saying open feedback.',
-  'I can flip the site into dark mode if that is easier on the eyes, so try saying dark mode.',
-  'Want a quieter look, you could ask me to switch to dark mode.',
-  'Try saying enable disco mode if you want lights and music.',
+  'Say open projects to browse what I have built.',
+  'Want to see the projects page? Just say open projects.',
+  'Curious about my work? Ask me to pull up projects.',
+  'There is a hidden easter egg in the terminal — try typing hint.',
+  'Type hint in the terminal if you want to chase an easter egg.',
+  'Say open the resume for the quick version.',
+  'Ask for the resume if you want the one-pager.',
+  'Want the backstory? Say take me to about.',
+  'Say open the guestbook if you want to leave a note.',
+  'Want to sign the wall? Say open the guestbook.',
+  'Say open Cropio to check out my AI portrait cropper.',
+  'Spotted a bug? Say open feedback.',
+  'Say dark mode if you want to dim the lights.',
+  'Want a darker look? Just ask for dark mode.',
+  'Say disco mode if you want lights and music.',
 ];
 
 export type VoiceWelcomeVariation = { greeting: string; hint: string };
 
 export const VOICE_WELCOME_VARIATIONS: readonly VoiceWelcomeVariation[] = [
-  { greeting: 'This is Dhruv Mishra\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[0] },
-  { greeting: 'Welcome to Dhruv Mishra\'s site!', hint: VOICE_SUGGESTION_VARIATIONS[1] },
-  { greeting: 'Dhruv\'s sketchbook is open for you.', hint: VOICE_SUGGESTION_VARIATIONS[3] },
-  { greeting: 'This site belongs to Dhruv Mishra.', hint: VOICE_SUGGESTION_VARIATIONS[5] },
-  { greeting: 'Come see Dhruv Mishra\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[7] },
-  { greeting: 'Glad you found Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[8] },
-  { greeting: 'Hello from Dhruv Mishra\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[10] },
-  { greeting: 'You\'re on Dhruv Mishra\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[11] },
-  { greeting: 'Good to have you on Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[12] },
+  { greeting: 'Hey, welcome to Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[0] },
+  { greeting: 'Hey there — welcome to Dhruv\'s site!', hint: VOICE_SUGGESTION_VARIATIONS[1] },
+  { greeting: 'Welcome to Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[3] },
+  { greeting: 'Hey, glad you dropped by Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[5] },
+  { greeting: 'Welcome into Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[7] },
+  { greeting: 'Good to have you in Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[8] },
+  { greeting: 'Hey from Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[10] },
+  { greeting: 'Hey, you made it to Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[11] },
+  { greeting: 'Glad you stopped by Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[12] },
   { greeting: 'Pull up a chair in Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[4] },
-  { greeting: 'Hi, this is Dhruv Mishra\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[2] },
+  { greeting: 'Hi, welcome to Dhruv Mishra\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[2] },
   { greeting: 'Make yourself at home on Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[9] },
-  { greeting: 'Look around Dhruv Mishra\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[6] },
-  { greeting: 'Well hello from Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[14] },
+  { greeting: 'Have a look around Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[6] },
+  { greeting: 'Hey there, welcome to Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[14] },
 ];
 
 export const VOICE_EXIT_VEIL_VARIATIONS: readonly string[] = [
-  'Taking you back. Would love to talk again.',
-  'Heading back now. Come find me anytime.',
-  'Tucking the call away. I\'d like another chat.',
-  'Back to the sketchbook. Call again if you want.',
-  'Closing the line. I\'ll be here.',
-  'Stepping out of voice. Come say hi later.',
-  'That\'s the hangup. I\'d enjoy another visit.',
-  'Fading this out. Talk soon if you like.',
-  'Back to the page. I\'d welcome another call.',
+  'Catch you later.',
+  'Heading back — say hi anytime.',
+  'Closing the line. Talk soon.',
+  'Back to the sketchbook.',
+  'Hanging up — I\'ll be around.',
+  'See you around.',
+  'Call anytime.',
+  'Back to the page. Catch you soon.',
 ];
 
 export const VOICE_IDLE_CHECKIN_VARIATIONS: readonly string[] = [
-  'Are you there?',
+  'Still there?',
   'Still with me?',
   'You still around?',
-  'Hey, still listening?',
-  'Did I lose you for a second?',
-  'Still there, or should I wait?',
-  'Just checking you\'re still with me.',
+  'Hey, still there?',
+  'Did I lose you?',
+  'Still listening?',
 ];
 
 export const VOICE_IDLE_HANGUP_VARIATIONS: readonly string[] = [
-  'Feel free to call me again. Hanging up now.',
-  'I\'ll let you go. Call back anytime.',
-  'Going quiet for now. You can reach me again whenever.',
-  'I\'ll hang up here. Come back if you want another look.',
-  'Signing off for a bit. Feel free to call again.',
-  'That\'s me hanging up. I\'d like another chat later.',
-  'I\'ll close the call. Ring again whenever you like.',
+  'Hanging up for now — call anytime.',
+  'I\'ll let you go. Call back whenever.',
+  'Going quiet for now. Catch you later.',
+  'Hanging up here — say hi anytime.',
+  'Signing off for now.',
+  'Closing the call — ring again anytime.',
 ];
 
 export function pickCatalogItem<T>(items: readonly T[], random: () => number = Math.random): T {
@@ -190,8 +187,8 @@ export function buildVoiceExactSpeakCue(line: string): string {
   return `Speak this exact line to the visitor, then stop. Do not replace it. Line: ${line}`;
 }
 
-export const VOICE_MIC_PERMISSION_PROMPT = "Seems like you haven't provided the permission to use the microphone. I would need that to hear you.";
-export const VOICE_MIC_PERMISSION_TIMEOUT_LINE = "I couldn't access the microphone, disconnecting now. Feel free to call again.";
+export const VOICE_MIC_PERMISSION_PROMPT = "Allow mic access so I can hear you.";
+export const VOICE_MIC_PERMISSION_TIMEOUT_LINE = "No mic access — hanging up for now. Call back anytime.";
 export const VOICE_MIC_PERMISSION_WAIT_MS = 10_000;
 
 export const DEFAULT_VOICE_SETUP: VoiceSessionSetup = {

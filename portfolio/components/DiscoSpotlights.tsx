@@ -37,6 +37,7 @@
  */
 
 import { memo } from 'react';
+import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { Z_INDEX } from '@/lib/designTokens';
 
@@ -83,8 +84,10 @@ const Spot = memo(function Spot({ variant }: SpotProps) {
   );
 });
 
-function DiscoSpotlights(): React.ReactElement {
+function DiscoSpotlights(): React.ReactElement | null {
   const isMobile = useIsMobile();
+  const reducedMotion = useEffectiveReducedMotion();
+  if (reducedMotion) return null;
   return (
     <div
       aria-hidden="true"

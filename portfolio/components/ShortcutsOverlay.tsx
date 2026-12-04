@@ -209,8 +209,8 @@ function ShortcutsContent({
                 Keyboard shortcuts
               </h2>
               <WavyUnderline className="max-w-[260px] mx-auto" />
-              <p className="font-hand text-sm text-[var(--c-ink)]/50 mt-1 mb-3">
-                Scribbled for the power users ~
+              <p className="font-hand text-sm text-[var(--c-ink-muted)] mt-1 mb-3">
+                for the keyboard crowd
               </p>
             </div>
 
@@ -219,7 +219,7 @@ function ShortcutsContent({
             ))}
 
             {/* Footer hint */}
-            <p className="mt-5 text-center font-hand italic text-xs text-[var(--c-ink)] opacity-40 flex items-center justify-center flex-wrap gap-1.5">
+            <p className="mt-5 text-center font-hand italic text-xs text-[var(--c-ink-muted)] flex items-center justify-center flex-wrap gap-1.5">
               <span>Press</span>
               <Kbd>Esc</Kbd>
               <span>to close</span>

@@ -217,7 +217,7 @@ export default function ArchOutput({
               How This Site Runs
             </h3>
             <p className="font-hand text-sm sm:text-base text-[var(--c-ink-muted)]">
-              Production topology &amp; live backend telemetry
+              How the gears turn
             </p>
           </div>
           <span className="font-code text-xs px-2 py-0.5 rounded border border-[var(--c-ink-faint)] text-[var(--c-ink-muted)]">

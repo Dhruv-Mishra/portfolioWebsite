@@ -26,9 +26,9 @@ export function texturePreloadHref(name: string): string {
 export const DEFAULT_SURFACE_TEXTURES: readonly string[] = FIRST_PAINT_TEXTURES.dark[LOOK_OPTIONS.chalkboard[0]];
 
 /**
- * Inlined after the boot script has set `data-surface`, `data-chalkboard` and `data-pref-paper` on `e`: starts the
- * chosen surface's textures alongside the CSS instead of after it, so the board is not repainted once they land.
- * Only the chosen surface in the current theme (next-themes' `theme`, dark by default) is fetched, and the defaults
- * the HTML already preloads are skipped.
+ * Inlined after the boot script has set `data-surface`, `data-chalkboard`, `data-paper-stock`, `data-lite` and
+ * `data-pref-paper` on `e`: starts the chosen surface's textures alongside the CSS instead of after it, so the board
+ * is not repainted once they land. Skips preloading in lite/Save-Data mode or when a dark paper stock overrides the
+ * chalkboard surface, and skips textures already preloaded in HTML.
  */
-export const TEXTURE_PRELOAD_SNIPPET = `if(e.dataset.prefPaper==='on'){const T=${JSON.stringify(FIRST_PAINT_TEXTURES)},S=${JSON.stringify(DEFAULT_SURFACE_TEXTURES)},A=${JSON.stringify([...AVIF_TEXTURES])},t=localStorage.getItem('theme'),d=t==='light'?0:t==='system'?matchMedia('(prefers-color-scheme: dark)').matches:1;for(const n of (d?T.dark[e.dataset.chalkboard]:T.light[e.dataset.surface])||[]){if(S.includes(n))continue;const l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='auto';if(A.includes(n)){l.type='image/avif';l.href='/resources/textures/'+n+'.avif'}else{l.href='/resources/textures/'+n+'.webp'}document.head.append(l)}}`;
+export const TEXTURE_PRELOAD_SNIPPET = `if(e.dataset.prefPaper==='on'&&!('lite' in e.dataset)){const T=${JSON.stringify(FIRST_PAINT_TEXTURES)},S=${JSON.stringify(DEFAULT_SURFACE_TEXTURES)},A=${JSON.stringify([...AVIF_TEXTURES])},t=localStorage.getItem('theme'),d=t==='light'?0:t==='system'?matchMedia('(prefers-color-scheme: dark)').matches:1;if(!(d&&e.dataset.paperStock)){for(const n of (d?T.dark[e.dataset.chalkboard]:T.light[e.dataset.surface])||[]){if(S.includes(n))continue;const l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='auto';if(A.includes(n)){l.type='image/avif';l.href='/resources/textures/'+n+'.avif'}else{l.href='/resources/textures/'+n+'.webp'}document.head.append(l)}}}`;

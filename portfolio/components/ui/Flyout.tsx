@@ -60,6 +60,7 @@ export function useFlyout() {
     const note = openId ? noteIn(slots.current.get(openId)) : null;
     if (!openId || !dialog || !sheet || !content || !note || phaseRef.current !== 'opening') return;
     dialog.showModal();
+    window.dispatchEvent(new Event('sketchbook:raiseCursor'));
     // The dialog focused its first control; keep that quiet for a tap or a click.
     if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) moveFocus(document.activeElement);
     dialog.dataset.state = 'open';

@@ -82,7 +82,7 @@ export default function ExperienceTimeline() {
               <article className="pol-photo" data-flyout-note data-category={entry.category} aria-labelledby={`${id}-title`}>
                 <p className="pol-peek note-material font-body" aria-hidden="true">
                   <span className="pol-peek-line">{entry.impact}</span>
-                  <span className="pol-peek-hint font-hand">Click to look closer</span>
+                  <span className="pol-peek-hint font-hand">Peek closer</span>
                 </p>
                 <div className="pol-frame paper-texture">
                   <Picture

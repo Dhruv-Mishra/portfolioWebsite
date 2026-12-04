@@ -2,21 +2,17 @@
 import { LLM_CLIENT_TIMEOUT_MS } from '@/lib/llmConfig';
 import { pickRandom } from '@/lib/utils';
 
-export const WELCOME_MESSAGE = "Hey :) Ask me about my AI work, Microsoft, projects, tech opinions, hobbies, or anything really ~";
+export const WELCOME_MESSAGE = "Hey :) Pass me a note — ask about work, projects, or whatever.";
 
 // Generic fallback messages when no keyword match is found
 const GENERIC_FALLBACKS = [
-  "Hmm, something went wrong on my end — try again in a sec! Meanwhile, feel free to check out my projects or resume ~",
-  "My pen ran out of ink :/ Give it another shot, or browse around — there's plenty to explore!",
-  "Looks like that note got lost in transit. Try again, or head over to my projects and about pages!",
-  "Hit a snag there — sorry about that! Ask me again, or explore the site while I sort things out.",
-  "Well, that didn't work as planned. One more try? Or check out my resume and projects in the meantime!",
+  "Hit a snag on my end — give it another shot.",
+  "Pen ran out of ink :/ Try that again in a sec.",
+  "That note got lost in transit. Ask me again?",
+  "Blanked for a second there. Try once more.",
 ];
 
 // Contextual fallback pools — matched against user prompt keywords via regex.
-// Keywords are auto-compiled to regex. Each message leads with a "caught off guard"
-// feel, gives a real nugget, then redirects.
-// All facts sourced from the server-side fact bank and prompt builder.
 interface ContextualFallback {
   keywords: string[];
   messages: string[];
@@ -26,41 +22,36 @@ const CONTEXTUAL_FALLBACK_DEFS: ContextualFallback[] = [
   {
     keywords: ['project', 'portfolio', 'work', 'built', 'shipped', 'microsoft'],
     messages: [
-      "Got a bit scrambled there. I've built Invoke (voice-controlled coding agents), Jarvis (a voice dispatch agent), Cropio as an AI portrait cropper, and this site's voice agent. Projects page has the full list!",
-      "Sorry, lost my thread for a sec. I've built AI tools, an NLP course evaluator, a contactless vital-checkup system with OpenCV, a hybrid movie recommender, and more. Check the projects page ~",
-      "My notes got mixed up. At Microsoft I build production AI agents and the Azure backend services they run on; side projects go deeper into voice agents. Projects page has the broader list!",
+      "Hiccup on my end — short version: AI agents & Azure backends at Microsoft, plus Invoke, Jarvis, and Cropio on the side. Full list is on /projects.",
+      "Lost my train of thought for a sec. Check /projects for Invoke, Jarvis, Cropio, Port Solace, and the rest.",
     ],
   },
   {
     keywords: ['resume', 'cv', 'experience', 'education', 'skills', 'background', 'hire', 'hiring'],
     messages: [
-      "A little foggy right now, but quick version: Software Engineer at Microsoft building AI agents and Azure backend services, Microsoft Hackathon winner, IIIT Delhi 8.96 GPA. My resume is on the About page!",
-      "Bit scattered, sorry. I'm at Microsoft building incident-triage AI agents and backend services that handle 7B+ requests a day. Grab the resume PDF from the About page ~",
-      "Brain glitch there. IIIT Delhi CS & Applied Math grad, Codeforces Expert (max 1703), Code Jam Global Rank 291, currently at Microsoft — my resume on the About page has it all!",
+      "Short version while I catch my breath: SWE at Microsoft (AI agents + 7B+/day Azure backends), IIIT Delhi 8.96 GPA. Resume PDF is on /about.",
+      "Missed that beat — grab the one-page resume on /about for Microsoft, IIIT Delhi, and contest stats.",
     ],
   },
   {
     keywords: ['tech', 'stack', 'react', 'nextjs', 'typescript', 'rust', 'programming', 'coding', 'language', 'framework'],
     messages: [
-      "Got a bit turned around. I mostly use C#, TypeScript, and Python, plus C++, Kotlin, Java, and SQL. This site runs Next.js 16 + Tailwind v4. Ask me again!",
-      "Head's in a muddle. My stack includes LLM agents, MCP, RAG, Azure, Redis, Node.js, React, Next.js, Docker, and Android when the problem calls for it. Try again in a sec!",
-      "Lost the thread there. My stack spans AI agents, backend services, distributed systems, data structures, and ML. Give it another shot ~",
+      "Mostly C#, TypeScript, Python, and C++ — plus Azure, MCP, RAG, Docker, and Next.js. Try asking again in a sec.",
+      "Quick answer: C#, TypeScript, Python, C++, Azure, Redis, and LLM/voice agents. Ping me again for details.",
     ],
   },
   {
     keywords: ['hobbies', 'free time', 'outside work', 'about you', 'yourself', 'who are you'],
     messages: [
-      "Got a bit distracted. I'm into gym, chess, gaming, longevity research, and PC hardware rabbit holes. The about page has the full story!",
-      "Sorry, thoughts went sideways. I was Immortal 2 in Valorant, play modded Minecraft on Azure, and love Witcher 3. Traveled to EU, Singapore, Vietnam, US too — about page has more ~",
-      "Mind blanked for a sec. I'm into gym, chess, gaming, longevity research, and PC hardware rabbit holes. More on the about page!",
+      "Off the clock: lifting, chess, gaming, and overclocking PCs. More on /about.",
+      "Lifting, chess, Witcher 3, modded Minecraft, and tuning DDR5 timings — check /about for the rest.",
     ],
   },
   {
     keywords: ['email', 'linkedin', 'twitter', 'github', 'contact', 'reach', 'socials', 'links'],
     messages: [
-      "Got a bit jumbled — you can reach me at dhruvmishra.id@gmail.com, or find me on LinkedIn and GitHub (Dhruv-Mishra). All in the sidebar!",
-      "Sorry, lost my place. I'm on GitHub (Dhruv-Mishra), LinkedIn, and Codeforces (DhruvMishra, Expert, max 1703). Social sidebar has the links →",
-      "Brain tripped for a sec. Email's dhruvmishra.id@gmail.com, phone is +91-9599377944, or hit up my LinkedIn — sidebar has everything!",
+      "Reach me at dhruvmishra.id@gmail.com, or find GitHub (Dhruv-Mishra) and LinkedIn in the sidebar.",
+      "GitHub is Dhruv-Mishra, email's dhruvmishra.id@gmail.com — all links are right in the sidebar.",
     ],
   },
 ];

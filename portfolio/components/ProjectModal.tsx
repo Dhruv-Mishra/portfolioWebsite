@@ -466,7 +466,7 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
             topic="projects"
             source="generic"
             focus={{ kind: 'project', id: project.slug }}
-            chatPrompt={`Tell me about ${project.name} — how did you build it and what were the hardest trade-offs?`}
+            chatPrompt={`Walk me through ${project.name}`}
             label={`Ask AI Dhruv about ${project.name}`}
             onBeforeAction={onClose}
           />

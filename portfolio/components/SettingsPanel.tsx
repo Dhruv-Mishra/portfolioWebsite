@@ -187,8 +187,7 @@ function SegmentedChoice<T extends string>({
             name={name}
             value={option.value}
             checked={value === option.value}
-            onClick={() => onChange(option.value)}
-            onChange={() => undefined}
+            onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
           <span className="absolute inset-1 rounded-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-amber-500" />
@@ -397,8 +396,7 @@ function PaperStockPicker({
               name="paper-stock"
               value={stockId}
               checked={selected}
-              onClick={() => onChange(stockId)}
-              onChange={() => undefined}
+              onChange={() => onChange(stockId)}
               className="peer sr-only"
             />
             <span className="absolute inset-0.5 rounded-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-amber-500" />
@@ -529,11 +527,11 @@ export default function SettingsPanel() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-3xl pl-4 pr-14 pb-8 pt-2 md:px-8">
+    <div className="relative mx-auto w-full max-w-3xl px-4 pb-8 pt-2 md:px-8">
       <div className="pointer-events-none absolute left-2 top-10 h-24 w-1 -rotate-2 bg-rose-400/55 md:left-5" aria-hidden />
       <header className="relative px-1 text-center">
         <TapeStrip size="sm" className="-top-5 rotate-2 opacity-75 md:-top-6" />
-        <p className="font-code text-[10px] uppercase text-[var(--c-ink)]/45">site preferences</p>
+        <p className="font-code text-[10px] uppercase text-[var(--c-ink-muted)]">site preferences</p>
         <h1 className="mt-1 font-hand text-[length:var(--t-h1)] font-bold leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h1-md)]">
           Settings
         </h1>
@@ -771,7 +769,7 @@ export default function SettingsPanel() {
           />
           <SettingToggle
             label="Speak by default"
-            detail="Automatically play newly completed assistant replies."
+            detail="Read new chat replies out loud."
             checked={speakByDefault}
             onChange={setSpeakByDefault}
           />
@@ -780,7 +778,7 @@ export default function SettingsPanel() {
         <SettingsGroup title="Voice Agent" icon={AudioLines}>
           <SettingToggle
             label="Low-network mode"
-            detail="Smaller audio frames. Disables live transcripts. Gemini Live is PCM-only."
+            detail="Smaller audio frames, no live captions."
             checked={voiceAgentPrefs.lowNetwork}
             onChange={(checked) => setVoiceAgentPref('lowNetwork', checked)}
           />
@@ -796,7 +794,7 @@ export default function SettingsPanel() {
         <SettingsGroup id="experiments" title="Experiments" icon={TriangleAlert}>
           <SettingToggle
             label="Enable experimental features"
-            detail={redirectPending ? 'Opening the staging build...' : 'Try preview features on the staging build.'}
+            detail={redirectPending ? 'Opening staging…' : 'Try preview builds on staging.'}
             checked={prefs.experimentalFeatures}
             disabled={redirectPending}
             onChange={handleExperimentalChange}
@@ -816,7 +814,7 @@ export default function SettingsPanel() {
           Back to the sketchbook
         </Link>
       </nav>
-      <p className="mt-6 text-center font-code text-[10px] uppercase text-[var(--c-ink)]/45">
+      <p className="mt-6 text-center font-code text-[10px] uppercase text-[var(--c-ink-muted)]">
         Website {SITE_VERSION_LABEL}
       </p>
       <Modal
@@ -830,8 +828,8 @@ export default function SettingsPanel() {
         <h2 id="chat-model-switch-title" className="font-hand text-2xl font-bold text-[var(--c-heading)] md:text-3xl">
           Switch conversation model?
         </h2>
-        <p id="chat-model-switch-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/75 md:text-lg">
-          Chat context and history are model-specific. Switching clears this conversation from this device.
+        <p id="chat-model-switch-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/80 md:text-lg">
+          Switching models clears the current chat on this device.
         </p>
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
@@ -865,8 +863,8 @@ export default function SettingsPanel() {
             <h2 id="experimental-features-title" className="font-hand text-2xl font-bold text-[var(--c-heading)] md:text-3xl">
               Open the staging sketchbook?
             </h2>
-            <p id="experimental-features-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/75 md:text-lg">
-              Staging can be unstable and may use preview data or features. Enabling this setting saves your choice and opens the same page on staging.
+            <p id="experimental-features-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/80 md:text-lg">
+              Staging runs preview code and can be rough around the edges. Turning this on opens this page on staging.
             </p>
           </div>
         </div>

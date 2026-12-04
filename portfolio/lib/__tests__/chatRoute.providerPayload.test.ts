@@ -740,7 +740,7 @@ describe('chat route provider payload mapping', () => {
       const body = await response.json() as { reply: string; action: ActionExecution; signature: string };
 
       expect(body.action).toEqual({ navigateTo: '/projects' });
-      expect(body.reply).toBe('Taking you to the projects page ~.');
+      expect(body.reply).toBe('Pulling up projects.');
       expect(verifyAssistantMessage({ role: 'assistant', content: body.reply, action: body.action, signature: body.signature })).not.toBeNull();
     });
 

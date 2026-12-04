@@ -173,8 +173,8 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
               topic="notes"
               source="generic"
               focus={{ kind: 'note', id: note.slug }}
-              chatPrompt={`Let's talk through your engineering note "${note.title}" — what were the key trade-offs?`}
-              label="Ask AI Dhruv about this note"
+              chatPrompt={`Tell me about your note "${note.title}"`}
+              label="Ask about this note"
             />
           </div>
           {relatedProject ? (

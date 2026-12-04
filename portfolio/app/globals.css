@@ -123,6 +123,8 @@
     --c-terminal-h: clamp(18rem, 42dvh, 21rem);
     --c-terminal-h-md: 20rem;
     --c-terminal-max-w: 48rem;
+    --c-home-chat-h: clamp(23rem, 54dvh, 26rem);
+    --c-home-chat-h-md: 27rem;
     --t-terminal: 0.8125rem;
     --t-terminal-md: 0.9375rem;
     --c-terminal-shadow: inset 0 0 18px rgba(0, 0, 0, 0.32);
@@ -1114,6 +1116,10 @@ html[data-sudo-rainbow="on"] a {
     text-decoration-color: #a855f7;
   }
 }
+html[data-reduced-motion][data-sudo-rainbow="on"] a {
+  animation: none;
+  text-decoration-color: #a855f7;
+}
 
 /* ─────────────────────────────────────────────────────────────────────────
    Matrix Puzzle — styles for the `sudo admin` auth-failure shake and the
@@ -1248,6 +1254,10 @@ html[data-sudo-rainbow="on"] a {
     animation: none;
     opacity: 0.8;
   }
+}
+html[data-reduced-motion] .terminal-decrypt-bar__label::after {
+  animation: none;
+  opacity: 0.8;
 }
 
 /* Admin console styles live in app/admin/admin.css (loaded on /admin). */

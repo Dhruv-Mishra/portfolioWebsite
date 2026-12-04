@@ -231,4 +231,48 @@ describe('Modal focus lifecycle', () => {
     expect(documentMock.activeElement).toBe(opener);
     expect(documentMock.body.style.overflow).toBe('');
   });
+
+  it('skips inert controls during Tab wrapping and locks the route scroll container', async () => {
+    const scroller = { style: { overflow: 'auto' } };
+    const documentMock = Object.assign(new FakeDocument(), {
+      querySelector: (selector: string) => (selector === '[data-route-scroll-container]' ? scroller : null),
+    });
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: documentMock });
+    Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: FakeElement });
+
+    const opener = new FakeElement(documentMock, 'opener');
+    const inertControl = Object.assign(new FakeElement(documentMock, 'inert-btn'), {
+      closest: (selector: string) => (selector === '[inert]' ? {} : null),
+    });
+    const visibleControl = Object.assign(new FakeElement(documentMock, 'visible-btn'), {
+      closest: () => null,
+    });
+    const modalNode = new FakeModalElement(documentMock, [inertControl, visibleControl]);
+    documentMock.activeElement = opener;
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(ModalHarness, {
+          isOpen: true,
+          onClose: vi.fn(),
+          ariaLabel: 'Inert test dialog',
+        }, React.createElement('button', null, 'Visible')),
+        {
+          createNodeMock: (element) => (
+            (element.props as { role?: string }).role === 'dialog' ? modalNode : null
+          ),
+        },
+      );
+    });
+
+    expect(documentMock.activeElement).toBe(visibleControl);
+    expect(scroller.style.overflow).toBe('hidden');
+
+    documentMock.dispatchKey('Tab');
+    expect(documentMock.activeElement).toBe(visibleControl);
+
+    await act(async () => renderer.unmount());
+    expect(scroller.style.overflow).toBe('auto');
+  });
 });

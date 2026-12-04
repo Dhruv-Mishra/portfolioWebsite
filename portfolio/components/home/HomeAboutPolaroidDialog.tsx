@@ -36,6 +36,7 @@ export default function HomeAboutPolaroidDialog({
     closingRef.current = false;
     if (!dialog.open) {
       dialog.showModal();
+      window.dispatchEvent(new Event('sketchbook:raiseCursor'));
       if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) {
         moveFocus(document.activeElement);
       }

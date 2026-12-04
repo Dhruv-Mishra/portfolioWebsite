@@ -51,7 +51,7 @@ export default function NotFound() {
           </h2>
 
           <p className="text-xl md:text-2xl font-hand text-[var(--c-ink)]/80 mb-8 leading-relaxed max-w-lg mx-auto">
-            This sheet isn&apos;t in the sketchbook — the link may have moved or never existed.
+            Nothing on this page — must&apos;ve torn it out.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">

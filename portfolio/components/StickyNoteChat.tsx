@@ -257,12 +257,11 @@ function useTypewriter(
 // ─── Typing Ellipsis — bouncing dots with staggered scale wave ───
 // ─── Placeholder Typewriter — cycles through hint texts in the input box ———
 const PLACEHOLDER_TEXTS = [
-  'Write a note...',
+  'Pass a note...',
   'Ask about my projects...',
-  'What tech do I use?',
-  'Tell me a fun fact...',
-  'What games do I play?',
-  'Ask me anything...',
+  "What's the stack?",
+  'What do I build at Microsoft?',
+  'Go ahead, ask...',
 ] as const;
 const PLACEHOLDER_TYPE_SPEED = TIMING_TOKENS.placeholderTypeSpeed;
 const PLACEHOLDER_ERASE_SPEED = TIMING_TOKENS.placeholderEraseSpeed;
@@ -930,7 +929,7 @@ const RateLimitNote = memo(function RateLimitNote({ seconds }: { seconds: number
   return (
     <div className="chat-alert note-material" data-tone="rate">
       <TapeStrip />
-      Whoa, slow down! Even sticky notes need a breather. Try again in {seconds} seconds.
+      Easy there — give me {seconds}s to catch up.
     </div>
   );
 });
@@ -1427,8 +1426,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         {confirmKind === 'clear' && (
           <ConfirmContent
             titleId="chat-confirm-title"
-            title="Clear this conversation?"
-            body="This erases the entire chat from this device — every note in the thread above will be removed and cannot be recovered. Your suggestions will reset to the starter set."
+            title="Clear this chat?"
+            body="Wipes the notes above from this browser and resets the starter prompts."
             confirmLabel="Clear chat"
             confirmTone="danger"
             onCancel={() => setConfirmKind(null)}
@@ -1443,8 +1442,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         {confirmKind === 'enableLocal' && (
           <ConfirmContent
             titleId="chat-confirm-title"
-            title="Enable Local Transcription?"
-            body="Switches voice input from the browser's online speech API to an on-device Whisper model. First use downloads about 60-170 MB, depending on your browser, and stores it in the browser cache when available. Recorded audio stays on this device. The browser may download the files again if it clears the cache."
+            title="Use offline Whisper?"
+            body="Downloads a ~60–170 MB speech model once and caches it locally so mic audio stays on your device."
             confirmLabel="Download & enable"
             confirmTone="primary"
             onCancel={() => setConfirmKind(null)}

@@ -15,7 +15,7 @@ interface HomeVoiceNoteProps {
 
 export default function HomeVoiceNote({
   label = 'Talk to AI Dhruv',
-  srHint = 'starts a voice call with an AI version of Dhruv',
+  srHint = 'starts a voice call with Dhruv',
   context,
   className,
 }: HomeVoiceNoteProps) {

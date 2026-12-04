@@ -50,15 +50,15 @@ export default function Error({
           </div>
 
           <h1 className="text-5xl md:text-7xl font-hand font-bold text-[var(--c-heading)] mb-3">
-            Page Hit a Snag
+            Something tripped
           </h1>
 
           <h2 className="text-2xl md:text-3xl font-hand font-bold text-[var(--c-ink)] mb-5">
-            This view failed to render
+            This page stumbled
           </h2>
 
           <p className="text-lg md:text-xl font-hand text-[var(--c-ink)]/80 mb-8 leading-relaxed max-w-lg mx-auto">
-            Reloading the view usually clears transient state. If it keeps happening, return home while the error log is reviewed.
+            Hit reload and it should bounce back. If not, head home.
           </p>
 
           {process.env.NODE_ENV === 'development' && (

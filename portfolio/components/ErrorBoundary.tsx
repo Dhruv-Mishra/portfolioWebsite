@@ -53,10 +53,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <div className="text-center">
               <div className="text-6xl mb-4" aria-hidden="true">⚠️</div>
               <h1 className="text-3xl font-hand font-bold text-[var(--c-heading)] mb-4">
-                Oops! Something went wrong
+                Well, that wasn&apos;t supposed to happen
               </h1>
               <p className="text-lg font-hand text-[var(--c-ink)]/80 mb-6">
-                Don&apos;t worry, it&apos;s not your fault. The system encountered an unexpected error.
+                Hit the button below to head back home.
               </p>
               {process.env.NODE_ENV === 'development' && this.state.error && (
                 <pre className="text-xs text-left bg-gray-900 text-gray-100 p-4 rounded overflow-auto mb-4 max-h-40">

@@ -909,7 +909,7 @@ function tryMarkIntroComplete(): void {
   patch({
     introComplete: true,
     hud: 'live',
-    status: 'Live. Ask anything, or try a site action.',
+    status: 'Listening — go ahead.',
     recovery: 'none',
   });
   noteVoiceActivity('connect');
@@ -1253,7 +1253,7 @@ async function bootSession(): Promise<void> {
     socketReady = true;
     patch({
       phase: 'listening',
-      status: hasMic ? 'Connected. Waiting for the welcome.' : VOICE_MIC_PERMISSION_PROMPT,
+      status: hasMic ? 'Connected — picking up…' : VOICE_MIC_PERMISSION_PROMPT,
       welcomeHint: session.setup.welcomeHint || VOICE_WELCOME_HINT,
       error: hasMic ? null : snapshot.error,
       micLive: hasMic,
@@ -1317,7 +1317,7 @@ export function startVoiceSession(): Promise<void> {
     active: true,
     hud: 'intro',
     phase: 'connecting',
-    status: 'Switching to agent experience',
+    status: 'Ringing Dhruv…',
     userLine: '',
     agentLine: '',
     error: null,
@@ -1352,7 +1352,7 @@ export function retryVoiceSession(): Promise<void> {
     active: true,
     hud: 'intro',
     phase: 'connecting',
-    status: 'Switching to agent experience',
+    status: 'Ringing Dhruv…',
     userLine: '',
     agentLine: '',
     error: null,
@@ -1451,7 +1451,7 @@ export function enableVoiceCapture(): void {
     patch({
       micLive: true,
       error: null,
-      status: sentWelcome ? 'Connected. Waiting for the welcome.' : snapshot.status,
+      status: sentWelcome ? 'Connected — picking up…' : snapshot.status,
     });
   }).catch(async (caught) => {
     micEnableInFlight = false;

@@ -771,7 +771,7 @@ export default function SettingsPanel() {
           />
           <SettingToggle
             label="Speak by default"
-            detail="Automatically play newly completed assistant replies."
+            detail="Read new chat replies out loud."
             checked={speakByDefault}
             onChange={setSpeakByDefault}
           />
@@ -780,7 +780,7 @@ export default function SettingsPanel() {
         <SettingsGroup title="Voice Agent" icon={AudioLines}>
           <SettingToggle
             label="Low-network mode"
-            detail="Smaller audio frames. Disables live transcripts. Gemini Live is PCM-only."
+            detail="Smaller audio frames, no live captions."
             checked={voiceAgentPrefs.lowNetwork}
             onChange={(checked) => setVoiceAgentPref('lowNetwork', checked)}
           />
@@ -796,7 +796,7 @@ export default function SettingsPanel() {
         <SettingsGroup id="experiments" title="Experiments" icon={TriangleAlert}>
           <SettingToggle
             label="Enable experimental features"
-            detail={redirectPending ? 'Opening the staging build...' : 'Try preview features on the staging build.'}
+            detail={redirectPending ? 'Opening staging…' : 'Try preview builds on staging.'}
             checked={prefs.experimentalFeatures}
             disabled={redirectPending}
             onChange={handleExperimentalChange}
@@ -830,8 +830,8 @@ export default function SettingsPanel() {
         <h2 id="chat-model-switch-title" className="font-hand text-2xl font-bold text-[var(--c-heading)] md:text-3xl">
           Switch conversation model?
         </h2>
-        <p id="chat-model-switch-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/75 md:text-lg">
-          Chat context and history are model-specific. Switching clears this conversation from this device.
+        <p id="chat-model-switch-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/80 md:text-lg">
+          Switching models clears the current chat on this device.
         </p>
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
@@ -865,8 +865,8 @@ export default function SettingsPanel() {
             <h2 id="experimental-features-title" className="font-hand text-2xl font-bold text-[var(--c-heading)] md:text-3xl">
               Open the staging sketchbook?
             </h2>
-            <p id="experimental-features-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/75 md:text-lg">
-              Staging can be unstable and may use preview data or features. Enabling this setting saves your choice and opens the same page on staging.
+            <p id="experimental-features-description" className="mt-3 font-hand text-base leading-relaxed text-[var(--c-ink)]/80 md:text-lg">
+              Staging runs preview code and can be rough around the edges. Turning this on opens this page on staging.
             </p>
           </div>
         </div>

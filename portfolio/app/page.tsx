@@ -45,7 +45,7 @@ export default function Home() {
 
         <div className="flex flex-col items-center gap-2 lg:items-start">
           <HomeVoiceNote context={{ source: 'home', topic: 'home' }} />
-          <p className="font-hand text-[length:var(--t-hand-sm)] text-[var(--c-ink-muted)]">A voice agent that knows my work. Uses your mic.</p>
+          <p className="font-hand text-[length:var(--t-hand-sm)] text-[var(--c-ink-muted)]">Hmm... I wonder what this does</p>
         </div>
 
         <nav aria-label="Quick links" className="flex flex-wrap justify-center gap-x-5 gap-y-4 pt-1 lg:justify-start">

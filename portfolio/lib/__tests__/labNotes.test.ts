@@ -176,7 +176,7 @@ describe('labNotes.server loader and single-source wiring', () => {
 
   it('wires /notes into navigation paths, actions, and voice invocation', () => {
     expect(VALID_NAVIGATION_PATHS).toContain('/notes');
-    expect(getActionFallbackReply({ navigateTo: '/notes' })).toBe('Opening the engineering notes ~');
+    expect(getActionFallbackReply({ navigateTo: '/notes' })).toBe('Opening the notes.');
     expect(topicFromPath('/notes')).toBe('notes');
     expect(topicFromPath('/notes/voice-agent-barge-in')).toBe('notes');
   });

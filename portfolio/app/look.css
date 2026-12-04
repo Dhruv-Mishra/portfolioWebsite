@@ -452,7 +452,13 @@ html:not([data-notes="sticky"]) .nav-tab {
    The same look with the costly extras off: no wear layer, masks or drop-shadow filters, and no idle motion. */
 html[data-lite] .page-surface::after,
 html[data-lite] .stain { display: none; }
-html[data-lite] .page-surface { transition: none; }
+html[data-lite] .page-surface { background-image: none !important; transition: none; }
+html[data-lite] .page-binding {
+  background-color: var(--c-binding-bg);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 14px, var(--c-binding-stitch) 14px 20px);
+  background-size: 2px 100%;
+  background-repeat: repeat-y;
+}
 html[data-lite] .decor svg { -webkit-mask: none; mask: none; }
 html[data-lite] :is(.decor[data-drift], .decor-wipe, .decor-ink, [data-route-scroll-content]) { animation: none !important; }
 html[data-lite] [data-torn-edge] { -webkit-mask: none !important; mask: none !important; -webkit-mask-box-image: none !important; mask-border: none !important; }

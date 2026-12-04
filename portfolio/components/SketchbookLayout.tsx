@@ -5,9 +5,9 @@ import { useIsMobile } from '@/hooks/useMediaQuery';
 import { PAPER_NOISE_SVG } from '@/lib/assets';
 import { GRID_PATTERN, Z_INDEX } from '@/lib/designTokens';
 import { TOGGLE_DOODLE_MODE_EVENT } from '@/lib/doodleModeEvents';
-import SocialSidebar from './SocialSidebar';
-
 const FeedbackNote = dynamic(() => import('./FeedbackNote'), { ssr: false });
+// Desktop-only right rail; mobile renders SiteDock instead so phones never download SocialSidebar.
+const SocialSidebar = dynamic(() => import('./SocialSidebar'), { ssr: false });
 // Mobile-only chrome; desktop visitors never download it.
 const SiteDock = dynamic(() => import('./SiteDock'), { ssr: false });
 // Client-only page doodles; kept out of SSR HTML and filtered to active viewport, density, and theme.
@@ -117,7 +117,7 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
                     {children}
                 </main>
 
-                <SocialSidebar onFeedbackClick={openFeedback} />
+                {!isMobile ? <SocialSidebar onFeedbackClick={openFeedback} /> : null}
                 {isMobile ? <SiteDock onFeedbackClick={openFeedback} /> : null}
                 {feedbackLoaded ? <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} /> : null}
                 {doodleMounted ? <SketchbookDoodleOverlay open={doodleOpen} onClose={closeDoodle} /> : null}

@@ -29,6 +29,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
   const [leaving, setLeaving] = useState<number | null>(null);
   const [dir, setDir] = useState<1 | -1>(1);
   const [cycle, setCycle] = useState(0);
+  const [warmNext, setWarmNext] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [holds, setHolds] = useState<ReadonlySet<HoldReason>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
@@ -59,6 +60,11 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
     setIndex(indexRef.current);
     setCycle((value) => value + 1);
   }, [count]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWarmNext(true), 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -166,7 +172,8 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
       >
         {slides.map((slide, i) => {
           const state = stateOf(i);
-          const showImage = state !== 'idle';
+          // Avoid fetching slide 1 during initial LCP paint; warm it shortly after mount or on first navigation.
+          const showImage = state === 'active' || state === 'leaving' || (state === 'next' && (warmNext || cycle > 0));
           return (
             <article
               key={slide.slug}

@@ -13,15 +13,24 @@ describe('/api/tts adaptive frame compression', () => {
     }))).toBe(false);
   });
 
-  it('uses gzip only when one PCM frame clears the savings threshold', () => {
+  it('returns uncompressed audio asynchronously when compression is not negotiated', async () => {
+    const audio = Buffer.alloc(24_000);
+    await expect(createTtsStreamAudioFrame(audio, false)).resolves.toEqual({
+      audioBase64: audio.toString('base64'), compression: 'none',
+    });
+  });
+
+  it('uses gzip only when one PCM frame clears the savings threshold', async () => {
     const silence = Buffer.alloc(24_000);
-    const compressed = createTtsStreamAudioFrame(silence, true);
+    const pendingFrame = createTtsStreamAudioFrame(silence, true);
+    expect(pendingFrame).toBeInstanceOf(Promise);
+    const compressed = await pendingFrame;
 
     expect(compressed.compression).toBe('gzip');
     expect(compressed.uncompressedBytes).toBe(silence.length);
     expect(gunzipSync(Buffer.from(compressed.audioBase64, 'base64'))).toEqual(silence);
 
-    const raw = createTtsStreamAudioFrame(Buffer.from('small pcm frame'), true);
+    const raw = await createTtsStreamAudioFrame(Buffer.from('small pcm frame'), true);
     expect(raw).toMatchObject({
       audioBase64: Buffer.from('small pcm frame').toString('base64'),
       compression: 'none',

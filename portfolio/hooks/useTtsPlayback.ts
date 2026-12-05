@@ -488,8 +488,13 @@ export function useTtsPlayback({ preferClientSpeech = false }: UseTtsPlaybackOpt
       fallbackAudioRef.current.playbackRate = generatedAudioRate;
     }
 
-    // Scheduled PCM keeps its rate so its fixed start times remain contiguous.
-    // The new speed applies to chunks scheduled from here on.
+    // A completed single-buffer stream has no later chunks whose start times could drift.
+    if (playbackModeRef.current === 'stream' && streamDoneRef.current && sourceRefs.current.size === 1) {
+      sourceRefs.current.forEach((source) => {
+        source.playbackRate.value = generatedAudioRate;
+      });
+    }
+    // Otherwise, scheduled PCM keeps its rate so its fixed start times remain contiguous.
 
     if (playbackModeRef.current === 'browser') {
       browserUtterancesRef.current.forEach((utterance) => {

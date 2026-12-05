@@ -136,7 +136,16 @@ const LIST_CACHE_HEADERS = {
   'CDN-Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',
 };
 
-export async function GET() {
+const guestbookGetRateLimiter = createServerRateLimiter({ maxRequests: 60, windowMs: 60_000 });
+
+export async function GET(request?: NextRequest) {
+  const { limited, retryAfter } = guestbookGetRateLimiter.check(request ? getClientIP(request) : 'unknown');
+  if (limited) {
+    return Response.json(
+      { error: `Rate limited. Try again in ${retryAfter} seconds.` },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+    );
+  }
   const repo = resolveGuestbookRepo();
   const token = resolveGuestbookToken();
   if (!repo || !token) {

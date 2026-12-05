@@ -109,6 +109,15 @@ const PROJECT_ALIAS_TOKENS: Array<{ slug: ProjectSlug; aliases: string[] }> = [
   { slug: 'port-solace', aliases: ['port solace', 'solace', 'voxel game', 'voxelgame'] },
 ];
 
+const PROJECT_KEYWORD_PATTERNS = PROJECT_ACTIONS.map(project => ({
+  slug: project.slug,
+  patterns: project.keywords.map(keyword => new RegExp(keyword, 'i')),
+}));
+const COLLAPSED_PROJECT_ALIASES = PROJECT_ALIAS_TOKENS.map(project => ({
+  slug: project.slug,
+  aliases: project.aliases.map(collapseToken),
+}));
+
 function normalizeInput(input: string): string {
   return input
     .toLowerCase()
@@ -174,8 +183,8 @@ function getEditDistance(left: string, right: string): number {
 }
 
 function findProjectMention(input: string): ProjectSlug | null {
-  const matches = PROJECT_ACTIONS.filter(project =>
-    project.keywords.some(keyword => new RegExp(keyword, 'i').test(input)),
+  const matches = PROJECT_KEYWORD_PATTERNS.filter(project =>
+    project.patterns.some(pattern => pattern.test(input)),
   );
 
   if (matches.length !== 1) {
@@ -184,11 +193,11 @@ function findProjectMention(input: string): ProjectSlug | null {
       return null;
     }
 
-    const fuzzyMatches = PROJECT_ALIAS_TOKENS
+    const fuzzyMatches = COLLAPSED_PROJECT_ALIASES
       .map(project => ({
         slug: project.slug,
         bestDistance: Math.min(
-          ...project.aliases.map(alias => getEditDistance(candidate, collapseToken(alias))),
+          ...project.aliases.map(alias => getEditDistance(candidate, alias)),
         ),
       }))
       .filter(project => project.bestDistance <= 2)

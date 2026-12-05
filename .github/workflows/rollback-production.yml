@@ -172,24 +172,37 @@ jobs:
 
             KIT="/tmp/portfolio-rollback-kit-${{ github.run_id }}.tar.gz"
             STAGING="/tmp/portfolio-rollback-kit-${{ github.run_id }}"
-            LOG="/tmp/${SITE}-rollback-${{ github.run_id }}.log"
-            sudo rm -rf "$STAGING"
-            sudo mkdir -p "$STAGING"
-            sudo tar xzf "$KIT" -C "$STAGING"
-            sudo chmod +x "$STAGING/deploy.sh"
-
             DOCKER_CONFIG_DIR=""
+            RUNTIME_ENV_TEMP=""
+            RUNTIME_ENV_NEXT=""
+            LOG=""
             cleanup() {
               local exit_code=$?
               trap - EXIT
               set +e
               sudo rm -rf "$STAGING" 2>/dev/null || true
+              sudo rm -f "$KIT" 2>/dev/null || true
+              if [ -n "$LOG" ]; then
+                rm -f "$LOG" 2>/dev/null || true
+              fi
+              if [ -n "$RUNTIME_ENV_TEMP" ]; then
+                rm -f "$RUNTIME_ENV_TEMP" 2>/dev/null || true
+              fi
+              if [ -n "$RUNTIME_ENV_NEXT" ]; then
+                sudo rm -f "$RUNTIME_ENV_NEXT" 2>/dev/null || true
+              fi
               if [ -n "$DOCKER_CONFIG_DIR" ]; then
                 sudo rm -rf "$DOCKER_CONFIG_DIR" 2>/dev/null || true
               fi
               exit "$exit_code"
             }
             trap cleanup EXIT
+
+            LOG="$(umask 077 && mktemp "/tmp/${SITE}-rollback.XXXXXX")"
+            sudo rm -rf "$STAGING"
+            sudo mkdir -p "$STAGING"
+            sudo tar xzf "$KIT" -C "$STAGING"
+            sudo chmod +x "$STAGING/deploy.sh"
 
             if [ -n "${GHCR_READ_TOKEN:-}" ]; then
               DOCKER_CONFIG_DIR="$(mktemp -d)"
@@ -203,7 +216,7 @@ jobs:
               echo "ERROR: production runtime env file is missing: $RUNTIME_ENV_FILE"
               exit 1
             fi
-            RUNTIME_ENV_TEMP="$(mktemp)"
+            RUNTIME_ENV_TEMP="$(umask 077 && mktemp)"
             sudo awk -F= '$1 != "TTS_NODE_MODE" && $1 != "HF_TOKEN" && $1 != "HF_HOME" && $1 != "HF_HUB_CACHE" && ($1 !~ /^LOCAL_TTS_/ || $1 == "LOCAL_TTS_REFERENCE_PATH" || $1 == "LOCAL_TTS_REFERENCE_HOST_PATH")' \
               "$RUNTIME_ENV_FILE" > "$RUNTIME_ENV_TEMP"
             printf 'TTS_NODE_MODE=%s\n' "$TTS_MODE" >> "$RUNTIME_ENV_TEMP"
@@ -217,8 +230,10 @@ jobs:
             RUNTIME_ENV_GID="$(sudo stat -c '%g' "$RUNTIME_ENV_FILE")"
             RUNTIME_ENV_NEXT="${RUNTIME_ENV_FILE}.next.${{ github.run_id }}.$$"
             sudo install -m 600 -o "$RUNTIME_ENV_UID" -g "$RUNTIME_ENV_GID" "$RUNTIME_ENV_TEMP" "$RUNTIME_ENV_NEXT"
-            rm -f "$RUNTIME_ENV_TEMP"
             sudo mv -f "$RUNTIME_ENV_NEXT" "$RUNTIME_ENV_FILE"
+            RUNTIME_ENV_NEXT=""
+            rm -f "$RUNTIME_ENV_TEMP"
+            RUNTIME_ENV_TEMP=""
             echo "Synchronized rollback runtime settings for TTS role $TTS_MODE"
 
             if [ -n "$REQUESTED_SHA" ]; then
@@ -246,6 +261,8 @@ jobs:
 
       - name: Verify rollback on ${{ matrix.server.name }}
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        env:
+          SITE: ${{ inputs.site || 'portfolio' }}
         with:
           host: ${{ secrets[matrix.server.host_secret] }}
           username: ${{ secrets[matrix.server.user_secret] }}
@@ -253,9 +270,13 @@ jobs:
           port: ${{ secrets[matrix.server.port_secret] }}
           fingerprint: ${{ secrets[matrix.server.fingerprint_secret] }}
           command_timeout: 6m
+          envs: SITE
           script: |
             set -euo pipefail
-            SITE="${{ inputs.site || 'portfolio' }}"
+            if [ "$SITE" != "portfolio" ]; then
+              echo "ERROR: rollback site must be portfolio"
+              exit 1
+            fi
             SITE_CONF="/etc/deploy/sites/${SITE}.conf"
             PORT="3000"
             if sudo test -f "$SITE_CONF"; then
@@ -287,3 +308,27 @@ jobs:
           echo "## ${{ matrix.server.name }} rollback complete" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Requested target: \`${{ inputs.rollback_to_sha || 'newest previous retained release' }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  purge-cloudflare-cache:
+    name: Purge Cloudflare cache after rollback
+    needs: rollback-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+      CLOUDFLARE_CACHE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_CACHE_PURGE_TOKEN }}
+
+    steps:
+      - name: Purge Cloudflare cache for production
+        if: env.CLOUDFLARE_ZONE_ID != '' && env.CLOUDFLARE_CACHE_PURGE_TOKEN != ''
+        run: |
+          response="$(curl -sS --max-time 20 -X POST \
+            "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_CACHE_PURGE_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            --data '{"hosts":["${{ env.DOMAIN }}"]}' || true)"
+          if printf '%s' "$response" | grep -q '"success":[[:space:]]*true'; then
+            echo "Purged Cloudflare cache for ${{ env.DOMAIN }}"
+          else
+            echo "::warning::Cloudflare cache purge failed: ${response}"
+          fi

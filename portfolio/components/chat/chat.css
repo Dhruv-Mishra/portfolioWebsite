@@ -767,6 +767,64 @@ html[data-disco="on"]:not([data-reduced-motion]) .chat-slot {
   }
 }
 
+/* Chat bubble — red LLM response for "Only root should know that." */
+.matrix-chat-denied {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.dark .matrix-chat-denied {
+  color: #f87171;
+}
+
+/* Chat bubble — key reveal with copyable monospace pill */
+.matrix-chat-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.55rem;
+  margin: 0 0.15rem;
+  border-radius: 4px;
+  background: rgba(6, 78, 59, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  font-family: 'Fira Code', 'Menlo', monospace;
+  font-size: 0.82em;
+  color: #047857;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+.matrix-chat-key:hover {
+  background: rgba(6, 78, 59, 0.22);
+  border-color: rgba(16, 185, 129, 0.75);
+}
+
+.matrix-chat-key:active {
+  transform: scale(0.96);
+}
+
+.matrix-chat-key[data-copied="true"] {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.85);
+  color: #059669;
+}
+
+.dark .matrix-chat-key {
+  background: rgba(6, 78, 59, 0.25);
+  border-color: rgba(110, 231, 183, 0.55);
+  color: #6ee7b7;
+}
+
+.dark .matrix-chat-key:hover {
+  background: rgba(6, 78, 59, 0.35);
+  border-color: rgba(110, 231, 183, 0.85);
+}
+
+.dark .matrix-chat-key[data-copied="true"] {
+  background: rgba(16, 185, 129, 0.35);
+  color: #d1fae5;
+}
+
 /* The matrix puzzle replies are written on paper here, so they take paper inks in both themes. */
 html:not([data-notes="sticky"]) .chat-note .matrix-chat-denied { color: #b91c1c; }
 html:not([data-notes="sticky"]) .chat-note .matrix-chat-key { color: #065f46; background: rgb(6 78 59 / .12); border-color: rgb(4 120 87 / .55); }

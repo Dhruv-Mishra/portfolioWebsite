@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
-import { finalizeAssistantReplyText } from '@/lib/chatSanitization';
+import { finalizeAssistantReplyText, holdBackTrailingPartialMarker } from '@/lib/chatSanitization';
+
+describe('holdBackTrailingPartialMarker', () => {
+  it.each(['<think>', '</think>', '<tool_call>', '</tool_call>', '```'])('holds every split prefix of %s', (marker) => {
+    for (let length = 1; length <= marker.length; length++) {
+      expect(holdBackTrailingPartialMarker(`Safe answer ${marker.slice(0, length)}`)).toBe('Safe answer');
+      expect(holdBackTrailingPartialMarker(marker.slice(0, length))).toBe('');
+    }
+  });
+
+  it.each(['', 'Normal answer', 'Use x < y', 'An unrelated <tag', 'A fence ``` followed by text'])('preserves non-marker tails: %s', (text) => {
+    expect(holdBackTrailingPartialMarker(text)).toBe(text);
+  });
+
+  it('recognizes mixed-case markers without changing preceding text', () => {
+    expect(holdBackTrailingPartialMarker('Safe answer </ThI')).toBe('Safe answer');
+  });
+});
 
 describe('finalizeAssistantReplyText', () => {
   it('removes trailing tool artifacts before adding terminal punctuation', () => {

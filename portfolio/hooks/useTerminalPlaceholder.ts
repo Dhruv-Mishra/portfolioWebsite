@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * useTerminalPlaceholder — types and erases terminal command hints into a `<span>` while the input is empty.
+ * Cycling placeholders type and erase hints into a `<span>` while the input is empty.
  * Marks the span's parent with `data-typing` so the block cursor stays solid while characters stream and
  * blinks during pauses. It holds still while the terminal is off screen, and under reduced motion it shows one
  * static hint.
  */
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TIMING_TOKENS } from '@/lib/designTokens';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 
@@ -20,16 +20,41 @@ const PHRASES = [
   'type a command…',
 ] as const;
 
-export function useTerminalPlaceholder(isActive: boolean) {
-  const ref = useRef<HTMLSpanElement>(null);
+interface CyclingPlaceholderOptions {
+  inactiveText?: string;
+  typeStartDelay?: number;
+  pauseDuration?: number;
+}
+
+export function useCyclingPlaceholder(
+  phrases: readonly string[],
+  isActive: boolean,
+  {
+    inactiveText = phrases[0] ?? '',
+    typeStartDelay = 0,
+    pauseDuration = TIMING_TOKENS.pauseExtra,
+  }: CyclingPlaceholderOptions = {},
+) {
+  const elRef = useRef<HTMLSpanElement | null>(null);
+  const initializedRef = useRef(false);
+  const [mountVersion, setMountVersion] = useState(0);
   const idxRef = useRef(0);
   const reducedMotion = useEffectiveReducedMotion();
 
+  const ref = useCallback((node: HTMLSpanElement | null) => {
+    if (elRef.current === node) return;
+    elRef.current = node;
+    if (initializedRef.current) {
+      setMountVersion((version) => version + 1);
+    }
+  }, []);
+
   useEffect(() => {
-    const el = ref.current;
+    initializedRef.current = true;
+    const el = elRef.current;
     if (!el) return;
-    if (!isActive || reducedMotion) {
-      el.textContent = PHRASES[0];
+    if (!isActive || reducedMotion || phrases.length === 0) {
+      el.textContent = isActive ? phrases[0] ?? '' : inactiveText;
       return;
     }
 
@@ -65,27 +90,31 @@ export function useTerminalPlaceholder(isActive: boolean) {
         schedule(() => {
           setTyping(true);
           step(text, length - 1, true);
-        }, TIMING_TOKENS.pauseExtra);
+        }, pauseDuration);
       } else if (length > 0) {
         schedule(() => step(text, length - 1, true), TIMING_TOKENS.placeholderEraseSpeed);
       } else {
         setTyping(false);
         idxRef.current += 1;
-        schedule(cycle, TIMING_TOKENS.pauseShort);
+        schedule(cycle, TIMING_TOKENS.pauseShort + typeStartDelay);
       }
     };
     const cycle = () => {
       setTyping(true);
-      step(PHRASES[idxRef.current % PHRASES.length], 1, false);
+      step(phrases[idxRef.current % phrases.length], 1, false);
     };
 
-    schedule(cycle, TIMING_TOKENS.initialDelay);
+    schedule(cycle, TIMING_TOKENS.initialDelay + typeStartDelay);
     return () => {
       clearTimeout(timer);
       observer?.disconnect();
       setTyping(false);
     };
-  }, [isActive, reducedMotion]);
+  }, [mountVersion, phrases, isActive, reducedMotion, inactiveText, typeStartDelay, pauseDuration]);
 
   return ref;
+}
+
+export function useTerminalPlaceholder(isActive: boolean) {
+  return useCyclingPlaceholder(PHRASES, isActive);
 }

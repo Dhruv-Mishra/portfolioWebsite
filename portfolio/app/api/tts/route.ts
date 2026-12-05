@@ -68,12 +68,6 @@ function createErrorResponse(error: unknown): Response {
   return Response.json({ error: 'Local TTS is unavailable right now.' }, { status: 503 });
 }
 
-function toArrayBuffer(buffer: Buffer): ArrayBuffer {
-  const body = new ArrayBuffer(buffer.length);
-  new Uint8Array(body).set(buffer);
-  return body;
-}
-
 export async function GET(request: NextRequest): Promise<Response> {
   const originError = validateOrigin(request, { requireOrigin: true });
   if (originError) return originError;
@@ -174,6 +168,7 @@ export async function POST(request: NextRequest): Promise<Response> {
           let sentReady = false;
 
           for await (const chunk of streamLocalTtsCached(text, options, signal)) {
+            const frame = await createTtsStreamAudioFrame(chunk.audio, acceptsGzip);
             if (!sentReady) {
               if (!safeEnqueue({
                 codec: 'pcm_s16le',
@@ -186,7 +181,7 @@ export async function POST(request: NextRequest): Promise<Response> {
               sentReady = true;
             }
             if (!safeEnqueue({
-              ...createTtsStreamAudioFrame(chunk.audio, acceptsGzip),
+              ...frame,
               durationMs: chunk.durationMs,
               index: chunk.index,
               sampleRate: chunk.sampleRate,
@@ -224,7 +219,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   try {
     const wav = await synthesizeLocalTtsCached(text, options, request.signal);
-    return new NextResponse(toArrayBuffer(wav), {
+    return new NextResponse(new Uint8Array(wav.buffer as ArrayBuffer, wav.byteOffset, wav.byteLength), {
       headers: {
         'Cache-Control': 'no-store',
         'Content-Length': String(wav.length),

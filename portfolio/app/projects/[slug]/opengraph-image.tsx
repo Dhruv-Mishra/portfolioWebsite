@@ -3,6 +3,7 @@ import { isProjectSlug, PROJECT_SLUG_LIST, type ProjectSlug } from '@/lib/projec
 import { getProjectBySlug, PROJECTS, type ProjectAccent } from '@/lib/projects';
 
 export const dynamic = 'force-static';
+export const dynamicParams = false;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 export const alt = 'Project case study card';

@@ -236,6 +236,7 @@ readonly DEPLOY_RELEASES_DIR="${DEPLOY_ROOT}/releases"
 readonly DEPLOY_CURRENT_LINK="${DEPLOY_ROOT}/current"
 readonly DEPLOY_ENV_FILE="${DEPLOY_CONFIG_DIR}/.env.local"
 readonly DEPLOY_LOCK_FILE="/var/lock/${SERVICE_NAME}-deploy.lock"
+readonly HOST_OPS_LOCK_FILE="/var/lock/portfolio-host-ops.lock"
 readonly TTS_CACHE_DIR="/var/cache/${SERVICE_NAME}/pocket-tts"
 readonly LEGACY_TTS_CACHE_DIR="/var/cache/${SERVICE_NAME}/kitten-tts"
 readonly DOCKER_BUNDLED_TTS_REFERENCE_PATH="/app/public/sounds/voice/TTSReference.mp3"
@@ -295,9 +296,12 @@ ROLLBACK_SYSTEMD_BACKUP=""
 ROLLBACK_NGINX_BACKUP=""
 ROLLBACK_PREV_SHA=""
 ROLLBACK_SYSTEMD_ACTIVATED=false
+ROLLBACK_SERVICE_STOPPED=false
 ROLLBACK_SYMLINK_FLIPPED=false
 ROLLBACK_NGINX_ACTIVATED=false
 ROLLBACK_PREV_DOCKER_IMAGE=""
+EXTRACT_CONTAINER=""
+HOST_OPS_LOCK_DEPTH=0
 
 # Staging files (written before atomic activation)
 STAGED_SYSTEMD_UNIT=""
@@ -307,13 +311,39 @@ STAGED_NGINX_CONF=""
 # LOGGING
 #===============================================================================
 
+acquire_host_ops_lock() {
+    if (( HOST_OPS_LOCK_DEPTH == 0 )); then
+        exec 8>"${HOST_OPS_LOCK_FILE}" || return 1
+        flock -w 120 8 || return 1
+    fi
+    HOST_OPS_LOCK_DEPTH=$((HOST_OPS_LOCK_DEPTH + 1))
+}
+
+release_host_ops_lock() {
+    if (( HOST_OPS_LOCK_DEPTH > 0 )); then
+        HOST_OPS_LOCK_DEPTH=$((HOST_OPS_LOCK_DEPTH - 1))
+        if (( HOST_OPS_LOCK_DEPTH == 0 )); then
+            flock -u 8 2>/dev/null || true
+            exec 8>&-
+        fi
+    fi
+}
+
+log_file_writable() {
+    [[ -n "${LOG_FILE:-}" ]] && {
+        [[ -w "${LOG_FILE}" ]] || { [[ ! -e "${LOG_FILE}" ]] && [[ -d "${LOG_DIR}" ]] && [[ -w "${LOG_DIR}" ]]; }
+    }
+}
+
 log() {
     local level="$1"; shift
     local message="$*"
     local ts
     ts=$(date '+%Y-%m-%d %H:%M:%S')
 
-    echo "[${ts}] [${level}] ${message}" >> "${LOG_FILE}"
+    if log_file_writable; then
+        echo "[${ts}] [${level}] ${message}" >> "${LOG_FILE}"
+    fi
 
     case "${level}" in
         INFO)    echo -e "${CYAN}[${ts}]${NC} ${GREEN}[INFO]${NC} ${message}" ;;
@@ -329,7 +359,9 @@ log_separator() {
     local line
     line=$(printf '%*s' 80 '' | tr ' ' "${1:-=}")
     echo -e "${BLUE}${line}${NC}"
-    echo "${line}" >> "${LOG_FILE}"
+    if log_file_writable; then
+        echo "${line}" >> "${LOG_FILE}"
+    fi
 }
 
 #===============================================================================
@@ -489,6 +521,11 @@ cleanup() {
     trap - EXIT
     set +e
 
+    if [[ -n "${EXTRACT_CONTAINER}" ]]; then
+        docker rm -f "${EXTRACT_CONTAINER}" >/dev/null 2>&1 || true
+        EXTRACT_CONTAINER=""
+    fi
+
     if [[ ${exit_code} -ne 0 ]]; then
         log_separator
         log ERROR "Deployment failed (exit ${exit_code}). Log: ${LOG_FILE}"
@@ -504,6 +541,10 @@ cleanup() {
         local dur=$(( $(date +%s) - DEPLOYMENT_START_TIME ))
         log INFO "Total time: $((dur / 60))m $((dur % 60))s"
     fi
+
+    while (( HOST_OPS_LOCK_DEPTH > 0 )); do
+        release_host_ops_lock
+    done
 
     exit "${exit_code}"
 }
@@ -544,16 +585,25 @@ rollback_artifact() {
         systemctl disable "${SERVICE_NAME}" 2>/dev/null || true
         rm -f "${SYSTEMD_UNIT}"
         systemctl daemon-reload
+    elif [[ "${ROLLBACK_SERVICE_STOPPED}" == "true" ]]; then
+        log INFO "Restarting previously stopped service ${SERVICE_NAME}..."
+        systemctl start "${SERVICE_NAME}" 2>/dev/null || \
+            log ERROR "CRITICAL: Service restart after pre-activation failure failed"
     fi
 
     # 3. Restore nginx config (if we activated a new one) and reload
     if [[ "${ROLLBACK_NGINX_ACTIVATED}" == "true" ]] && [[ -n "${ROLLBACK_NGINX_BACKUP}" ]] && [[ -f "${ROLLBACK_NGINX_BACKUP}" ]]; then
         log INFO "Restoring nginx config from ${ROLLBACK_NGINX_BACKUP}"
-        if cp "${ROLLBACK_NGINX_BACKUP}" "${NGINX_ACTIVE_CONF}" && nginx -t &>/dev/null; then
-            systemctl reload nginx
-            log SUCCESS "nginx rolled back"
+        if acquire_host_ops_lock; then
+            if cp "${ROLLBACK_NGINX_BACKUP}" "${NGINX_ACTIVE_CONF}" && nginx -t &>/dev/null && systemctl reload nginx; then
+                clear_nginx_proxy_cache
+                log SUCCESS "nginx rolled back"
+            else
+                log ERROR "CRITICAL: nginx rollback failed — manual intervention required"
+            fi
+            release_host_ops_lock
         else
-            log ERROR "CRITICAL: nginx rollback failed — manual intervention required"
+            log ERROR "CRITICAL: Could not acquire host lock for nginx rollback"
         fi
     fi
 
@@ -578,11 +628,16 @@ rollback_artifact() {
 rollback_legacy_nginx() {
     if [[ -n "${ROLLBACK_NGINX_BACKUP}" ]] && [[ -f "${ROLLBACK_NGINX_BACKUP}" ]]; then
         log WARN "Rolling back nginx configuration..."
-        if cp "${ROLLBACK_NGINX_BACKUP}" "${NGINX_ACTIVE_CONF}" && nginx -t &>/dev/null; then
-            systemctl reload nginx
-            log SUCCESS "nginx rolled back"
+        if acquire_host_ops_lock; then
+            if cp "${ROLLBACK_NGINX_BACKUP}" "${NGINX_ACTIVE_CONF}" && nginx -t &>/dev/null && systemctl reload nginx; then
+                clear_nginx_proxy_cache
+                log SUCCESS "nginx rolled back"
+            else
+                log ERROR "CRITICAL: nginx rollback failed — manual intervention required"
+            fi
+            release_host_ops_lock
         else
-            log ERROR "CRITICAL: nginx rollback failed — manual intervention required"
+            log ERROR "CRITICAL: Could not acquire host lock for nginx rollback"
         fi
     fi
 }
@@ -1190,6 +1245,23 @@ validate_env_file() {
         exit 1
     fi
 
+    if [[ "${MODE}" == "image" ]]; then
+        local quoted_lines
+        quoted_lines=$(grep -nvE '^[[:space:]]*(#|$)' "${DEPLOY_ENV_FILE}" | grep -E "^[0-9]+:[^=]+=[[:space:]]*[\"']" || true)
+        if [[ -n "${quoted_lines}" ]]; then
+            log WARN ".env.local has quoted values: Docker --env-file passes surrounding quotes literally. Audit these keys before the next deploy:"
+            local shown=0
+            while IFS= read -r line; do
+                (( shown < 5 )) || break
+                shown=$((shown + 1))
+                local line_no="${line%%:*}"
+                local key="${line#*:}"
+                key="${key%%=*}"
+                log WARN "  > line ${line_no}: ${key}"
+            done <<< "${quoted_lines}"
+        fi
+    fi
+
     log SUCCESS ".env.local valid (${required_count} required vars, systemd-compatible)"
 }
 
@@ -1476,8 +1548,7 @@ stage_image_release() {
     NEW_RELEASE_DIR="${staging}"
 
     docker rm -f "${extract_container}" >/dev/null 2>&1 || true
-    # shellcheck disable=SC2064
-    trap "docker rm -f '${extract_container}' >/dev/null 2>&1 || true" RETURN
+    EXTRACT_CONTAINER="${extract_container}"
 
     docker create --name "${extract_container}" "${DOCKER_IMAGE}" >/dev/null
 
@@ -1498,7 +1569,7 @@ stage_image_release() {
     fi
 
     docker rm -f "${extract_container}" >/dev/null 2>&1 || true
-    trap - RETURN
+    EXTRACT_CONTAINER=""
 
     carry_over_static_assets "${staging}"
 
@@ -1536,33 +1607,81 @@ prune_docker_images() {
         return 0
     fi
 
+    acquire_host_ops_lock || return 1
     log STEP "Pruning old Docker images for ${SERVICE_NAME}..."
 
     local repository="${DOCKER_IMAGE%@*}"
     repository="${repository%:*}"
     if [[ -z "${repository}" ]]; then
         log WARN "Could not infer Docker repository for pruning"
+        release_host_ops_lock
         return 0
     fi
 
-    local current_id=""
-    current_id="$(docker image inspect --format '{{.Id}}' "${DOCKER_IMAGE}" 2>/dev/null || true)"
-    local previous_id=""
+    local -A protected_ids=()
+    local resolved_id=""
+    if ! resolved_id="$(docker image inspect --format '{{.Id}}' "${DOCKER_IMAGE}" 2>/dev/null)" || [[ -z "${resolved_id}" ]]; then
+        log WARN "Could not resolve current image; skipping prune"
+        release_host_ops_lock
+        return 1
+    fi
+    protected_ids["${resolved_id}"]=1
     if [[ -n "${ROLLBACK_PREV_DOCKER_IMAGE}" ]]; then
-        previous_id="$(docker image inspect --format '{{.Id}}' "${ROLLBACK_PREV_DOCKER_IMAGE}" 2>/dev/null || true)"
+        if ! resolved_id="$(docker image inspect --format '{{.Id}}' "${ROLLBACK_PREV_DOCKER_IMAGE}" 2>/dev/null)" || [[ -z "${resolved_id}" ]]; then
+            log WARN "Could not resolve previous image; skipping prune"
+            release_host_ops_lock
+            return 1
+        fi
+        protected_ids["${resolved_id}"]=1
     fi
 
+    # Protect every running/stopped container, including other sites and retagged images.
+    local containers container_id container_images container_image
+    if ! containers="$(docker ps -aq 2>/dev/null)"; then
+        log WARN "Could not list host containers; skipping prune"
+        release_host_ops_lock
+        return 1
+    fi
+    while IFS= read -r container_id; do
+        [[ -n "${container_id}" ]] || continue
+        if ! container_images="$(docker inspect --format '{{.Image}} {{.Config.Image}}' "${container_id}" 2>/dev/null)"; then
+            log WARN "Could not inspect host container; skipping prune"
+            release_host_ops_lock
+            return 1
+        fi
+        read -r resolved_id container_image <<< "${container_images}"
+        [[ -n "${resolved_id}" ]] && protected_ids["${resolved_id}"]=1
+        resolved_id="$(docker image inspect --format '{{.Id}}' "${container_image}" 2>/dev/null || true)"
+        [[ -n "${resolved_id}" ]] && protected_ids["${resolved_id}"]=1
+    done <<< "${containers}"
+
+    # Retained releases must remain available for rollback across all sites on this host.
+    local meta_file meta_image
+    for meta_file in /opt/*/releases/*/.deploy/meta.json; do
+        [[ -f "${meta_file}" ]] || continue
+        meta_image="$(sed -n 's/.*"image"[[:space:]]*:[[:space:]]*"\([^" ]*\)".*/\1/p' "${meta_file}" | head -1)"
+        if [[ -n "${meta_image}" ]]; then
+            resolved_id="$(docker image inspect --format '{{.Id}}' "${meta_image}" 2>/dev/null || true)"
+            [[ -n "${resolved_id}" ]] && protected_ids["${resolved_id}"]=1
+        fi
+    done
+
     # Full IDs on both sides: `docker images` truncates by default while inspect does not.
+    local image_list
+    if ! image_list="$(docker images --no-trunc --format '{{.Repository}} {{.ID}}')"; then
+        log WARN "Could not list host images; skipping prune"
+        release_host_ops_lock
+        return 1
+    fi
+    local image_ids=()
     mapfile -t image_ids < <(
-        docker images --no-trunc --format '{{.Repository}} {{.ID}}' \
-            | awk -v repo="${repository}" '$1 == repo { print $2 }' \
-            | sort -u
+        printf '%s\n' "${image_list}" | awk -v repo="${repository}" '$1 == repo { print $2 }' | sort -u
     )
 
     local removed=0
     local image_id
     for image_id in "${image_ids[@]}"; do
-        if [[ -z "${image_id}" ]] || [[ "${image_id}" == "${current_id}" ]] || [[ "${image_id}" == "${previous_id}" ]]; then
+        if [[ -z "${image_id}" ]] || [[ -n "${protected_ids[${image_id}]+x}" ]]; then
             continue
         fi
         if docker rmi "${image_id}" >/dev/null 2>&1; then
@@ -1571,6 +1690,7 @@ prune_docker_images() {
     done
 
     log SUCCESS "Docker image prune complete (${removed} old ${repository} image(s) removed)"
+    release_host_ops_lock
 }
 
 #===============================================================================
@@ -1709,6 +1829,9 @@ ExecStart=${docker_bin} run --name ${DOCKER_CONTAINER_NAME} --rm --pull=never \
   --security-opt=no-new-privileges:true \
   --pids-limit=256 \
   --oom-score-adj=500 \
+  --log-driver=json-file \
+  --log-opt max-size=10m \
+  --log-opt max-file=2 \
   --env-file ${DEPLOY_ENV_FILE} \
   --env NODE_ENV=production \
   --env PORT=${NEXTJS_PORT} \
@@ -1763,9 +1886,9 @@ backup_existing_systemd() {
 activate_systemd_unit() {
     log STEP "Activating systemd unit..."
     cp "${STAGED_SYSTEMD_UNIT}" "${SYSTEMD_UNIT}"
+    ROLLBACK_SYSTEMD_ACTIVATED=true
     systemctl daemon-reload
     systemctl enable "${SERVICE_NAME}" &>/dev/null || true
-    ROLLBACK_SYSTEMD_ACTIVATED=true
     log SUCCESS "systemd unit active"
 }
 
@@ -1782,6 +1905,7 @@ ensure_nginx_zones() {
     # If zones are already defined elsewhere with the same name, nginx will fail
     # on duplicate-zone error. Detect that case and skip.
 
+    acquire_host_ops_lock || return 1
     log STEP "Ensuring nginx rate-limit zones exist..."
 
     local global_has_api=false
@@ -1807,6 +1931,7 @@ ensure_nginx_zones() {
 
     if [[ "${global_has_api}" == "true" ]] && [[ "${global_has_general}" == "true" ]]; then
         log DEBUG "limit_req_zone api/general already defined — skipping"
+        release_host_ops_lock
         return 0
     fi
 
@@ -1824,6 +1949,7 @@ ZONES
     } > "${NGINX_ZONES_CONF}"
     chmod 644 "${NGINX_ZONES_CONF}"
     log SUCCESS "Wrote ${NGINX_ZONES_CONF}"
+    release_host_ops_lock
 }
 
 append_private_tts_gateway() {
@@ -1982,8 +2108,8 @@ http {
     # sandbox validates against a known-good definition regardless of where
     # the real VM declares them (nginx.conf vs conf.d). Duplicates in
     # conf.d/ are stripped above to prevent collisions.
-    limit_req_zone $binary_remote_addr zone=api:10m rate=30r/m;
-    limit_req_zone $binary_remote_addr zone=general:10m rate=120r/m;
+    limit_req_zone $binary_remote_addr zone=api:10m rate=5r/s;
+    limit_req_zone $binary_remote_addr zone=general:10m rate=10r/s;
 
 SANDBOX_HEAD
         printf '    include %s/conf.d/*.conf;\n' "${sandbox}"
@@ -2019,6 +2145,7 @@ activate_nginx_config() {
         log WARN "Skipping nginx activation (--skip-nginx)"
         return 0
     fi
+    acquire_host_ops_lock || return 1
     log STEP "Activating nginx config..."
 
     install -m 600 -o root -g root "${STAGED_NGINX_CONF}" "${NGINX_ACTIVE_CONF}"
@@ -2048,6 +2175,7 @@ activate_nginx_config() {
     fi
 
     log SUCCESS "nginx config activated (reload deferred until after service up)"
+    release_host_ops_lock
 }
 
 #===============================================================================
@@ -2206,14 +2334,17 @@ reload_nginx() {
     if [[ "${SKIP_NGINX}" == "true" ]]; then
         return 0
     fi
+    acquire_host_ops_lock || return 1
     log STEP "Reloading nginx..."
     systemctl reload nginx 2>&1 | tee -a "${LOG_FILE}" \
-        || { log ERROR "nginx reload failed"; return 1; }
+        || { release_host_ops_lock; log ERROR "nginx reload failed"; return 1; }
     if ! systemctl is-active --quiet nginx; then
+        release_host_ops_lock
         log ERROR "nginx is not running after reload!"
         return 1
     fi
     log SUCCESS "nginx reloaded"
+    release_host_ops_lock
 }
 
 clear_nginx_proxy_cache() {
@@ -2345,6 +2476,7 @@ artifact_deploy() {
     # old release dir at the moment of swap.
     if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
         log DEBUG "Stopping ${SERVICE_NAME}..."
+        ROLLBACK_SERVICE_STOPPED=true
         systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
         sleep 2
     fi
@@ -2361,7 +2493,6 @@ artifact_deploy() {
     # Activate NEW nginx config (references DEPLOY_CURRENT_LINK, which now
     # points at the new release). Not reloaded yet — just staged to disk.
     activate_nginx_config
-    clear_nginx_proxy_cache
 
     # Start service. If this fails, cleanup() rolls back symlink + systemd.
     # nginx stays on whatever config was active at entry (config file is
@@ -2371,6 +2502,8 @@ artifact_deploy() {
         log ERROR "Service did not come up healthy"
         exit 1
     fi
+
+    clear_nginx_proxy_cache
 
     # Service is up on the new release. Now reload nginx to adopt the new
     # config. The staged config already passed `nginx -t`, so a failed reload
@@ -2419,6 +2552,7 @@ image_deploy() {
 
     if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
         log DEBUG "Stopping ${SERVICE_NAME}..."
+        ROLLBACK_SERVICE_STOPPED=true
         systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
         sleep 2
     fi
@@ -2428,12 +2562,13 @@ image_deploy() {
     activate_systemd_unit
     atomic_symlink_swap
     activate_nginx_config
-    clear_nginx_proxy_cache
 
     if ! start_service; then
         log ERROR "Containerized service did not come up healthy"
         exit 1
     fi
+
+    clear_nginx_proxy_cache
 
     if ! reload_nginx; then
         log ERROR "nginx reload failed; rolling back."
@@ -2602,6 +2737,7 @@ rollback_deploy() {
 
     if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
         log DEBUG "Stopping ${SERVICE_NAME} before rollback..."
+        ROLLBACK_SERVICE_STOPPED=true
         systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
         sleep 2
     fi
@@ -2614,12 +2750,13 @@ rollback_deploy() {
     activate_systemd_unit
     atomic_symlink_swap
     activate_nginx_config
-    clear_nginx_proxy_cache
 
     if ! start_service; then
         log ERROR "Rollback target did not come up healthy"
         exit 1
     fi
+
+    clear_nginx_proxy_cache
 
     if ! reload_nginx; then
         log ERROR "nginx reload failed during rollback"
@@ -2833,6 +2970,7 @@ deploy_legacy_nginx() {
         log WARN "Skipping nginx (--skip-nginx)"
         return 0
     fi
+    acquire_host_ops_lock || return 1
     log STEP "Deploying nginx config (legacy)..."
     if [[ -f "${NGINX_ACTIVE_CONF}" ]]; then
         ROLLBACK_NGINX_BACKUP="${BACKUP_DIR}/${SERVICE_NAME}.backup.$(date +%Y%m%d-%H%M%S)"
@@ -2853,6 +2991,7 @@ deploy_legacy_nginx() {
         exit 1
     fi
     systemctl reload nginx
+    release_host_ops_lock
 }
 
 legacy_deploy() {

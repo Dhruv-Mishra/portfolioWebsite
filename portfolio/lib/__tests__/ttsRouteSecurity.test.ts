@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 const localTtsMocks = vi.hoisted(() => ({
   assertQueueAvailable: vi.fn(async () => undefined),
@@ -222,6 +223,39 @@ describe('/api/tts security', () => {
     }
     expect(log).not.toHaveBeenCalled();
     expect(localTtsMocks.synthesizeCached).not.toHaveBeenCalled();
+  });
+
+  it('returns exactly the WAV buffer view without including backing-buffer bytes', async () => {
+    const backing = Buffer.from('beforeRIFFaudioafter');
+    const wav = backing.subarray(6, 15);
+    localTtsMocks.synthesizeCached.mockResolvedValueOnce(wav);
+    const response = await POST(new NextRequest(ttsRequest({ text: 'wav view' })));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('audio/wav');
+    expect(response.headers.get('Content-Length')).toBe(String(wav.byteLength));
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(wav);
+  });
+
+  it('does not read or log voice events in production even with LOG_RAW enabled', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('LOG_RAW', 'true');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const request = new Request('http://localhost/api/log/voice', { method: 'POST', body: 'not json' });
+    expect((await POSTVoiceLog(request as never)).status).toBe(204);
+    expect(request.bodyUsed).toBe(false);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('strips CR/LF and bounds the voice event name to 80 characters', async () => {
+    vi.stubEnv('LOG_RAW', 'true');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const body = JSON.stringify({ event: `start\r\n${'x'.repeat(100)}`, detail: 'details' });
+    const request = new Request('http://localhost/api/log/voice', {
+      method: 'POST', body,
+      headers: { origin: 'https://whoisdhruv.com', 'content-length': String(Buffer.byteLength(body)) },
+    });
+    expect((await POSTVoiceLog(request as never)).status).toBe(204);
+    expect(log).toHaveBeenCalledWith(`[voice] start${'x'.repeat(75)}`, 'details');
   });
 
   it('does not read voice log bodies when logging is disabled', async () => {

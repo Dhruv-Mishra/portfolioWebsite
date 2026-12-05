@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectOrError } from '@/lib/boundedJson.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
 import { validateOrigin } from '@/lib/validateOrigin';
+import { isRawLogEnabled } from '@/lib/llmConfig';
 
 export const runtime = 'nodejs';
 
@@ -19,8 +20,8 @@ const voiceLogRateLimiter = createServerRateLimiter({
 });
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Disabled unless LOG_RAW is set: return before reading any body.
-  if (process.env.LOG_RAW !== 'true') {
+  // Return before reading any body when raw logging is disabled.
+  if (!isRawLogEnabled()) {
     return new NextResponse(null, { status: 204 });
   }
 
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const payload = await readJsonObjectOrError<VoiceLogPayload>(req, MAX_VOICE_BODY_BYTES);
   if (payload instanceof Response) return payload;
-  const event = typeof payload.event === 'string' ? payload.event : 'unknown';
+  const event = (typeof payload.event === 'string' ? payload.event : 'unknown').replace(/[\r\n]/g, '').slice(0, 80);
   console.log(`[voice] ${event}`, payload.detail ?? '');
   return new NextResponse(null, { status: 204 });
 }

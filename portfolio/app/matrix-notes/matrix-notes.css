@@ -24,12 +24,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) [data-matrix-note] {
-    animation-name: matrix-note-reduced-in !important;
-  }
-}
-
-html[data-motion="reduced"] [data-matrix-note] {
+html[data-reduced-motion] [data-matrix-note] {
   animation-name: matrix-note-reduced-in !important;
 }

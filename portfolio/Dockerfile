@@ -11,11 +11,13 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     SKIP_EMBEDDINGS_BUILD=1 \
     ONNXRUNTIME_NODE_INSTALL=skip
 
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --global "npm@${NPM_VERSION}"
+
 COPY package.json package-lock.json ./
 COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN --mount=type=cache,target=/root/.npm \
-    npm install --global "npm@${NPM_VERSION}" \
-    && npm ci --no-audit --no-fund
+    npm ci --no-audit --no-fund
 
 # Built once on $BUILDPLATFORM for both arches: Next output differs per build (Server Action IDs).
 FROM deps AS builder

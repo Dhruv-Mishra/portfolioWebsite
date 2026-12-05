@@ -9,8 +9,6 @@
   color: var(--c-ink);
 }
 
-.about-page .board-slot { scroll-margin-top: calc(var(--c-page-header-h) + 1rem); }
-
 /* The talk-to-AI link on the contact card. */
 .about-link {
   text-decoration: underline;

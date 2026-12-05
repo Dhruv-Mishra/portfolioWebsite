@@ -3,6 +3,7 @@ import { createPendingNoteIssue, getApprovedNotes, resolveNotesRepo, resolveNote
 import { parseIssueBody } from '@/lib/guestbook';
 import { removeApprovedPendingGuestbookEntries } from '@/lib/guestbookPending';
 import { GET } from '@/app/api/guestbook/route';
+import type { NextRequest } from 'next/server';
 import { GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -100,6 +101,27 @@ describe('approved notes loading', () => {
     await expect(getApprovedNotes('guestbook')).rejects.toThrow('not configured');
     expect((await GET()).status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rate limits public GET to 60 requests per minute per trusted IP', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () => Response.json([]));
+    const request = (ip: string) => new Request('http://localhost/api/guestbook', {
+      headers: { 'x-real-ip': ip },
+    }) as NextRequest;
+    for (let index = 0; index < 60; index++) {
+      expect((await GET(request('192.0.2.60'))).status).toBe(200);
+    }
+    const limited = await GET(request('::ffff:192.0.2.60'));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBe('60');
+    expect(fetchMock).toHaveBeenCalledTimes(60);
+    expect((await GET(request('192.0.2.61'))).status).toBe(200);
+    vi.advanceTimersByTime(60_000);
+    const recovered = await GET(request('192.0.2.60'));
+    expect(recovered.status).toBe(200);
+    expect(recovered.headers.get('Cache-Control')).toContain('s-maxage=600');
+    expect(fetchMock).toHaveBeenCalledTimes(62);
   });
 
   it('keeps the public GET empty-success response and larger page size', async () => {

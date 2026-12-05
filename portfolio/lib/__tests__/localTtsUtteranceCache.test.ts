@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  __flushTtsUtteranceCacheForTests,
   __resetTtsUtteranceCacheForTests,
   buildTtsUtteranceCacheKey,
   readTtsUtteranceCache,
@@ -19,12 +20,14 @@ describe('local TTS utterance cache', () => {
   let cacheDir = '';
 
   beforeEach(async () => {
+    await __flushTtsUtteranceCacheForTests();
     __resetTtsUtteranceCacheForTests();
     cacheDir = await mkdtemp(path.join(os.tmpdir(), 'tts-utterance-cache-'));
     vi.stubEnv('LOCAL_TTS_CACHE_DIR', cacheDir);
   });
 
   afterEach(async () => {
+    await __flushTtsUtteranceCacheForTests();
     __resetTtsUtteranceCacheForTests();
     vi.unstubAllEnvs();
     if (cacheDir) await rm(cacheDir, { recursive: true, force: true });

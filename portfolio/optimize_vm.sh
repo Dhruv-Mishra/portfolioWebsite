@@ -321,15 +321,15 @@ DefaultTimeoutStartSec=30s
 DefaultTimeoutStopSec=15s
 SYSTEMD_CONF
 
-# earlyoom — smarter OOM killer that protects sshd and nginx
+# earlyoom — smarter OOM killer that protects sshd, nginx, and container runtimes
 sudo apt-get install -y earlyoom 2>/dev/null || true
 if command -v earlyoom &>/dev/null; then
     cat << 'EARLYOOM' | sudo tee /etc/default/earlyoom > /dev/null
-EARLYOOM_ARGS="-r 3600 -m 5 -s 5 --prefer '(^|/)(node|next-server)$' --avoid '(^|/)(sshd|nginx)$'"
+EARLYOOM_ARGS="-r 3600 -m 5 -s 5 --prefer '(^|/)(node|next-server)$' --avoid '(^|/)(sshd|nginx|dockerd|containerd)$'"
 EARLYOOM
     sudo systemctl enable earlyoom
     sudo systemctl restart earlyoom
-    echo "  ✓ earlyoom configured (protects sshd + nginx from OOM)"
+    echo "  ✓ earlyoom configured (protects sshd + nginx + dockerd/containerd from OOM)"
 fi
 echo "  ✓ systemd journal limited to 50 MB"
 
@@ -467,7 +467,7 @@ http {
     open_file_cache max=1000 inactive=60s;
     open_file_cache_valid 60s;
     open_file_cache_min_uses 2;
-    open_file_cache_errors on;
+    open_file_cache_errors off;
 
     # ── Gzip compression ─────────────────────────────────────────────────
     gzip on;
@@ -582,8 +582,8 @@ LOGROTATE
 echo "  ✓ nginx logrotate (7 days, compressed)"
 
 sudo mkdir -p /etc/deploy/sites
-sudo chmod 755 /etc/deploy
-sudo chmod 755 /etc/deploy/sites
+sudo chmod 0750 /etc/deploy
+sudo chmod 0750 /etc/deploy/sites
 
 # Copy example configs if this script is run from a cloned repo
 if [ -f "${SCRIPT_DIR}/scripts/machine.conf.example" ]; then
@@ -603,6 +603,7 @@ if [ -n "$EXAMPLE_DIR" ]; then
     for conf_example in "${EXAMPLE_DIR}"/*.conf.example; do
         [ -f "$conf_example" ] || continue
         base_name="$(basename "$conf_example" .conf.example)"
+        [ "$base_name" = "machine" ] && continue
         if [ ! -f "/etc/deploy/sites/${base_name}.conf" ]; then
             sudo cp "$conf_example" "/etc/deploy/sites/${base_name}.conf"
             sudo chmod 600 "/etc/deploy/sites/${base_name}.conf"
@@ -662,7 +663,7 @@ echo "   Disk swap:     2048 MB"
 echo ""
 echo " Services:"
 echo "   • nginx    → listening (no sites configured yet)"
-echo "   • earlyoom → protects sshd + nginx from OOM"
+echo "   • earlyoom → protects sshd + nginx + dockerd/containerd from OOM"
 echo "   • fail2ban → SSH brute-force protection"
 echo "   • UFW      → ports 22, 80, 443 only"
 echo ""

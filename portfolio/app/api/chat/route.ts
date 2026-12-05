@@ -9,7 +9,7 @@ import {
   hasActionIntent,
   type PublicFactSummary,
 } from '@/lib/chatContext.server';
-import { finalizeAssistantReplyText, sanitizeAssistantReplyText } from '@/lib/chatSanitization';
+import { finalizeAssistantReplyText, holdBackTrailingPartialMarker, sanitizeAssistantReplyText } from '@/lib/chatSanitization';
 import { CHAT_TOOLS, toolCallsToAction, type RawToolCall } from '@/lib/chatTools';
 import { CHAT_CONFIG, getContextualFallback } from '@/lib/chatContext';
 import {
@@ -340,6 +340,13 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Messages are required' }, { status: 400 });
     }
 
+    if (userMessages.length > 60) {
+      return Response.json(
+        { error: 'Conversation is too long. Please clear and start a new chat.' },
+        { status: 400 },
+      );
+    }
+
     const validMessages = sanitizeConversation(userMessages.filter(isClientChatMessage));
 
     const userMsgCount = validMessages.filter(m => m.role === 'user').length;
@@ -526,6 +533,9 @@ export async function POST(request: NextRequest) {
             usedFallbackProvider = i > 0;
             break providerLoop;
           } catch (err) {
+            if (request.signal.aborted || streamCancelController.signal.aborted) {
+              return createFallbackPayload(latestUserMessage, 'request-aborted', trace);
+            }
             const code = getProviderFailureCode(err, request.signal, routeDeadlineController.signal);
             terminalFailure = code;
             providerErrors.push(`${provider.label}: ${code}`);
@@ -554,6 +564,10 @@ export async function POST(request: NextRequest) {
           }
         }
         if (terminalFailure) providerFailureCodes.push(terminalFailure);
+      }
+
+      if (request.signal.aborted || streamCancelController.signal.aborted) {
+        return createFallbackPayload(latestUserMessage, 'request-aborted', trace);
       }
 
       if (!result) {
@@ -597,11 +611,12 @@ export async function POST(request: NextRequest) {
 
     if (body.stream === true) {
       streamOwnsDeadline = true;
-      return createStreamingResponse(generateReply, streamCancelController, () => clearTimeout(routeDeadlineTimeout));
+      return createStreamingResponse(generateReply, streamCancelController, request.signal, () => clearTimeout(routeDeadlineTimeout));
     }
 
     return createReplyResponse(await generateReply());
   } catch (err) {
+    if (request.signal.aborted) return createFallbackResponse('', 'request-aborted');
     console.error('Chat API error:', err);
     return Response.json({ error: 'Internal server error' }, { status: 500 });
   } finally {
@@ -626,26 +641,40 @@ function createStreamingResponse(
     onTrace: (step: ChatTraceStep) => void,
   ) => Promise<ChatReplyPayload>,
   cancelController: AbortController,
+  requestSignal: AbortSignal,
   onSettled: () => void,
 ): Response {
   const encoder = new TextEncoder();
+  const clientSignal = AbortSignal.any([requestSignal, cancelController.signal]);
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: ChatStreamEvent) => {
-        if (!cancelController.signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      let closed = false;
+      const safeEnqueue = (event: ChatStreamEvent) => {
+        if (closed || clientSignal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          closed = true;
+          cancelController.abort('request-aborted');
+        }
+      };
+      const safeClose = () => {
+        if (closed || cancelController.signal.aborted) return;
+        closed = true;
+        try { controller.close(); } catch { /* The consumer already canceled. */ }
       };
       try {
         const payload = await generate(
-          (text) => send({ type: 'delta', text }),
-          (step) => send({ type: 'trace', step }),
+          (text) => safeEnqueue({ type: 'delta', text }),
+          (step) => safeEnqueue({ type: 'trace', step }),
         );
-        send({ type: 'done', ...payload });
+        safeEnqueue({ type: 'done', ...payload });
       } catch (error) {
         // The client treats a stream without `done` as a failed request.
-        console.error('Chat stream error:', error);
+        if (!clientSignal.aborted) console.error('Chat stream error:', error);
       } finally {
         onSettled();
-        if (!cancelController.signal.aborted) controller.close();
+        safeClose();
       }
     },
     cancel() {
@@ -684,9 +713,7 @@ async function callProvider(
   try {
     const providerMessages = provider.kind === 'groq'
       ? messages
-      : provider.acceptsSystemMessages === false
-        ? foldSystemMessagesIntoFirstUser(messages)
-        : collapseLeadingSystemMessages(messages);
+      : collapseLeadingSystemMessages(messages);
     const client = createProviderClient(provider);
     const reasoning = provider.sampling.reasoning?.[useTools ? 'tools' : 'plain'];
     // The hidden trace and its forced closing cue count against max_tokens too.
@@ -821,7 +848,9 @@ async function readCompletionStream(
       call.name += part.function?.name ?? '';
       call.arguments += part.function?.arguments ?? '';
     }
-    raw += getDeltaText(delta?.content);
+    const text = getDeltaText(delta?.content);
+    if (!text) continue;
+    raw += text;
     if (!onDelta) continue;
     // Only forward text that extends what was already shown; the final `done` event corrects the rest.
     const preview = getStreamingPreview(raw, reasoningPreamble);
@@ -836,7 +865,7 @@ async function readCompletionStream(
 
 function getStreamingPreview(raw: string, reasoningPreamble: boolean): string {
   if (reasoningPreamble && !raw.toLowerCase().includes('</think>')) return '';
-  return sanitizeAssistantReplyText(stripThinkTags(raw));
+  return sanitizeAssistantReplyText(holdBackTrailingPartialMarker(stripThinkTags(raw)));
 }
 
 function getDeltaText(content: unknown): string {
@@ -885,41 +914,4 @@ function collapseLeadingSystemMessages(
     { role: 'system', content: systemContent },
     ...messages.slice(splitIdx),
   ];
-}
-
-function foldSystemMessagesIntoFirstUser(
-  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
-): OpenAI.Chat.Completions.ChatCompletionMessageParam[] {
-  const collapsed = collapseLeadingSystemMessages(messages);
-  const systemMessage = collapsed[0];
-  if (!systemMessage || systemMessage.role !== 'system' || typeof systemMessage.content !== 'string') {
-    return collapsed;
-  }
-
-  const remaining = collapsed.slice(1);
-  const firstUserIndex = remaining.findIndex((message) => message.role === 'user');
-  if (firstUserIndex === -1) return remaining;
-
-  const firstUser = remaining[firstUserIndex];
-  if (typeof firstUser.content === 'string') {
-    remaining[firstUserIndex] = {
-      role: 'user',
-      content: `${systemMessage.content}\n\n${firstUser.content}`,
-    };
-  } else if (Array.isArray(firstUser.content)) {
-    const textParts = firstUser.content.filter(
-      (part): part is OpenAI.Chat.Completions.ChatCompletionContentPartText => part.type === 'text',
-    );
-    const mediaParts = firstUser.content.filter((part) => part.type !== 'text');
-    const userText = textParts.map(part => part.text).join('\n');
-    remaining[firstUserIndex] = {
-      role: 'user',
-      content: [
-        ...mediaParts,
-        { type: 'text', text: `${systemMessage.content}\n\n${userText}` },
-      ],
-    } as OpenAI.Chat.Completions.ChatCompletionUserMessageParam;
-  }
-
-  return remaining;
 }

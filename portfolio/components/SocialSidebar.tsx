@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import SoundToggleButton from '@/components/SoundToggleButton';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
 import { unlockSticker } from '@/hooks/useStickers';
+import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';
 import { SOCIAL_COLORS, Z_INDEX } from '@/lib/designTokens';
 import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
@@ -62,6 +63,8 @@ function RailSlot({ label, children }: { label?: string; children: ReactNode }) 
 function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
     const { externalLink, openPanel } = useAppHaptics();
     const pathname = usePathname();
+    const notesPrefetch = useRoutePrefetch(pathname === '/notes');
+    const settingsPrefetch = useRoutePrefetch(pathname === '/settings');
 
     return (
         <aside
@@ -112,6 +115,7 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
             <RailSlot label="Notes">
                 <Link
                     href="/notes"
+                    {...notesPrefetch}
                     onClick={openPanel}
                     className={cn(
                         RAIL_ICON_CLASS,
@@ -140,7 +144,7 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
             </RailSlot>
             {pathname !== '/settings' ? (
                 <RailSlot label="Settings">
-                    <Link href="/settings" onClick={openPanel} className={cn(RAIL_ICON_CLASS, "hover:text-emerald-600")} aria-label="Open settings">
+                    <Link href="/settings" {...settingsPrefetch} onClick={openPanel} className={cn(RAIL_ICON_CLASS, "hover:text-emerald-600")} aria-label="Open settings">
                         <Settings size={22} strokeWidth={2.2} aria-hidden="true" />
                     </Link>
                 </RailSlot>

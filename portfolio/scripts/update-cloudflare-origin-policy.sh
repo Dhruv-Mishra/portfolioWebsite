@@ -16,6 +16,7 @@ readonly TRUSTED_PROXIES_CONF="${POLICY_DIR}/trusted-proxies.conf"
 readonly CIDRS_FILE="${POLICY_DIR}/cidrs.txt"
 readonly PEER_MAP_CONF='/etc/nginx/conf.d/cloudflare-peer-map.conf'
 readonly FIREWALL_SCRIPT='/usr/local/sbin/apply-cloudflare-origin-firewall'
+readonly LOCK_FILE='/var/lock/cloudflare-origin-policy.lock'
 
 temp_dir="$(mktemp -d /var/tmp/cloudflare-origin-policy.XXXXXX)"
 trap 'rm -rf "${temp_dir}"' EXIT
@@ -140,6 +141,10 @@ while IFS= read -r cidr; do
 done < "${CIDRS_FILE}"
 printf '%s\n' "${policy_hash}" > "${APPLIED_STAMP}"
 FIREWALL
+
+# Serialize deploys and scheduled refreshes before policy or numbered UFW mutations.
+exec 8>"${LOCK_FILE}"
+flock -w 120 8
 
 install -d -m 0755 -o root -g root "${POLICY_DIR}" /etc/nginx/conf.d /usr/local/sbin
 

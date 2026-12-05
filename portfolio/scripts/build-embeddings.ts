@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import OpenAI from 'openai';
+import type OpenAI from 'openai';
 
 import { hashContent, loadFacts } from '../lib/factLoader.ts';
 import type { EmbeddedFact, EmbeddingsBundle, Fact } from '../lib/factTypes.ts';
@@ -131,16 +131,7 @@ async function main(): Promise<void> {
       console.log(`[build-embeddings] SKIP_EMBEDDINGS_BUILD=1 set — using existing ${path.relative(PROJECT_ROOT, OUTPUT_PATH)}.`);
       return;
     }
-    console.warn('[build-embeddings] SKIP_EMBEDDINGS_BUILD=1 but no embeddings file exists. Writing empty bundle.');
-    const emptyBundle: EmbeddingsBundle = {
-      model: 'none',
-      dimension: 0,
-      generatedAt: new Date().toISOString(),
-      factCount: 0,
-      facts: [],
-    };
-    fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(emptyBundle, null, 2)}\n`, 'utf8');
-    return;
+    throw new Error('[build-embeddings] SKIP_EMBEDDINGS_BUILD=1 but lib/facts.embeddings.json is missing. Restore the committed bundle or regenerate it before building.');
   }
 
   // Auto-reuse fallback for deploys that don't configure embeddings. The
@@ -209,7 +200,8 @@ async function main(): Promise<void> {
     if (!config.apiKey) {
       throw new Error('[build-embeddings] API mode requires an API key (internal error).');
     }
-    const client = new OpenAI({ apiKey: config.apiKey, baseURL: config.baseURL });
+    const { default: OpenAIClient } = await import('openai');
+    const client = new OpenAIClient({ apiKey: config.apiKey, baseURL: config.baseURL });
     const BATCH_SIZE = 16;
     for (let index = 0; index < freshFacts.length; index += BATCH_SIZE) {
       const batch = freshFacts.slice(index, index + BATCH_SIZE);
@@ -249,8 +241,7 @@ async function main(): Promise<void> {
     facts: allEmbedded,
   };
 
-  // Sort fact keys deterministically inside each object by reserializing.
-  const stableJson = JSON.stringify(bundle, (_key, value) => value, 2);
+  const stableJson = JSON.stringify(bundle, null, 2);
   fs.writeFileSync(OUTPUT_PATH, `${stableJson}\n`, 'utf8');
   console.log(`[build-embeddings] Wrote ${allEmbedded.length} embeddings (${dimension} dims) to ${path.relative(PROJECT_ROOT, OUTPUT_PATH)}`);
 }

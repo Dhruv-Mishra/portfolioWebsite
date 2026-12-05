@@ -1201,6 +1201,15 @@ async function bootSession(): Promise<void> {
       notifyVoiceActionQueueReady();
     }));
 
+    // Mint the ephemeral session token concurrently with mic initialization so
+    // the /api/voice/session + Google auth_tokens round-trip overlaps with
+    // getUserMedia and AudioWorklet setup instead of blocking behind them.
+    const minted = sampleMintSnapshot();
+    const sessionPromise = d.fetchSession(prefs.lowNetwork, minted).then(
+      session => ({ ok: true as const, session }),
+      error => ({ ok: false as const, error }),
+    );
+
     let captureError: unknown = null;
     const nextCapture = await d.startCapture(chunk => {
       handleCaptureFrame(chunk, generation);
@@ -1227,9 +1236,10 @@ async function bootSession(): Promise<void> {
       });
     }
 
-    const minted = sampleMintSnapshot();
-    const session = await d.fetchSession(prefs.lowNetwork, minted);
+    const sessionOutcome = await sessionPromise;
     if (isStale(generation) || stopping) return;
+    if (!sessionOutcome.ok) throw sessionOutcome.error;
+    const session = sessionOutcome.session;
     const micAtConnect = capture != null;
     const connectSession = micAtConnect
       ? session

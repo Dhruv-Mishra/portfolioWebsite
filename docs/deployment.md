@@ -42,11 +42,11 @@ Before deployment, workflows validate the host identity, Nginx, Docker, architec
 
 Each image deploy ships `update-cloudflare-origin-policy.sh`, installs it as `/usr/local/sbin/update-cloudflare-origin-policy`, and refreshes the Cloudflare CIDR policy before `deploy.sh` runs. The updater writes the Nginx trusted-proxy and peer-map files, preserves the loopback exception for local health probes, validates and reloads Nginx, and replaces policy-managed UFW rules with only the current Cloudflare CIDRs.
 
-For existing VMs, the first hardened image deployment performs that installation and refresh automatically; it then requires active Nginx and UFW. Schedule the root-run updater for at least daily refreshes between deployments. Do not use the production or staging workflow to skip Nginx hardening.
+For existing VMs, the first hardened image deployment performs that installation and refresh automatically; it then requires active Nginx and UFW, and installs/enables `cloudflare-origin-policy.timer` so Cloudflare CIDRs refresh weekly between deployments. Do not use the production or staging workflow to skip Nginx hardening.
 
 ### Edge HTML Caching
 
-Static pages send `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400, no-transform`. Cloudflare only caches HTML when a Cache Rule makes it eligible; without one every page view goes to an origin VM (about 0.5 s TTFB from Europe in the Lighthouse run). To serve pages from the edge, add a zone Cache Rule:
+Static pages send `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400, no-transform`. Cloudflare only caches HTML when a Cache Rule makes it eligible; without one every page view goes to an origin VM (about 0.5 s TTFB from Europe in the Lighthouse run). The declarative Free-tier zone settings, Smart Tiered Cache, and Edge HTML Cache Rule live in `portfolio/scripts/cloudflare-zone.json` and can be previewed or applied idempotently with `node portfolio/scripts/apply-cloudflare-config.mjs --token-file <path> [--apply]`:
 
 - **Match:** hostname is `whoisdhruv.com` or `staging.whoisdhruv.com`, method is `GET`, the path does not start with `/api`, `/admin`, `/matrix-notes`, `/guestbook`, or `/chat/`, and no `rsc` request header is present (`not any(http.request.headers.names[*] == "rsc")`). RSC payloads stay uncached because their cache key does not include the build.
 - **Action:** Eligible for cache; Edge TTL "Use cache-control header if present"; Browser TTL "Respect origin".

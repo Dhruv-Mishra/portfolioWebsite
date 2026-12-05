@@ -1,0 +1,32 @@
+[Unit]
+Description=One-shot boot warmup for local LLM servers through llm-gateway
+After=llm-gateway.service
+Wants=llm-gateway.service
+
+[Service]
+Type=oneshot
+User=llm
+Group=llm
+WorkingDirectory=/opt/llm
+Environment=API_KEY_FILE=/etc/llm/api-key
+Environment=WARMUP_GATEWAY_URL=http://127.0.0.1:8081
+# First alias per upstream (avoids warming duplicate legacy aliases for Qwen3.5-4B).
+Environment=WARMUP_MODELS=Qwen3.5-4B,LFM3-1.7B,LFM3-Omni-2B
+ExecStart=/usr/bin/node /opt/llm/gateway/llm-warmup.mjs
+TimeoutStartSec=5min
+Nice=5
+
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

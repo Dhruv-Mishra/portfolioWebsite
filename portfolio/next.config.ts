@@ -177,7 +177,7 @@ const nextConfig: NextConfig = {
         source: '/((?!api|admin|guestbook|matrix-notes|chat/respond|chat/suggestions|_next/static|_next/image|resources|voice|sounds|llms\\.txt|llms-full\\.txt|.*\\.md).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400, no-transform' },
-          { key: 'CDN-Cache-Control', value: 'max-age=3600' },
+          { key: 'CDN-Cache-Control', value: 'max-age=3600, stale-while-revalidate=86400' },
         ],
       },
       // /resources, /voice and /sounds are content-addressed: rename changed files; resume.pdf revalidates below.

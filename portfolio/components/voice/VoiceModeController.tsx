@@ -18,6 +18,9 @@ const IDLE_SNAPSHOT: VoiceControllerSnapshot = { active: false, hud: 'idle' };
 
 let cachedRuntime: VoiceSessionRuntime | null = null;
 let runtimeImport: Promise<VoiceSessionRuntime> | null = null;
+let voiceIntentWarmed = false;
+
+const GEMINI_LIVE_ORIGIN = 'https://generativelanguage.googleapis.com';
 
 function loadVoiceSessionRuntime(): Promise<VoiceSessionRuntime> {
   if (cachedRuntime) return Promise.resolve(cachedRuntime);
@@ -31,6 +34,26 @@ function loadVoiceSessionRuntime(): Promise<VoiceSessionRuntime> {
       throw error;
     });
   return runtimeImport;
+}
+
+function preconnectGeminiLive(): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.head.querySelector(`link[rel="preconnect"][href="${GEMINI_LIVE_ORIGIN}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = GEMINI_LIVE_ORIGIN;
+  link.crossOrigin = '';
+  document.head.appendChild(link);
+}
+
+function warmVoiceIntent(): void {
+  if (voiceIntentWarmed) return;
+  voiceIntentWarmed = true;
+  preconnectGeminiLive();
+  void loadVoiceSessionRuntime().catch(() => {
+    voiceIntentWarmed = false;
+  });
+  void import('@/components/voice/VoiceStage').catch(() => {});
 }
 
 function subscribeIdle(): () => void {
@@ -60,6 +83,25 @@ export default function VoiceModeController() {
   );
 
   useEffect(() => {
+    if (voiceIntentWarmed) return;
+    const onIntent = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest('[data-voice-launcher]')) return;
+      warmVoiceIntent();
+      detach();
+    };
+    const detach = () => {
+      document.removeEventListener('pointerover', onIntent, true);
+      document.removeEventListener('focusin', onIntent, true);
+      document.removeEventListener('pointerdown', onIntent, true);
+    };
+    document.addEventListener('pointerover', onIntent, { capture: true, passive: true });
+    document.addEventListener('focusin', onIntent, { capture: true, passive: true });
+    document.addEventListener('pointerdown', onIntent, { capture: true, passive: true });
+    return detach;
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
@@ -67,6 +109,7 @@ export default function VoiceModeController() {
     const shouldRetry = request === 'enter' || runtimeImport !== null;
 
     if (!shouldLoad) return;
+    if (request === 'enter') preconnectGeminiLive();
 
     const tryLoad = () => {
       void loadVoiceSessionRuntime().then((mod) => {

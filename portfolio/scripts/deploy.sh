@@ -1249,7 +1249,7 @@ validate_env_file() {
         local quoted_lines
         quoted_lines=$(grep -nvE '^[[:space:]]*(#|$)' "${DEPLOY_ENV_FILE}" | grep -E "^[0-9]+:[^=]+=[[:space:]]*[\"']" || true)
         if [[ -n "${quoted_lines}" ]]; then
-            log WARN ".env.local has quoted values: Docker --env-file passes surrounding quotes literally. Audit these keys before the next deploy:"
+            log ERROR ".env.local has quoted values: Docker --env-file passes surrounding quotes literally. Remove surrounding quotes from these keys:"
             local shown=0
             while IFS= read -r line; do
                 (( shown < 5 )) || break
@@ -1257,8 +1257,9 @@ validate_env_file() {
                 local line_no="${line%%:*}"
                 local key="${line#*:}"
                 key="${key%%=*}"
-                log WARN "  > line ${line_no}: ${key}"
+                log ERROR "  > line ${line_no}: ${key}"
             done <<< "${quoted_lines}"
+            exit 1
         fi
     fi
 

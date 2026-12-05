@@ -11,15 +11,11 @@ import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 /**
  * Guestbook wall page.
  *
- * Server component with `revalidate = 60` — pairs with Cloudflare edge cache for
- * low-latency rendering. Fetches approved entries directly from GitHub (no extra hop
- * through our own /api/guestbook) and renders them in a masonry layout.
- *
- * v1 pagination: page 1 renders the most-recent `notesPerPage` entries; a placeholder
- * "see older notes" tile links to `?page=2` when more exist. Full pagination is a future
- * enhancement — keeping the contract stable now.
+ * Dynamic server component (reads `?page=` via `searchParams`); the GitHub fetch
+ * in `getApprovedEntries()` (`lib/notes.server.ts`) is cached for 60s via Next's
+ * Data Cache (`next: { revalidate: 60 }`), so page renders stay fast without
+ * baking build-time error HTML when CI lacks `GITHUB_GUESTBOOK_TOKEN`.
  */
-export const revalidate = 60;
 
 interface GuestbookPageProps {
   searchParams: Promise<{ page?: string }>;

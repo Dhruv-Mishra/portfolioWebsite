@@ -209,4 +209,55 @@ if command -v nginx >/dev/null 2>&1; then
 fi
 
 "${FIREWALL_SCRIPT}"
+
+# Keep the weekly systemd refresh timer installed on systemd hosts where this script is installed.
+if command -v systemctl >/dev/null 2>&1 \
+    && [[ -x /usr/local/sbin/update-cloudflare-origin-policy ]] \
+    && [[ -d /etc/systemd/system ]]; then
+    readonly POLICY_SERVICE='/etc/systemd/system/cloudflare-origin-policy.service'
+    readonly POLICY_TIMER='/etc/systemd/system/cloudflare-origin-policy.timer'
+
+    cat > "${temp_dir}/cloudflare-origin-policy.service" <<'CF_POLICY_SERVICE'
+[Unit]
+Description=Refresh Cloudflare origin firewall and nginx trust policy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ConditionFileIsExecutable=/usr/local/sbin/update-cloudflare-origin-policy
+ExecStart=/usr/local/sbin/update-cloudflare-origin-policy
+CF_POLICY_SERVICE
+
+    cat > "${temp_dir}/cloudflare-origin-policy.timer" <<'CF_POLICY_TIMER'
+[Unit]
+Description=Weekly refresh of Cloudflare origin firewall and nginx trust policy
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+CF_POLICY_TIMER
+
+    units_changed=0
+    if ! cmp -s "${temp_dir}/cloudflare-origin-policy.service" "${POLICY_SERVICE}" 2>/dev/null; then
+        install -m 0644 -o root -g root "${temp_dir}/cloudflare-origin-policy.service" "${POLICY_SERVICE}"
+        units_changed=1
+    fi
+    if ! cmp -s "${temp_dir}/cloudflare-origin-policy.timer" "${POLICY_TIMER}" 2>/dev/null; then
+        install -m 0644 -o root -g root "${temp_dir}/cloudflare-origin-policy.timer" "${POLICY_TIMER}"
+        units_changed=1
+    fi
+    if [[ "${units_changed}" -eq 1 ]]; then
+        systemctl daemon-reload
+    fi
+    if ! systemctl is-enabled --quiet cloudflare-origin-policy.timer 2>/dev/null \
+        || ! systemctl is-active --quiet cloudflare-origin-policy.timer 2>/dev/null; then
+        systemctl enable --now cloudflare-origin-policy.timer >/dev/null
+    fi
+fi
+
 echo "Cloudflare origin policy updated."

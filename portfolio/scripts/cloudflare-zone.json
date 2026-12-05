@@ -1,0 +1,82 @@
+{
+  "zoneName": "whoisdhruv.com",
+  "settings": {
+    "ssl": "strict",
+    "always_use_https": "on",
+    "min_tls_version": "1.2",
+    "tls_1_3": "zrt",
+    "automatic_https_rewrites": "on",
+    "http3": "on",
+    "0rtt": "on",
+    "brotli": "on",
+    "early_hints": "on",
+    "websockets": "on",
+    "ipv6": "on",
+    "ech": "on",
+    "pq_keyex": "on",
+    "speed_brain": "on",
+    "email_obfuscation": "off",
+    "rocket_loader": "off",
+    "browser_cache_ttl": 0,
+    "cache_level": "aggressive"
+  },
+  "tieredCache": {
+    "smartTopology": "on"
+  },
+  "cacheRules": [
+    {
+      "ref": "portfolio_edge_html_cache",
+      "description": "Edge-cache static HTML, case studies, notes, Markdown, and llms.txt on prod + staging",
+      "enabled": true,
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (len(http.request.uri.query) eq 0) and (not (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0)) and (not http.cookie contains \"dhruv_admin_unlock\") and (not http.cookie contains \"dhruv_matrix_notes_access\") and (http.request.uri.path in {\"/\" \"/projects\" \"/about\" \"/chat\" \"/settings\" \"/stickers\" \"/notes\" \"/index.md\" \"/about.md\" \"/projects.md\" \"/notes.md\" \"/resume.md\" \"/llms.txt\" \"/llms-full.txt\" \"/sitemap.xml\" \"/robots.txt\"} or starts_with(http.request.uri.path, \"/projects/\") or starts_with(http.request.uri.path, \"/notes/\"))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": {
+          "mode": "respect_origin"
+        },
+        "browser_ttl": {
+          "mode": "respect_origin"
+        },
+        "serve_stale": {
+          "disable_stale_while_updating": false
+        }
+      }
+    },
+    {
+      "ref": "portfolio_edge_static_assets",
+      "description": "Edge-cache immutable static assets on prod + staging (respect origin TTL)",
+      "enabled": true,
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (starts_with(http.request.uri.path, \"/_next/static/\") or starts_with(http.request.uri.path, \"/voice/\") or starts_with(http.request.uri.path, \"/sounds/\") or (starts_with(http.request.uri.path, \"/resources/\") and http.request.uri.path ne \"/resources/resume.pdf\"))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": {
+          "mode": "respect_origin"
+        },
+        "browser_ttl": {
+          "mode": "respect_origin"
+        }
+      }
+    },
+    {
+      "ref": "portfolio_edge_bypass_dynamic",
+      "description": "Always bypass cache for RSC payloads, dynamic routes, and auth cookies on prod + staging",
+      "enabled": true,
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and ((http.request.uri.query contains \"_rsc\") or (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0) or (http.cookie contains \"dhruv_admin_unlock\") or (http.cookie contains \"dhruv_matrix_notes_access\") or (starts_with(http.request.uri.path, \"/api/\")) or (http.request.uri.path in {\"/chat/respond\" \"/chat/suggestions\" \"/admin\" \"/matrix-notes\" \"/guestbook\"}))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": false
+      }
+    }
+  ],
+  "firewallCustomRules": [
+    {
+      "matchDescription": "API: challenge non-site requests",
+      "description": "API: challenge non-site requests",
+      "enabled": true,
+      "action": "managed_challenge",
+      "expression": "(starts_with(http.request.uri.path, \"/api/\")) and (http.request.method in {\"POST\" \"PUT\" \"DELETE\" \"PATCH\"}) and (len(http.referer) > 0) and (not starts_with(http.referer, \"https://whoisdhruv.com/\")) and (not starts_with(http.referer, \"https://www.whoisdhruv.com/\")) and (not starts_with(http.referer, \"https://staging.whoisdhruv.com/\"))"
+    }
+  ]
+}

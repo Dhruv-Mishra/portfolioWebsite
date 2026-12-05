@@ -1347,4 +1347,40 @@ describe('voice session runtime singleton', () => {
     unregister();
     runtime.resetVoiceSessionRuntimeForTests();
   });
+
+  it('mints the voice session concurrently while microphone capture initializes', async () => {
+    const fakeCaller = createFakeCaller();
+    const fakePlayback = createFakePlayback();
+    let resolveCapture!: (handle: { stop: () => void }) => void;
+    const startCapture = vi.fn(() => new Promise<{ stop: () => void }>((resolve) => {
+      resolveCapture = resolve;
+    }));
+    const fetchSession = vi.fn(async () => sessionHandle);
+
+    setVoiceSessionRuntimeDepsForTests({
+      createCaller: () => fakeCaller.caller,
+      createPlayback: () => fakePlayback.playback,
+      startCapture,
+      fetchSession,
+    });
+    bindVoiceSessionHost({
+      router: { push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn() } as never,
+      setTheme: vi.fn(),
+      resolvedTheme: 'light',
+      discoActive: false,
+    });
+
+    const bootPromise = startVoiceSession();
+    await Promise.resolve();
+
+    expect(startCapture).toHaveBeenCalledTimes(1);
+    expect(fetchSession).toHaveBeenCalledTimes(1);
+    expect(fakeCaller.getConnectCount()).toBe(0);
+
+    resolveCapture({ stop: vi.fn() });
+    await bootPromise;
+
+    expect(fakeCaller.getConnectCount()).toBe(1);
+    expect(getVoiceSessionSnapshot()).toMatchObject({ active: true, micLive: true, error: null });
+  });
 });

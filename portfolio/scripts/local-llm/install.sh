@@ -31,6 +31,7 @@ for model_file in ${MODEL_FILES:-}; do
   install -o root -g llm -m 0440 "$model_file" "/opt/llm/models/$(basename "$model_file")"
 done
 install -m 0644 "$SCRIPT_DIR/llm-gateway.mjs" /opt/llm/gateway/llm-gateway.mjs
+install -m 0644 "$SCRIPT_DIR/llm-warmup.mjs" /opt/llm/gateway/llm-warmup.mjs
 
 if [ ! -s /etc/llm/api-key ]; then
   echo "Create /etc/llm/api-key (root:llm 0640) with the bearer key before starting." >&2
@@ -44,6 +45,7 @@ grep -qs '^UPSTREAMS=' /etc/llm/llm-gateway.env || install -o root -g llm -m 064
 
 install -m 0644 "$SCRIPT_DIR/llm-server@.service" /etc/systemd/system/llm-server@.service
 install -m 0644 "$SCRIPT_DIR/llm-gateway.service" /etc/systemd/system/llm-gateway.service
+install -m 0644 "$SCRIPT_DIR/llm-warmup.service" /etc/systemd/system/llm-warmup.service
 services=()
 for env_file in "$SCRIPT_DIR"/llm-server-*.env; do
   name="$(basename "$env_file" .env)"
@@ -74,7 +76,7 @@ if [ -n "${OMNI_MODEL_FILE:-}" ]; then
 fi
 
 systemctl daemon-reload
-systemctl enable "${services[@]}" llm-gateway.service
+systemctl enable "${services[@]}" llm-gateway.service llm-warmup.service
 systemctl restart "${services[@]}"
 systemctl restart llm-gateway.service
 
@@ -86,6 +88,7 @@ systemctl reload nginx
 for _ in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:8081/health >/dev/null; then
     echo "llm-gateway healthy"
+    systemctl start --no-block llm-warmup.service || true
     exit 0
   fi
   sleep 2

@@ -70,6 +70,7 @@ export function AskAiButton({
         type="button"
         onClick={handleTalk}
         data-clickable
+        data-voice-launcher
         aria-label={`Talk to AI Dhruv: ${label}`}
         className={cn(
           buttonBase,

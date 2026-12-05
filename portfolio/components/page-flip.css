@@ -87,18 +87,9 @@
   animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both sketchbook-leaf-in-back;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"])::view-transition-old(*),
-  html:not([data-motion="full"])::view-transition-new(*),
-  html:not([data-motion="full"])::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
-
-html[data-motion="reduced"]::view-transition-old(*),
-html[data-motion="reduced"]::view-transition-new(*),
-html[data-motion="reduced"]::view-transition-group(*) {
+html[data-reduced-motion]::view-transition-old(*),
+html[data-reduced-motion]::view-transition-new(*),
+html[data-reduced-motion]::view-transition-group(*) {
   animation-duration: 0s !important;
   animation-delay: 0s !important;
 }

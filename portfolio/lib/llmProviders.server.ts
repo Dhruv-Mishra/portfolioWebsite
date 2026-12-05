@@ -25,7 +25,6 @@ export interface LLMProvider {
   label: string;
   supportsImages: boolean;
   imageInputOrder?: ChatImageInputOrder;
-  acceptsSystemMessages?: boolean;
   /** Receives the site action tools (see lib/chatTools.ts). */
   supportsTools?: boolean;
   /** Output may start with reasoning closed by a lone </think>. */

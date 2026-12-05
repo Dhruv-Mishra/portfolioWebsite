@@ -167,9 +167,19 @@ jobs:
               ' >> "$PROBE_RESULTS_NDJSON_FILE"
           }
 
+          probe_pids=()
           for CHAT_MODEL in "${DEPLOYMENT_CANARY_MODEL_IDS[@]}"; do
-            probe_model "$CHAT_MODEL"
+            probe_model "$CHAT_MODEL" &
+            probe_pids+=("$!")
           done
+          probe_failed=false
+          for probe_pid in "${probe_pids[@]}"; do
+            wait "$probe_pid" || probe_failed=true
+          done
+          if [ "$probe_failed" = "true" ]; then
+            warn "A canary probe failed; advisory health snapshot was not published"
+            exit 0
+          fi
           jq -s '.' "$PROBE_RESULTS_NDJSON_FILE" > "$PROBE_RESULTS_FILE"
 
           EXISTING_SHA=""

@@ -26,6 +26,7 @@ import { MicButton } from '@/components/ui/MicButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { Modal } from '@/components/ui/Modal';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
+import { useCyclingPlaceholder } from '@/hooks/useTerminalPlaceholder';
 import {
   TTS_PLAYBACK_SPEEDS,
   useTtsPlayback,
@@ -263,70 +264,14 @@ const PLACEHOLDER_TEXTS = [
   'What do I build at Microsoft?',
   'Go ahead, ask...',
 ] as const;
-const PLACEHOLDER_TYPE_SPEED = TIMING_TOKENS.placeholderTypeSpeed;
-const PLACEHOLDER_ERASE_SPEED = TIMING_TOKENS.placeholderEraseSpeed;
-const PLACEHOLDER_PAUSE_MS = TIMING_TOKENS.pauseExtra;
+const PLACEHOLDER_OPTIONS = {
+  inactiveText: 'Thinking...',
+  // Preserve the old interval's first tick on every typing and erasing phase.
+  typeStartDelay: TIMING_TOKENS.placeholderTypeSpeed,
+  pauseDuration: TIMING_TOKENS.pauseExtra + TIMING_TOKENS.placeholderEraseSpeed,
+} as const;
 
 const ACTION_SUGGESTION_SET = new Set(ACTION_REGISTRY.map(action => action.label));
-
-function usePlaceholderTypewriter(isActive: boolean) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const idxRef = useRef(0);
-
-  useEffect(() => {
-    if (!isActive) {
-      // Show "Thinking..." when inactive (loading)
-      if (ref.current) ref.current.textContent = 'Thinking...';
-      return;
-    }
-
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let interval: ReturnType<typeof setInterval> | null = null;
-    let cancelled = false;
-    const setDOM = (s: string) => { if (ref.current) ref.current.textContent = s; };
-
-    const cycle = () => {
-      if (cancelled) return;
-      const text = PLACEHOLDER_TEXTS[idxRef.current % PLACEHOLDER_TEXTS.length];
-      let i = 0;
-      // Type phase
-      interval = setInterval(() => {
-        if (cancelled) { if (interval) clearInterval(interval); return; }
-        i++;
-        setDOM(text.slice(0, i));
-        if (i >= text.length) {
-          if (interval) clearInterval(interval);
-          // Pause, then erase
-          timer = setTimeout(() => {
-            if (cancelled) return;
-            let len = text.length;
-            interval = setInterval(() => {
-              if (cancelled) { if (interval) clearInterval(interval); return; }
-              len--;
-              setDOM(text.slice(0, len));
-              if (len <= 0) {
-                if (interval) clearInterval(interval);
-                idxRef.current++;
-                timer = setTimeout(cycle, TIMING_TOKENS.pauseShort);
-              }
-            }, PLACEHOLDER_ERASE_SPEED);
-          }, PLACEHOLDER_PAUSE_MS);
-        }
-      }, PLACEHOLDER_TYPE_SPEED);
-    };
-
-    // Start after a short delay
-    timer = setTimeout(cycle, TIMING_TOKENS.initialDelay);
-
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      if (interval) clearInterval(interval);
-    };
-  }, [isActive]);
-
-  return ref;
-}
 
 const TypingEllipsis = memo(function TypingEllipsis() {
   return (
@@ -1032,7 +977,7 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
   const pendingHistoryCaretRequestRef = useRef<number | null>(null);
   const imageCompressionAbortRef = useRef<AbortController | null>(null);
   const imageCompressionGenerationRef = useRef(0);
-  const placeholderRef = usePlaceholderTypewriter(!isLoading);
+  const placeholderRef = useCyclingPlaceholder(PLACEHOLDER_TEXTS, !isLoading, PLACEHOLDER_OPTIONS);
   const { pref: voicePref, setPref: setVoicePref } = useVoiceBackendPref();
   const speech = useVoiceInput({ backend: voicePref });
   const baseInputRef = useRef('');
@@ -1491,6 +1436,10 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
   const [extraSuggestions, setExtraSuggestions] = useState<string[]>([]);
   const [readyForAssistantId, setReadyForAssistantId] = useState<string | null>('welcome');
   const [selectedProjectSlug, setSelectedProjectSlug] = useState<ProjectSlug | null>(null);
+  const selectedProjectSlugRef = useRef(selectedProjectSlug);
+  useLayoutEffect(() => {
+    selectedProjectSlugRef.current = selectedProjectSlug;
+  }, [selectedProjectSlug]);
   const [projectModalLoaded, setProjectModalLoaded] = useState(false);
   const [ttsControlsMessageId, setTtsControlsMessageId] = useState<string | null>(null);
 
@@ -2062,6 +2011,7 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
 
   useEffect(() => {
     const handler = (raw: Event) => {
+      if (!selectedProjectSlugRef.current) return;
       handleCloseProjectModal();
       attachSiteActionResult(raw, {
         ok: true,

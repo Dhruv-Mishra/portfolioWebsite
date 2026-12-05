@@ -66,7 +66,7 @@ export default function SketchbookCursor() {
         };
 
         const checkHover = (target: EventTarget | null) => {
-            if (target === lastHoverTarget || !(target instanceof HTMLElement)) return;
+            if (target === lastHoverTarget || !(target instanceof Element)) return;
             lastHoverTarget = target;
             isHoveringLink = !!(target.tagName === 'A' || target.tagName === 'BUTTON' || target.tagName === 'INPUT' ||
                 target.closest('a') || target.closest('button') || target.closest('[data-clickable]'));

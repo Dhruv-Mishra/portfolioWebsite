@@ -18,7 +18,6 @@
   --color-pin-blue: #4a8fe7;
 
   --shadow-polaroid: 0 1px 1px rgba(0, 0, 0, 0.08), 0 6px 14px -6px rgba(0, 0, 0, 0.28);
-  --shadow-peek: 0 10px 24px -10px rgba(0, 0, 0, 0.3);
 
   /* Paper landing, paper leaving, and symmetric changes. Mirrors MOTION.ease in lib/designTokens.ts. */
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
@@ -32,8 +31,6 @@
   --ease-spring-toast: linear(0, 0.0866, 0.2839, 0.5155, 0.7307, 0.9018, 1.0193, 1.0862, 1.1123, 1.1099, 1.091, 1.0652, 1.0394, 1.0178, 1.0021, 0.9924, 0.9879, 0.9871, 0.9887, 0.9914, 0.9944, 0.9971, 0.9992, 1.0005, 1);
 
   --color-paper: var(--c-paper);
-  --color-ink: var(--c-ink);
-  --color-grid: var(--c-grid);
   --color-binding-bg: var(--c-binding-bg);
   --color-binding-border: var(--c-binding-border);
 
@@ -754,13 +751,6 @@ html[data-route-pending] [data-route-loading-placeholder] {
   animation: listening-bar 0.9s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-
-  html:not([data-motion="full"]) .animate-listening-bar {
-    animation: none;
-  }
-}
-
 html[data-voice-mode] [data-chat-composer] {
   display: none !important;
 }
@@ -775,8 +765,7 @@ html[data-voice-mode] [data-site-dock] {
   display: none !important;
 }
 
-html[data-voice-mode="intro"] [data-social-sidebar-frame],
-html[data-voice-mode="exiting"] [data-social-sidebar-frame] {
+html[data-voice-mode="intro"] [data-social-sidebar-frame] {
   display: none !important;
 }
 
@@ -890,7 +879,7 @@ html[data-matrix] [data-mobile-social-frame] {
 
 /* Diagonal light streak — same idiom as the old sticker-card shimmer but
    larger, slower, and with a higher-contrast peak. Part of the premium
-  feel; both reduced-motion paths suppress the persistent shimmer. */
+  feel; the shared reduced-motion contract suppresses the persistent shimmer. */
 .superuser-banner__card::after {
   content: "";
   position: absolute;
@@ -1032,22 +1021,6 @@ html[data-matrix] [data-mobile-social-frame] {
   }
 }
 
-/* Reduce-motion: disable persistent decorative movement. Confetti is
-   controlled separately by JavaScript. */
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) .superuser-banner__glow {
-    animation: none;
-  }
-
-  html:not([data-motion="full"]) .superuser-banner__medal {
-    animation: none;
-  }
-
-  html:not([data-motion="full"]) .superuser-banner__card::after {
-    animation: none;
-  }
-}
-
 /* ─────────────────────────────────────────────────────────────────────────
    Superuser reveal toast backdrop — dark-mode aware.
    The toast component uses `var(--superuser-toast-backdrop)` for the dim
@@ -1110,12 +1083,6 @@ html[data-sudo-rainbow="on"] a {
   animation: sudo-rainbow-cycle 3s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"])[data-sudo-rainbow="on"] a {
-    animation: none;
-    text-decoration-color: #a855f7;
-  }
-}
 html[data-reduced-motion][data-sudo-rainbow="on"] a {
   animation: none;
   text-decoration-color: #a855f7;
@@ -1131,7 +1098,7 @@ html[data-reduced-motion][data-sudo-rainbow="on"] a {
    INTENTIONALLY ignore `prefers-reduced-motion` — per the product brief,
    everyone should see the effect because it's the flagship easter-egg
    experience. Decorative animations elsewhere in the app continue to
-   respect the media query (see the superuser shimmer / rainbow link
+   respect the shared reduced-motion contract (see the superuser shimmer / rainbow link
    rules above).
    ─────────────────────────────────────────────────────────────────── */
 
@@ -1249,76 +1216,12 @@ html[data-reduced-motion][data-sudo-rainbow="on"] a {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) .terminal-decrypt-bar__label::after {
-    animation: none;
-    opacity: 0.8;
-  }
-}
 html[data-reduced-motion] .terminal-decrypt-bar__label::after {
   animation: none;
   opacity: 0.8;
 }
 
 /* Admin console styles live in app/admin/admin.css (loaded on /admin). */
-
-/* Chat bubble — red LLM response for "Only root should know that." */
-.matrix-chat-denied {
-  color: #dc2626;
-  font-weight: 700;
-}
-
-.dark .matrix-chat-denied {
-  color: #f87171;
-}
-
-/* Chat bubble — key reveal with copyable monospace pill */
-.matrix-chat-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.55rem;
-  margin: 0 0.15rem;
-  border-radius: 4px;
-  background: rgba(6, 78, 59, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  font-family: 'Fira Code', 'Menlo', monospace;
-  font-size: 0.82em;
-  color: #047857;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
-}
-
-.matrix-chat-key:hover {
-  background: rgba(6, 78, 59, 0.22);
-  border-color: rgba(16, 185, 129, 0.75);
-}
-
-.matrix-chat-key:active {
-  transform: scale(0.96);
-}
-
-.matrix-chat-key[data-copied="true"] {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: rgba(16, 185, 129, 0.85);
-  color: #059669;
-}
-
-.dark .matrix-chat-key {
-  background: rgba(6, 78, 59, 0.25);
-  border-color: rgba(110, 231, 183, 0.55);
-  color: #6ee7b7;
-}
-
-.dark .matrix-chat-key:hover {
-  background: rgba(6, 78, 59, 0.35);
-  border-color: rgba(110, 231, 183, 0.85);
-}
-
-.dark .matrix-chat-key[data-copied="true"] {
-  background: rgba(16, 185, 129, 0.35);
-  color: #d1fae5;
-}
 
 /* Admin pref toggles: visual expression of the /admin toggles on real site
    surfaces. Each toggle simply flips a data attribute on <html>; the CSS
@@ -1960,9 +1863,4 @@ html[data-reduced-motion] {
 .master-volume-slider--vertical::-webkit-slider-thumb {
   margin-top: 0;
   margin-left: -6px;
-}
-
-html[data-disco="on"] .master-volume-slider::-webkit-slider-thumb,
-html[data-disco="on"] .master-volume-slider::-moz-range-thumb {
-  border-color: color-mix(in srgb, var(--c-heading) 80%, #f472b6);
 }

@@ -46,6 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-portfolio
+      - name: Restore TypeScript incremental cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: portfolio/tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-tsc-${{ hashFiles('portfolio/package-lock.json', 'portfolio/tsconfig.json') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-tsc-${{ hashFiles('portfolio/package-lock.json', 'portfolio/tsconfig.json') }}-
       - run: npm run typecheck
 
   # Linux parity trial for the native checker; the TypeScript 6 job above stays authoritative.

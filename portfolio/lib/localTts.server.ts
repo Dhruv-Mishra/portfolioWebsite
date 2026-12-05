@@ -823,6 +823,7 @@ interface SharedTtsJob {
 }
 
 const pendingByKey = new Map<string, SharedTtsJob>();
+const pendingJobCompletions = new Set<Promise<void>>();
 
 function hashUtteranceCacheValue(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -1124,10 +1125,19 @@ async function* runCoalescedTtsJob(
       for (const subscriber of job.subscribers) subscriber();
     };
     const execute = async () => {
-      const created = await runWithLocalTtsSlot(
-        () => createUtteranceFromWorker(text, options, job.controller.signal, publish),
-        job.controller.signal,
-      );
+      let created: CachedUtterance | null = null;
+      try {
+        created = await runWithLocalTtsSlot(
+          () => createUtteranceFromWorker(text, options, job.controller.signal, publish),
+          job.controller.signal,
+        );
+      } catch (error) {
+        job.error = error;
+      } finally {
+        job.done = true;
+        for (const subscriber of job.subscribers) subscriber();
+      }
+      // Keep completed chunks shareable until disk persistence settles.
       if (created && !job.controller.signal.aborted) {
         try {
           await rememberTtsUtterance(key, created.pcm, created);
@@ -1136,13 +1146,11 @@ async function* runCoalescedTtsJob(
         }
       }
     };
-    void execute().catch((error: unknown) => {
-      job.error = error;
-    }).finally(() => {
-      job.done = true;
+    const completion = execute().finally(() => {
       if (pendingByKey.get(key) === job) pendingByKey.delete(key);
-      for (const subscriber of job.subscribers) subscriber();
+      pendingJobCompletions.delete(completion);
     });
+    pendingJobCompletions.add(completion);
   }
 
   try {
@@ -1221,6 +1229,12 @@ export async function* streamLocalTtsCached(
   }
 
   yield* runCoalescedTtsJob(key, text, options, signal);
+}
+
+export async function __flushTtsUtteranceCacheForTests(): Promise<void> {
+  while (pendingJobCompletions.size > 0) {
+    await Promise.all(pendingJobCompletions);
+  }
 }
 
 export function __resetTtsUtteranceCacheForTests(): void {

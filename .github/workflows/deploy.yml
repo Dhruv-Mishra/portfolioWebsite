@@ -2,7 +2,6 @@ name: Deploy Portfolio Production
 
 permissions:
   contents: read
-  packages: write
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Architecture: build-once-deploy-many
@@ -166,6 +165,9 @@ jobs:
   #           the Dockerfile runtime stage or requirements-tts.txt changes
   # ───────────────────────────────────────────────────────────────────────────
   runtime-image:
+    permissions:
+      contents: read
+      packages: write
     name: Runtime image
     needs: guard-production-ref
     uses: ./.github/workflows/runtime-image.yml
@@ -174,6 +176,9 @@ jobs:
   # BUILD — runs once on ubuntu-latest, produces a single immutable image
   # ───────────────────────────────────────────────────────────────────────────
   build:
+    permissions:
+      contents: read
+      packages: write
     name: Build production image
     needs: runtime-image
     runs-on: ubuntu-latest
@@ -702,7 +707,7 @@ jobs:
             TARBALL="/var/tmp/portfolio-${SHA}.tar.gz"
             STAGING="/var/tmp/portfolio-stage-${{ matrix.server.name }}-${SHA}"
             DEPLOY_KIT="/var/tmp/portfolio-deploy-kit-${{ matrix.server.name }}-${SHA}.tar.gz"
-            DEPLOY_CMD_LOG="/var/tmp/${SITE}-deploy-command-${SHA}.log"
+            DEPLOY_CMD_LOG=""
             IMAGE_REF="${{ needs.build.outputs.image_ref }}"
             DOCKER_CONFIG_DIR=""
             RUNTIME_ENV_TEMP=""
@@ -717,6 +722,9 @@ jobs:
               trap - EXIT
               set +e
               sudo rm -rf "$STAGING" 2>/dev/null || true
+              if [ -n "$DEPLOY_CMD_LOG" ]; then
+                rm -f "$DEPLOY_CMD_LOG" 2>/dev/null || true
+              fi
               if [ -n "$DOCKER_CONFIG_DIR" ]; then
                 sudo rm -rf "$DOCKER_CONFIG_DIR" 2>/dev/null || true
               fi
@@ -733,6 +741,7 @@ jobs:
               exit "$exit_code"
             }
             trap cleanup_staging EXIT
+            DEPLOY_CMD_LOG="$(umask 077 && mktemp "/var/tmp/${SITE}-deploy-command.XXXXXX")"
 
             echo "🚀 ${DEPLOY_MODE} deploy to ${{ matrix.server.name }}"
             echo "   SHA:  ${SHA}"
@@ -1240,6 +1249,68 @@ jobs:
             echo "::warning::Cloudflare cache purge failed: ${response}"
           fi
 
+      - name: Verify production HTML and static assets at the edge
+        run: |
+          set -euo pipefail
+          headers_file="$(mktemp)"
+          body_file="$(mktemp)"
+          asset_file="$(mktemp)"
+          asset_headers=""
+          trap 'rm -f "$headers_file" "$body_file" "$asset_file" ${asset_headers:+"$asset_headers"}' EXIT
+
+          status="$(curl -sS -L --retry 3 --retry-delay 2 --max-time 20 \
+            -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36" \
+            -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" \
+            -H "Cache-Control: no-cache" \
+            -D "$headers_file" -o "$body_file" -w "%{http_code}" \
+            "https://${{ env.DOMAIN }}/" || true)"
+          [ -n "$status" ] || status="000"
+          echo "Production HTML smoke HTTP status: $status"
+          grep -Ei '^(HTTP/|server:|cf-ray:|cf-cache-status:|cf-mitigated:|content-type:|cache-control:)' "$headers_file" || true
+
+          if grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$headers_file" \
+            || grep -qi '<title>Just a moment' "$body_file" \
+            || grep -qi 'challenges.cloudflare.com' "$body_file"; then
+            echo "::warning::Cloudflare challenged the GitHub runner. Skipping production edge HTML/static assertions after VM-local health checks passed."
+            echo "Production edge HTML/static smoke skipped: Cloudflare challenged the GitHub runner." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$status" != "200" ]; then
+            head -c 1600 "$body_file" || true
+            echo "::error::Production homepage returned HTTP $status"
+            exit 1
+          fi
+
+          grep -oE "/_next/static/[^\"' <)]*" "$body_file" \
+            | sed 's/[\\?].*$//' | sort -u > "$asset_file" || true
+          if [ ! -s "$asset_file" ]; then
+            echo "::error::No /_next/static assets found in production HTML"
+            exit 1
+          fi
+
+          asset_headers="$(mktemp)"
+          missing_assets=0
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            asset_status="$(curl -sS -D "$asset_headers" -o /dev/null -w "%{http_code}" --max-time 20 \
+              -H "Cache-Control: no-cache" \
+              "https://${{ env.DOMAIN }}${asset}" 2>/dev/null || true)"
+            [ -n "$asset_status" ] || asset_status="000"
+            if grep -qiE '^cf-mitigated:[[:space:]]*challenge' "$asset_headers"; then
+              echo "::warning::Cloudflare challenged static asset ${asset}. Skipping remaining production edge static assertions."
+              echo "Production edge static smoke skipped: Cloudflare challenged the GitHub runner." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$asset_status" != "200" ]; then
+              echo "Static asset failed through Cloudflare: $asset -> $asset_status"
+              missing_assets=1
+            fi
+          done < "$asset_file"
+          if [ "$missing_assets" != "0" ]; then
+            echo "::error::One or more production static assets returned non-200"
+            exit 1
+          fi
+
       - name: Verify public resources at the edge
         run: |
           set -euo pipefail
@@ -1257,7 +1328,8 @@ jobs:
             resource_status="$(curl -sS -r 0-0 -D "$headers_file" -o "$body_file" -w "%{http_code}" \
               --retry 3 --retry-delay 2 --max-time 15 \
               -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36" \
-              "https://${{ env.DOMAIN }}${resource_path}" 2>/dev/null || echo "000")"
+              "https://${{ env.DOMAIN }}${resource_path}" 2>/dev/null || true)"
+            [ -n "$resource_status" ] || resource_status="000"
 
             echo "${resource_path}: HTTP ${resource_status}"
             grep -Ei '^(content-type:|content-range:|cache-control:|cf-cache-status:|cf-ray:|cf-mitigated:|server:)' "$headers_file" || true

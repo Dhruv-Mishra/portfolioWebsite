@@ -83,8 +83,8 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: `Contact must be ${LAYOUT_TOKENS.contactMaxLength} characters or fewer` }, { status: 400 });
     }
     const message = body.message.trim();
-    if (!message || message.length < 5) {
-      return Response.json({ error: 'Message must be at least 5 characters' }, { status: 400 });
+    if (!message || message.length < LAYOUT_TOKENS.minMessageLength) {
+      return Response.json({ error: `Message must be at least ${LAYOUT_TOKENS.minMessageLength} characters` }, { status: 400 });
     }
 
     // Build GitHub issue

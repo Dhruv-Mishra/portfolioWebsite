@@ -89,6 +89,7 @@ class PocketTtsWorker:
         self.export_model_state: Any | None = None
         self.voice_state: Any | None = None
         self.reference_revision: str | None = None
+        self.reference_hash_cache: tuple[Path, int, int, str] | None = None
 
     def load_model(self) -> Any:
         if self.model is not None:
@@ -108,6 +109,16 @@ class PocketTtsWorker:
 
         return self.model
 
+    def get_reference_revision(self, path: Path) -> str:
+        info = path.stat()
+        key = (path, info.st_mtime_ns, info.st_size)
+        if self.reference_hash_cache is not None and self.reference_hash_cache[:3] == key:
+            return self.reference_hash_cache[3]
+        revision = sha256_file(path)
+        # Use the pre-hash stat so replacement during hashing invalidates the next lookup.
+        self.reference_hash_cache = (*key, revision)
+        return revision
+
     def load_voice_state(self) -> Any:
         cache_dir = resolve_path(os.environ.get("LOCAL_TTS_CACHE_DIR"), Path.home() / ".cache" / "portfolio" / "pocket-tts")
         state_path = resolve_path(
@@ -120,7 +131,7 @@ class PocketTtsWorker:
         if not reference_path.is_file():
             raise RuntimeError(f"TTS reference audio does not exist: {reference_path}")
 
-        reference_revision = sha256_file(reference_path)
+        reference_revision = self.get_reference_revision(reference_path)
         if self.voice_state is not None and self.reference_revision == reference_revision:
             return self.voice_state
 
@@ -146,7 +157,7 @@ class PocketTtsWorker:
                 log(f"[pocket-tts-worker] cached voice state is stale ({reason}); regenerating")
 
             for attempt in range(2):
-                starting_revision = sha256_file(reference_path)
+                starting_revision = self.get_reference_revision(reference_path)
                 log(f"[pocket-tts-worker] deriving voice state from {reference_path}")
                 try:
                     voice_state = model.get_state_for_audio_prompt(str(reference_path))
@@ -160,7 +171,7 @@ class PocketTtsWorker:
                         ) from exc
                     raise
 
-                completed_revision = sha256_file(reference_path)
+                completed_revision = self.get_reference_revision(reference_path)
                 if completed_revision != starting_revision:
                     if attempt == 0:
                         log("[pocket-tts-worker] reference audio changed during derivation; retrying")
@@ -209,8 +220,10 @@ class PocketTtsWorker:
                     audio = next(iterator)
             except StopIteration:
                 return
+            pcm = pcm16_bytes(audio)
             yield {
-                "audioBase64": base64.b64encode(pcm16_bytes(audio)).decode("ascii"),
+                "audioBase64": base64.b64encode(pcm).decode("ascii"),
+                "byteLen": len(pcm),
                 "index": index,
                 "sampleRate": SAMPLE_RATE,
                 "voiceRevision": voice_revision,
@@ -233,8 +246,7 @@ def handle_request(worker: PocketTtsWorker, request: dict[str, Any]) -> None:
     audio_bytes = 0
     try:
         for chunk in worker.generate(text):
-            chunk_bytes = base64.b64decode(chunk["audioBase64"])
-            audio_bytes += len(chunk_bytes)
+            audio_bytes += chunk.pop("byteLen")
             write_json({"id": request_id, "type": "chunk", **chunk})
         write_json({
             "id": request_id,

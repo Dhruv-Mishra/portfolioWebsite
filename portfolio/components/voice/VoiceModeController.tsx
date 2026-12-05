@@ -99,7 +99,7 @@ export default function VoiceModeController() {
   useEffect(() => {
     if (!runtime) return;
     if (snapshot.active) {
-      document.documentElement.dataset.voiceMode = snapshot.hud === 'live' ? 'live' : 'intro';
+      document.documentElement.dataset.voiceMode = snapshot.hud === 'idle' ? 'intro' : snapshot.hud;
     } else {
       delete document.documentElement.dataset.voiceMode;
     }

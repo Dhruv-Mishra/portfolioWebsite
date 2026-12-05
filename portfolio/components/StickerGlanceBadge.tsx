@@ -12,6 +12,7 @@ import { memo, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useStickerProgress } from '@/hooks/useStickers';
+import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';
 import { useAppHaptics } from '@/lib/haptics';
 import { STICKER_FAMILIES, Z_INDEX } from '@/lib/designTokens';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -34,6 +35,7 @@ const StickerStackGlyph = memo(function StickerStackGlyph({ size = 18 }: { size?
 
 export default function StickerGlanceBadge(): React.ReactElement | null {
   const pathname = usePathname();
+  const prefetchProps = useRoutePrefetch(pathname === '/stickers');
   // Narrow subscription: re-renders only when { unlocked count, total,
   // hasUnseenSticker } changes. Toast queue churn, visitedRoute mutations,
   // and unlockedAt timestamp updates are all filtered by the store's cached
@@ -55,6 +57,7 @@ export default function StickerGlanceBadge(): React.ReactElement | null {
     <Tooltip label={`Sticker album, ${unlocked}/${total} pinned`} side="bottom">
     <Link
       href="/stickers"
+      {...prefetchProps}
       onClick={navigate}
       aria-label={`${unlocked}/${total} stickers pinned, open the sticker album`}
       className="fixed top-4 left-[calc(var(--c-binding-w-md)+1rem)] hidden md:flex -rotate-2 bg-[var(--c-paper)] border-2 border-dashed border-[var(--c-grid)]/50 rounded shadow-md min-h-11 pl-2.5 pr-3 py-1.5 items-center gap-1.5 font-hand text-base text-[var(--c-ink)] transition-transform duration-200 hover:scale-105 hover:-rotate-1 active:scale-95 focus-ring"

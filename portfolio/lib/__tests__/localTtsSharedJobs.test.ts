@@ -7,9 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
 vi.mock('node:child_process', () => ({ spawn: spawnMock }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, writeFile: vi.fn(actual.writeFile) };
+});
 
 import { POST } from '@/app/api/tts/route';
 import {
+  __flushTtsUtteranceCacheForTests,
   __resetTtsUtteranceCacheForTests,
   assertLocalTtsQueueAvailable,
   buildTtsUtteranceCacheKey,
@@ -61,6 +66,7 @@ describe('shared local TTS streams', () => {
     __resetTtsUtteranceCacheForTests();
     child.emit('exit', 0, null);
     await vi.waitFor(() => expect(getLocalTtsQueueState()).toEqual({ active: 0, queued: 0 }));
+    await __flushTtsUtteranceCacheForTests();
     vi.unstubAllEnvs();
     await rm(cacheDir, { recursive: true, force: true });
   });
@@ -103,6 +109,7 @@ describe('shared local TTS streams', () => {
     done();
     await expect(second.next()).resolves.toMatchObject({ done: true });
     expect(requests).toHaveLength(1);
+    await __flushTtsUtteranceCacheForTests();
     await expect(readTtsUtteranceCache(key)).resolves.toMatchObject({
       pcm: Buffer.concat([pcm, pcm]), voiceRevision: revision,
     });
@@ -165,6 +172,56 @@ describe('shared local TTS streams', () => {
     done();
     await expect(stream.next()).resolves.toMatchObject({ done: true });
     await expect(readTtsUtteranceCache(buildTtsUtteranceCacheKey('reference changed', options, revision))).resolves.toBeNull();
+  });
+
+  it.each(['success', 'failure'])('completes and replays while disk persistence is blocked (%s)', async (outcome) => {
+    const { writeFile: actualWriteFile } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    let release!: () => void;
+    const diskGate = new Promise<void>(resolve => { release = resolve; });
+    const started = vi.fn();
+    vi.mocked(writeFile).mockImplementationOnce(async (file, data, writeOptions) => {
+      started();
+      await diskGate;
+      if (outcome === 'failure') throw new Error('disk unavailable');
+      await actualWriteFile(file, data, writeOptions);
+    });
+    const text = 'slow disk hello';
+    const stream = streamLocalTtsCached(text, options);
+    try {
+      const first = stream.next();
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      chunk();
+      await first;
+      const end = stream.next();
+      done();
+      await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+      await expect(end).resolves.toMatchObject({ done: true });
+      expect(getLocalTtsQueueState()).toEqual({ active: 0, queued: 0 });
+      const replay = streamLocalTtsCached(text, options);
+      await expect(replay.next()).resolves.toMatchObject({ value: { audio: pcm } });
+      await expect(replay.next()).resolves.toMatchObject({ done: true });
+      expect(requests).toHaveLength(1);
+      let flushed = false;
+      const flush = __flushTtsUtteranceCacheForTests().then(() => { flushed = true; });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(flushed).toBe(false);
+      release();
+      await flush;
+      const key = buildTtsUtteranceCacheKey(text, options, revision);
+      if (outcome === 'success') {
+        await expect(readTtsUtteranceCache(key)).resolves.toMatchObject({ pcm });
+      } else {
+        await expect(readTtsUtteranceCache(key)).resolves.toBeNull();
+        const retry = streamLocalTtsCached(text, options);
+        const pending = retry.next();
+        await vi.waitFor(() => expect(requests).toHaveLength(2));
+        child.stdout.write(`${JSON.stringify({ id: requests[1].id, type: 'done', sampleRate: 24_000, audioSeconds: 0, durationMs: 0 })}\n`);
+        await expect(pending).resolves.toMatchObject({ done: true });
+      }
+    } finally {
+      release();
+      await __flushTtsUtteranceCacheForTests();
+    }
   });
 
   it('assembles the WAV path from shared chunks', async () => {

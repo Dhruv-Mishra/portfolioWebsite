@@ -171,6 +171,26 @@ describe('chat route provider payload mapping', () => {
     expect(groqCreateMock).not.toHaveBeenCalled();
   });
 
+  it.each([60, 61])('caps raw history before assistant verification (%s messages)', async (count) => {
+    const history = await import('@/lib/chatHistory.server');
+    const verify = vi.spyOn(history, 'verifyAssistantMessage');
+    try {
+      const messages = [
+        ...Array.from({ length: count - 1 }, () => ({ role: 'assistant', content: 'untrusted', signature: 'invalid' })),
+        { role: 'user', content: 'Hello' },
+      ];
+      const response = await POST(createChatRequest(undefined, { messages }));
+      expect(response.status).toBe(count > 60 ? 400 : 200);
+      expect(verify).toHaveBeenCalledTimes(count > 60 ? 0 : 59);
+      if (count > 60) {
+        expect(getChatProvidersMock).not.toHaveBeenCalled();
+        expect(groqCreateMock).not.toHaveBeenCalled();
+      }
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
   it('ignores malformed entries while preserving valid user messages', async () => {
     const response = await POST(createChatRequest(undefined, {
       messages: [null, { role: 'user', content: 42 }, { role: 'user', content: 'Hello' }],
@@ -416,6 +436,8 @@ describe('chat route provider payload mapping', () => {
 
   it('propagates request cancellation and returns a stable fallback reason code', async () => {
     vi.useFakeTimers();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const requestController = new AbortController();
     let providerSignal: AbortSignal | undefined;
     groqCreateMock.mockImplementation((...args: unknown[]) => {
@@ -432,6 +454,11 @@ describe('chat route provider payload mapping', () => {
 
     expect(providerSignal?.aborted).toBe(true);
     expect(response.headers.get('X-Chat-Fallback-Reason')).toBe('request-aborted');
+    expect(response.headers.get('X-Chat-Fallback')).toBe('localStatic');
+    expect(warning).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    warning.mockRestore();
+    error.mockRestore();
   });
 
   it('does not accept partial NVIDIA stream content after client cancellation', async () => {
@@ -1111,6 +1138,72 @@ describe('chat route streaming', () => {
     expect(done).toMatchObject({ type: 'done', reply: 'I build AI agents at Microsoft.' });
     expect(done.degraded).toBeUndefined();
     expect(verifyAssistantMessage({ role: 'assistant', content: done.reply, action: done.action, signature: done.signature })).not.toBeNull();
+  });
+
+  it.each([
+    ['<thi', 'nk>private reasoning</think>'],
+    ['<tool_', 'call>{"name":"navigate_to"}</tool_call>'],
+    ['`', '``json\n{"name":"open_project"}\n```'],
+  ])('never exposes a split marker or loses later safe text (%s)', async (prefix, rest) => {
+    groqCreateMock.mockImplementationOnce((async () => (async function* () {
+      for (const content of ['Safe answer ', prefix, rest, ' Still safe']) {
+        yield { choices: [{ delta: { content } }] };
+      }
+    })()) as unknown as GroqCreate);
+    const events = await readEvents(await POST(createChatRequest(undefined, { stream: true })));
+    const deltas = events.filter(event => event.type === 'delta').map(event => event.text).join('');
+    expect(deltas).not.toMatch(/[<`]|private reasoning|navigate_to|open_project/);
+    expect(deltas).toContain('Safe answer');
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
+    if (prefix === '<thi') expect(deltas).toBe('Safe answer  Still safe');
+  });
+
+  it('preserves trace events alongside text and the final trace', async () => {
+    buildPromptPartsMock.mockResolvedValueOnce({
+      stable: 'stable', conditional: '',
+      factSummaries: [{ title: 'Work', slug: 'work', text: 'Work facts' }],
+    } as never);
+    groqCreateMock.mockResolvedValueOnce(createNvidiaStream('Safe answer') as never);
+    const events = await readEvents(await POST(createChatRequest(undefined, { stream: true })));
+    expect(events[0]).toMatchObject({ type: 'trace', step: { kind: 'facts', status: 'ok' } });
+    expect(events.at(-1)).toMatchObject({ type: 'done', trace: expect.arrayContaining([
+      expect.objectContaining({ kind: 'facts' }), expect.objectContaining({ kind: 'model' }),
+    ]) });
+  });
+
+  it.each(['request abort', 'reader cancel'])('quiets and settles a disconnected stream (%s)', async (mode) => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const requestController = new AbortController();
+    let providerSignal: AbortSignal | undefined;
+    const stopped = vi.fn();
+    groqCreateMock.mockImplementationOnce((async (_payload: Record<string, unknown>, options?: { signal?: AbortSignal }) => {
+      providerSignal = options?.signal;
+      return (async function* () {
+        yield { choices: [{ delta: { content: 'Safe partial reply' } }] };
+        try {
+          await rejectWhenAborted(providerSignal!);
+        } finally {
+          stopped();
+        }
+      })();
+    }) as unknown as GroqCreate);
+    try {
+      const response = await POST(createChatRequest(requestController.signal, { stream: true }));
+      const reader = response.body!.getReader();
+      await reader.read();
+      if (mode === 'reader cancel') await reader.cancel();
+      else requestController.abort('client-cancelled');
+      await vi.waitFor(() => expect(stopped).toHaveBeenCalledOnce());
+      expect(providerSignal?.aborted).toBe(true);
+      expect(warning).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(await reader.read()).toMatchObject({ done: true });
+    } finally {
+      requestController.abort();
+      warning.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it('keeps early validation errors as plain JSON', async () => {

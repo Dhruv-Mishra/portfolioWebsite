@@ -55,8 +55,6 @@ export const RATE_LIMIT_CONFIG = {
 
 // ── LLM suggestion parameters ────────────────────────────────────────
 export const LLM_SUGGESTIONS_PARAMS = {
-  temperature: 0.9,
-  topP: 0.95,
   maxTokens: 48,
 } as const;
 

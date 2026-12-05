@@ -60,6 +60,21 @@ export function looksLikeToolArtifact(text: string): boolean {
   return TOOL_NAMES.some(toolName => trimmed.includes(toolName));
 }
 
+const STREAMING_HOLD_BACK_MARKERS = ['<think>', '</think>', '<tool_call>', '</tool_call>', '```'] as const;
+const MAX_STREAMING_MARKER_LENGTH = Math.max(...STREAMING_HOLD_BACK_MARKERS.map(marker => marker.length));
+
+/** Keep split tag/fence prefixes out of previews until they can be sanitized. */
+export function holdBackTrailingPartialMarker(text: string): string {
+  const tailStart = Math.max(0, text.length - MAX_STREAMING_MARKER_LENGTH);
+  const tail = text.slice(tailStart).toLowerCase();
+  for (let offset = 0; offset < tail.length; offset++) {
+    if (STREAMING_HOLD_BACK_MARKERS.some(marker => marker.startsWith(tail.slice(offset)))) {
+      return text.slice(0, tailStart + offset).trimEnd();
+    }
+  }
+  return text;
+}
+
 export function sanitizeAssistantReplyText(text: string): string {
   let sanitized = text.trim();
 

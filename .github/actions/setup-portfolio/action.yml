@@ -17,4 +17,9 @@ runs:
       env:
         SKIP_EMBEDDINGS_BUILD: '1'
         ONNXRUNTIME_NODE_INSTALL: skip
-      run: npx -y npm@10.9.8 ci --no-audit --no-fund
+      run: |
+        if [ "$(npm --version)" = "10.9.8" ]; then
+          npm ci --no-audit --no-fund
+        else
+          npx -y npm@10.9.8 ci --no-audit --no-fund
+        fi

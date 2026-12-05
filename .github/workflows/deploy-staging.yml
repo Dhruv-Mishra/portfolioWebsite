@@ -2,7 +2,6 @@ name: Deploy Portfolio Staging
 
 permissions:
   contents: read
-  packages: write
 
 on:
   workflow_dispatch:
@@ -123,11 +122,17 @@ jobs:
 
   # Native per-arch build of the slow runtime layers; reused until the runtime stage changes.
   runtime-image:
+    permissions:
+      contents: read
+      packages: write
     name: Runtime image
     needs: guard-staging-ref
     uses: ./.github/workflows/runtime-image.yml
 
   build:
+    permissions:
+      contents: read
+      packages: write
     name: Build staging image
     needs: runtime-image
     runs-on: ubuntu-latest
@@ -520,7 +525,7 @@ jobs:
             TARBALL="/var/tmp/portfolio-${SHA}.tar.gz"
             STAGING="/var/tmp/portfolio-stage-${{ matrix.server.name }}-${SHA}"
             DEPLOY_KIT="/var/tmp/portfolio-deploy-kit-${{ matrix.server.name }}-${SHA}.tar.gz"
-            DEPLOY_CMD_LOG="/var/tmp/${SITE}-deploy-command-${SHA}.log"
+            DEPLOY_CMD_LOG=""
             IMAGE_REF="${{ needs.build.outputs.image_ref }}"
             DOCKER_CONFIG_DIR=""
             RUNTIME_ENV_TEMP=""
@@ -532,6 +537,9 @@ jobs:
               trap - EXIT
               set +e
               sudo rm -rf "$STAGING" 2>/dev/null || true
+              if [ -n "$DEPLOY_CMD_LOG" ]; then
+                rm -f "$DEPLOY_CMD_LOG" 2>/dev/null || true
+              fi
               if [ -n "$DOCKER_CONFIG_DIR" ]; then
                 sudo rm -rf "$DOCKER_CONFIG_DIR" 2>/dev/null || true
               fi
@@ -548,6 +556,7 @@ jobs:
               exit "$exit_code"
             }
             trap cleanup_staging EXIT
+            DEPLOY_CMD_LOG="$(umask 077 && mktemp "/var/tmp/${SITE}-deploy-command.XXXXXX")"
 
             echo "Deploying ${DEPLOY_MODE} staging to ${{ matrix.server.name }}"
             echo "SHA:  ${SHA}"
@@ -976,7 +985,8 @@ jobs:
             -D "$headers_file" \
             -o "$body_file" \
             -w "%{http_code}" \
-            "https://${{ env.STAGING_DOMAIN }}/" || echo "000")"
+            "https://${{ env.STAGING_DOMAIN }}/" || true)"
+          [ -n "$status" ] || status="000"
 
           echo "Staging smoke HTTP status: $status"
           echo "Response headers:"
@@ -1082,7 +1092,8 @@ jobs:
             -D "$chat_headers_file" \
             -o "$chat_body_file" \
             -w "%{http_code}" \
-            "https://${{ env.STAGING_DOMAIN }}/api/chat" || echo "000")"
+            "https://${{ env.STAGING_DOMAIN }}/api/chat" || true)"
+          [ -n "$chat_status" ] || chat_status="000"
 
           echo "Staging chat smoke HTTP status: $chat_status"
           echo "Chat response headers:"
@@ -1127,6 +1138,9 @@ jobs:
 
   # deploy.yml promotes this exact digest for the same commit instead of rebuilding it.
   record-verified-image:
+    permissions:
+      contents: read
+      packages: write
     name: Record verified staging image
     needs: [build, smoke-staging]
     runs-on: ubuntu-latest
@@ -1207,7 +1221,7 @@ jobs:
             CHAT_HTTP_CODE="000"
             CHAT_ELAPSED_SECONDS="unknown"
             CHAT_CURL_METRICS=""
-            if CHAT_CURL_METRICS="$(curl -sk --max-time 100 \
+            if CHAT_CURL_METRICS="$(curl -s --max-time 100 \
               -X POST -H "Accept: application/json" -H "Content-Type: application/json" \
               -H "Origin: https://${{ env.STAGING_DOMAIN }}" -H "Referer: https://${{ env.STAGING_DOMAIN }}/" -H "Sec-Fetch-Site: same-origin" \
               --data "$(jq -nc --arg model "$CHAT_MODEL" '{model: $model, messages: [{role: "user", content: "Staging deployment canary health check. Please provide a brief acknowledgement."}]}')" \

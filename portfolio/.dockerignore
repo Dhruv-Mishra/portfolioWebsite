@@ -30,3 +30,13 @@ build-output.txt
 lib/__tests__
 vitest.config.mts
 scripts/local-llm
+
+# Root documentation and offline/host-only helpers are not image inputs.
+/*.md
+scripts/*.md
+optimize_vm.sh
+scripts/build-textures.py
+scripts/build-project-thumbs.py
+scripts/smoke-local-tts.ts
+scripts/bootstrap-docker-vm.sh
+scripts/clean-next-cache.mjs

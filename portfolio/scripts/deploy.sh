@@ -2233,12 +2233,12 @@ tts_health_check() {
     local status_ready=false
     local attempt
     for attempt in {1..10}; do
-        status_code=$(curl -sS -o "${response_file}" -w "%{http_code}" --max-time 10 \
+        status_code=$(curl -sS -o "${response_file}" -w "%{http_code}" --max-time "${LOCAL_TTS_HEALTH_TIMEOUT}" \
             -H "Origin: https://${DOMAIN}" \
             -H "Sec-Fetch-Site: same-origin" \
             --resolve "${DOMAIN}:443:127.0.0.1" \
-            "https://${DOMAIN}/api/tts" -k 2>>"${LOG_FILE}" || echo "000")
-        if [[ "${status_code}" == "200" ]] && grep -q '"ok":true' "${response_file}"; then
+            "https://${DOMAIN}/api/tts?warm=1" -k 2>>"${LOG_FILE}" || echo "000")
+        if [[ "${status_code}" == "200" ]] && grep -q '"ok":true' "${response_file}" && grep -q '"warm":true' "${response_file}"; then
             status_ready=true
             break
         fi
@@ -2291,12 +2291,12 @@ private_tts_gateway_health_check() {
     local status_ready=false
     local attempt
     for attempt in {1..10}; do
-        http_code=$(curl -sS -o "${response_file}" -w "%{http_code}" --max-time 10 \
+        http_code=$(curl -sS -o "${response_file}" -w "%{http_code}" --max-time "${LOCAL_TTS_HEALTH_TIMEOUT}" \
             --interface 127.0.0.1 \
             -H "X-Portfolio-TTS-Token: ${TTS_BACKEND_TOKEN}" \
             -H "Origin: https://${DOMAIN}" \
-            "http://${TTS_PRIVATE_LISTEN}/api/tts" 2>>"${LOG_FILE}" || echo "000")
-        if [[ "${http_code}" == "200" ]] && grep -q '"ok":true' "${response_file}"; then
+            "http://${TTS_PRIVATE_LISTEN}/api/tts?warm=1" 2>>"${LOG_FILE}" || echo "000")
+        if [[ "${http_code}" == "200" ]] && grep -q '"ok":true' "${response_file}" && grep -q '"warm":true' "${response_file}"; then
             status_ready=true
             break
         fi

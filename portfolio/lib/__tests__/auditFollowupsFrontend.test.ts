@@ -3,7 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StickyNoteChat, { type StickyNoteChatProps } from '@/components/StickyNoteChat';
 import SketchbookCursor from '@/components/SketchbookCursor';
-import { useTtsPlayback } from '@/hooks/useTtsPlayback';
+import { __resetTtsVoiceRevisionCacheForTests, useTtsPlayback } from '@/hooks/useTtsPlayback';
 import { useCyclingPlaceholder, useTerminalPlaceholder } from '@/hooks/useTerminalPlaceholder';
 import type { ChatMessage } from '@/hooks/useStickyChat';
 import { getCachedTtsAudio, type CachedTtsAudio } from '@/lib/ttsAudioCache';
@@ -109,6 +109,7 @@ function PlaybackHarness() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetTtsVoiceRevisionCacheForTests();
   vi.useFakeTimers();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('React', React);
@@ -170,6 +171,13 @@ describe('TTS playback speed', () => {
     expect(playback.status).toBe('playing');
     expect(pcmSources()).toEqual([source]);
     expect(source.start).toHaveBeenCalledOnce();
+  });
+
+  it('reuses the memoized voice revision across plays without repeat GET /api/tts calls', async () => {
+    await render(React.createElement(PlaybackHarness));
+    await act(async () => { await playback.toggle('reply-1', 'Hello.'); });
+    await act(async () => { await playback.toggle('reply-2', 'Hello.'); });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('does not retime scheduled multi-buffer PCM, but updates the last buffer after the others end', async () => {

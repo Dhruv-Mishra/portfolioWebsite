@@ -5,12 +5,14 @@ import {
   getLocalTtsQueueState,
   getLocalTtsVoiceRevision,
   getPublicLocalTtsSettings,
+  isLocalTtsWarm,
   isTtsRequestAbortedError,
   isTtsQueueFullError,
   resolveLocalTtsOptions,
   splitTextForLocalTts,
   streamLocalTtsCached,
   synthesizeLocalTtsCached,
+  warmLocalTts,
 } from '@/lib/localTts.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
 import { acceptsTtsFrameGzip, createTtsStreamAudioFrame } from '@/lib/ttsStreamFrames.server';
@@ -85,8 +87,12 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   try {
+    if (new URL(request.url).searchParams.get('warm') === '1') {
+      await warmLocalTts(request.signal);
+    }
     return Response.json({
       ok: true,
+      warm: isLocalTtsWarm(),
       queue: getLocalTtsQueueState(),
       settings: getPublicLocalTtsSettings(),
       voiceRevision: await getLocalTtsVoiceRevision(),

@@ -14,11 +14,13 @@ const localTtsMocks = vi.hoisted(() => ({
     sampleRate: 24_000,
   })),
   getVoiceRevision: vi.fn(async () => 'a'.repeat(64)),
+  isWarm: vi.fn(() => true),
   resolveOptions: vi.fn(),
   runWithSlot: vi.fn(),
   splitText: vi.fn(),
   streamCached: vi.fn(),
   synthesizeCached: vi.fn(),
+  warm: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/localTts.server', () => ({
@@ -26,6 +28,7 @@ vi.mock('@/lib/localTts.server', () => ({
   getLocalTtsQueueState: localTtsMocks.getQueueState,
   getLocalTtsVoiceRevision: localTtsMocks.getVoiceRevision,
   getPublicLocalTtsSettings: localTtsMocks.getSettings,
+  isLocalTtsWarm: localTtsMocks.isWarm,
   isTtsQueueFullError: (error: unknown) => error instanceof Error && error.name === 'TtsQueueFullError',
   isTtsRequestAbortedError: () => false,
   resolveLocalTtsOptions: localTtsMocks.resolveOptions,
@@ -33,6 +36,7 @@ vi.mock('@/lib/localTts.server', () => ({
   splitTextForLocalTts: localTtsMocks.splitText,
   streamLocalTtsCached: localTtsMocks.streamCached,
   synthesizeLocalTtsCached: localTtsMocks.synthesizeCached,
+  warmLocalTts: localTtsMocks.warm,
 }));
 
 import { GET, POST } from '@/app/api/tts/route';
@@ -73,6 +77,20 @@ describe('/api/tts security', () => {
     }) as never);
 
     expect(response.status).toBe(200);
+    expect(localTtsMocks.warm).not.toHaveBeenCalled();
+  });
+
+  it('awaits worker warmup only when GET /api/tts?warm=1 is requested', async () => {
+    const response = await GET(new Request('http://localhost/api/tts?warm=1', {
+      headers: {
+        origin: 'https://whoisdhruv.com',
+        'x-forwarded-for': 'tts-warmup-test',
+      },
+    }) as never);
+
+    expect(response.status).toBe(200);
+    expect(localTtsMocks.warm).toHaveBeenCalledTimes(1);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, warm: true });
   });
 
   it('returns sanitized status settings for allowed explicit-origin GET requests', async () => {
@@ -86,12 +104,15 @@ describe('/api/tts security', () => {
     expect(response.status).toBe(200);
     const payload = await response.json() as {
       ok: boolean;
+      warm: boolean;
       queue: { active: number; queued: number };
       settings: Record<string, unknown>;
       voiceRevision: string;
     };
 
     expect(payload.ok).toBe(true);
+    expect(payload.warm).toBe(true);
+    expect(localTtsMocks.warm).not.toHaveBeenCalled();
     expect(payload.queue).toEqual({ active: 0, queued: 0 });
     expect(payload.settings).toMatchObject({
       cacheMode: 'cache-first',

@@ -24,11 +24,11 @@ The staging and production workflows:
 
 The image contains Node 22 standalone output, static assets, Python, and the CPU Pocket TTS runtime. It is environment-neutral: server code reads the site origin from runtime `SITE_URL`, which staging must set to its own origin. The production container serves port 3000; staging is configured as the separate `portfolio-staging` service on port 3010.
 
-The Node base image is pinned by digest. A Dependabot digest refresh changes the runtime hash, so the next deploy rebuilds the runtime image natively (about two minutes) and every VM pulls its layers once. Dependabot (`.github/dependabot.yml`) proposes weekly digest refreshes; merge them promptly for Node security releases.
+The Node base image is pinned by digest. Refreshing the digest changes the runtime hash, so the next deploy rebuilds the runtime image natively (about two minutes) and every VM pulls its layers once.
 
 ## Advisory Model Health
 
-Model-health publishing is operational telemetry, not a release gate. `.github/workflows/publish-model-health.yml` runs every 10 minutes for staging and production, reads each deployed model-status route, probes only the returned deployment canaries, and writes sanitized snapshots to the private `Dhruv-Mishra/portfolio-model-health` repository. Missing workflow credentials, runtime status failures, malformed responses, GitHub API failures, and write conflicts warn and exit successfully.
+Model-health publishing is operational telemetry, not a release gate. `.github/workflows/publish-model-health.yml` is triggered manually via `workflow_dispatch` (currently disabled in GitHub Actions until `MODEL_HEALTH_TOKEN` is configured), reads each deployed model-status route, probes only the returned deployment canaries, and writes sanitized snapshots to the private `Dhruv-Mishra/portfolio-model-health` repository. Missing workflow credentials, runtime status failures, malformed responses, GitHub API failures, and write conflicts warn and exit successfully.
 
 Configure `MODEL_HEALTH_TOKEN` as a GitHub Actions secret with contents access to that private repository. Configure each runtime environment with `GITHUB_MODEL_HEALTH_REPO=Dhruv-Mishra/portfolio-model-health`, a server-only `GITHUB_MODEL_HEALTH_TOKEN`, and the matching `MODEL_HEALTH_ENVIRONMENT` value. The runtime token is read-only in normal operation; do not put either token in image build arguments or tracked environment files.
 

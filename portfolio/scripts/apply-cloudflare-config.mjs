@@ -265,6 +265,84 @@ async function main() {
     }
   }
 
+  // 5. Managed Rate-Limit Rules (patches matched rules in-place, preserving all others)
+  if (Array.isArray(spec.rateLimitRules) && spec.rateLimitRules.length > 0) {
+    console.log('\n[Rate Limit Rules]');
+    let existingRules = [];
+    try {
+      const entrypoint = await cfRequest(
+        token,
+        'GET',
+        `/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`,
+      );
+      existingRules = Array.isArray(entrypoint.rules) ? entrypoint.rules : [];
+    } catch (err) {
+      if (err.status !== 404) throw err;
+    }
+
+    let rlChanged = false;
+    const nextRules = existingRules.map((rule) => {
+      const target = spec.rateLimitRules.find((desired) => {
+        const names = desired.matchDescriptions ?? [desired.description];
+        return names.includes(rule.description);
+      });
+      if (!target) {
+        return {
+          ...(rule.id ? { id: rule.id } : {}),
+          ...(rule.ref ? { ref: rule.ref } : {}),
+          description: rule.description,
+          enabled: rule.enabled,
+          expression: rule.expression,
+          action: rule.action,
+          ...(rule.ratelimit ? { ratelimit: rule.ratelimit } : {}),
+        };
+      }
+      const same = rule.description === target.description
+        && Boolean(rule.enabled) === Boolean(target.enabled)
+        && rule.action === target.action
+        && rule.expression.replace(/\s+/g, ' ').trim() === target.expression.replace(/\s+/g, ' ').trim()
+        && stableJson(rule.ratelimit) === stableJson(target.ratelimit);
+      if (same) {
+        console.log(`  = ${target.description}: up to date`);
+        return {
+          ...(rule.id ? { id: rule.id } : {}),
+          ...(rule.ref ? { ref: rule.ref } : {}),
+          description: rule.description,
+          enabled: rule.enabled,
+          expression: rule.expression,
+          action: rule.action,
+          ...(rule.ratelimit ? { ratelimit: rule.ratelimit } : {}),
+        };
+      }
+      rlChanged = true;
+      console.log(`  ${apply ? '✓' : '~'} ${target.description}`);
+      return {
+        ...(rule.id ? { id: rule.id } : {}),
+        ...(rule.ref ? { ref: rule.ref } : {}),
+        description: target.description,
+        enabled: Boolean(target.enabled),
+        expression: target.expression,
+        action: target.action,
+        ratelimit: target.ratelimit,
+      };
+    });
+
+    if (rlChanged) {
+      changes += 1;
+      if (apply) {
+        await cfRequest(
+          token,
+          'PUT',
+          `/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`,
+          {
+            description: 'Zone rate limiting rules',
+            rules: nextRules,
+          },
+        );
+      }
+    }
+  }
+
   console.log(`\nSummary: ${changes} change(s) ${apply ? 'applied' : 'planned'}.`);
   if (!apply && changes > 0) {
     console.log('Re-run with --apply to commit these changes to Cloudflare.');

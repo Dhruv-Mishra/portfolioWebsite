@@ -78,5 +78,20 @@
       "action": "managed_challenge",
       "expression": "(starts_with(http.request.uri.path, \"/api/\")) and (http.request.method in {\"POST\" \"PUT\" \"DELETE\" \"PATCH\"}) and (len(http.referer) > 0) and (not starts_with(http.referer, \"https://whoisdhruv.com/\")) and (not starts_with(http.referer, \"https://www.whoisdhruv.com/\")) and (not starts_with(http.referer, \"https://staging.whoisdhruv.com/\"))"
     }
+  ],
+  "rateLimitRules": [
+    {
+      "matchDescriptions": ["API: 30/min per IP", "API: 20/10s per IP"],
+      "description": "API: 20/10s per IP",
+      "enabled": true,
+      "action": "block",
+      "expression": "starts_with(http.request.uri.path, \"/api/\")",
+      "ratelimit": {
+        "characteristics": ["ip.src", "cf.colo.id"],
+        "period": 10,
+        "requests_per_period": 20,
+        "mitigation_timeout": 10
+      }
+    }
   ]
 }

@@ -233,7 +233,25 @@ class PocketTtsWorker:
 
 def handle_request(worker: PocketTtsWorker, request: dict[str, Any]) -> None:
     request_id = str(request.get("id", ""))
-    if request.get("type") != "synthesize":
+    request_type = request.get("type")
+    if request_type == "warmup":
+        started_at = time.perf_counter()
+        try:
+            worker.load_model()
+            worker.load_voice_state()
+            write_json({
+                "id": request_id,
+                "type": "done",
+                "sampleRate": SAMPLE_RATE,
+                "durationMs": round((time.perf_counter() - started_at) * 1000),
+                "audioSeconds": 0,
+            })
+        except Exception as exc:  # noqa: BLE001
+            log(f"[pocket-tts-worker] warmup error: {exc}")
+            write_json({"id": request_id, "type": "error", "message": str(exc)})
+        return
+
+    if request_type != "synthesize":
         write_json({"id": request_id, "type": "error", "message": "Unknown request type."})
         return
 

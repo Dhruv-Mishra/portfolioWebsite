@@ -22,7 +22,8 @@ describe('getSuggestionsProviders', () => {
       expect(outputLimit).toBeGreaterThanOrEqual(512);
     }
 
-    expect(getSuggestionsProviders().primary?.sampling.maxTokens).toBeGreaterThanOrEqual(512);
+    const suggestionsProvider = getSuggestionsProviders().primary;
+    expect(suggestionsProvider?.sampling.maxCompletionTokens ?? suggestionsProvider?.sampling.maxTokens).toBeGreaterThanOrEqual(512);
   });
 
   it('reports one deployment canary for each configured provider family', () => {
@@ -45,7 +46,7 @@ describe('getSuggestionsProviders', () => {
     });
   });
 
-  it('uses only NVIDIA DeepSeek Flash for suggestions when every provider key is configured', () => {
+  it('uses Groq Qwen 3.8 27B for suggestions when every provider key is configured', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvidia-key');
     vi.stubEnv('GROQ_API_KEY', 'groq-key');
     vi.stubEnv('LLM_API_KEY', 'legacy-key');
@@ -55,20 +56,20 @@ describe('getSuggestionsProviders', () => {
     const providers = getSuggestionsProviders();
 
     expect(providers.primary).toMatchObject({
-      kind: 'nvidia',
-      model: 'deepseek-ai/deepseek-v4.1-flash',
-      sampling: { maxTokens: 512, extraBody: { chat_template_kwargs: { thinking: false } } },
+      kind: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      sampling: { maxCompletionTokens: 512, extraBody: { reasoning_effort: 'none' } },
     });
     expect(providers.fallback).toBeNull();
     expect(providers.legacyFallback).toBeNull();
   });
 
-  it('does not use Groq or legacy suggestions when NVIDIA is unavailable', () => {
-    vi.stubEnv('NVIDIA_API_KEY', '');
-    vi.stubEnv('GROQ_API_KEY', 'groq-key');
-    vi.stubEnv('LLM_API_KEY', '');
-    vi.stubEnv('LLM_BASE_URL', '');
-    vi.stubEnv('LLM_MODEL', '');
+  it('does not use legacy suggestions when Groq is unavailable', () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'nvidia-key');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('LLM_API_KEY', 'legacy-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://legacy.example/v1');
+    vi.stubEnv('LLM_MODEL', 'legacy-chat-model');
 
     expect(getSuggestionsProviders()).toEqual({
       primary: null,

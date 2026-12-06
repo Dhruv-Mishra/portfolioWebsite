@@ -141,8 +141,8 @@ export interface VoicePlaybackOptions {
   onResumeError?: () => void;
 }
 
-export const VOICE_PLAYBACK_HANGOVER_MS = 320;
-export const VOICE_PLAYBACK_PREBUFFER_MS = 72;
+export const VOICE_PLAYBACK_HANGOVER_MS = 140;
+export const VOICE_PLAYBACK_PREBUFFER_MS = 48;
 export const VOICE_PLAYBACK_SCHEDULE_LEAD_S = 0.02;
 export const VOICE_PLAYBACK_FADE_IN_S = 0.006;
 export const VOICE_PLAYBACK_FADE_OUT_S = 0.008;

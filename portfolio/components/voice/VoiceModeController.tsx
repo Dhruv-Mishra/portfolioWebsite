@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { useDiscoActive } from '@/hooks/useStickers';
 import { useVoiceModeRequest } from '@/lib/voiceModeStore';
+import { SITE_VERSION } from '@/lib/siteVersion';
 
 type VoiceSessionRuntime = typeof import('@/lib/voiceSessionRuntime');
 
@@ -46,10 +47,22 @@ function preconnectGeminiLive(): void {
   document.head.appendChild(link);
 }
 
+function preloadVoiceCaptureWorklet(): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  const href = `/voice/voice-capture-processor.js?v=${SITE_VERSION}`;
+  if (document.head.querySelector(`link[rel="preload"][href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'script';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
 function warmVoiceIntent(): void {
   if (voiceIntentWarmed) return;
   voiceIntentWarmed = true;
   preconnectGeminiLive();
+  preloadVoiceCaptureWorklet();
   void loadVoiceSessionRuntime().catch(() => {
     voiceIntentWarmed = false;
   });

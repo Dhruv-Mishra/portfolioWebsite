@@ -390,6 +390,20 @@ class PocketTtsWorkerClient {
     });
   }
 
+  isWarm(): boolean {
+    return this.warm && !this.closed;
+  }
+
+  async warmup(signal?: AbortSignal): Promise<void> {
+    if (this.isWarm()) return;
+    const pending = this.sendRequest({ type: 'warmup' }, signal);
+    while (true) {
+      const chunk = await this.nextChunk(pending);
+      if (pending.aborted) throw pending.aborted;
+      if (!chunk) return;
+    }
+  }
+
   async *synthesize(text: string, options: LocalTtsOptions, signal?: AbortSignal): AsyncGenerator<WorkerChunkMessage> {
     const pending = this.sendRequest({ text, type: 'synthesize', voice: options.voice }, signal);
     while (true) {
@@ -424,7 +438,7 @@ class PocketTtsWorkerClient {
 
     const pending = this.pending.get(message.id);
     if (!pending) return;
-    if (message.type === 'chunk') this.warm = true;
+    if (message.type === 'chunk' || message.type === 'done') this.warm = true;
     this.resetProgressWatchdog(pending);
     if (message.type === 'chunk') {
       if (pending.aborted) return;
@@ -553,7 +567,7 @@ class PocketTtsWorkerClient {
   }
 
   private sendRequest(
-    request: { text: string; type: 'synthesize'; voice: LocalTtsVoice },
+    request: { text: string; type: 'synthesize'; voice: LocalTtsVoice } | { type: 'warmup' },
     signal?: AbortSignal,
   ): PendingWorkerRequest {
     if (this.closed) {
@@ -608,9 +622,43 @@ class PocketTtsWorkerClient {
 
 let workerPromise: Promise<PocketTtsWorkerClient> | null = null;
 let activeWorker: PocketTtsWorkerClient | null = null;
+let warmupPromise: Promise<void> | null = null;
 let activeJobs = 0;
 let queuedJobs = 0;
 const waiters: Array<() => void> = [];
+
+export function isLocalTtsWarm(): boolean {
+  return activeWorker?.isWarm() ?? false;
+}
+
+/**
+ * Spawn the Python Pocket TTS worker and preload the model + voice state once.
+ * Concurrent callers share one in-flight warmup so boot/health checks never double-load.
+ */
+export async function warmLocalTts(signal?: AbortSignal): Promise<void> {
+  if (isLocalTtsWarm()) return;
+  throwIfAborted(signal);
+  if (!warmupPromise) {
+    warmupPromise = runWithLocalTtsSlot(async () => {
+      const worker = await loadLocalTts();
+      await worker.warmup();
+    }).finally(() => {
+      warmupPromise = null;
+    });
+  }
+  if (!signal) {
+    await warmupPromise;
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = () => reject(new TtsRequestAbortedError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    warmupPromise!.then(
+      () => { signal.removeEventListener('abort', onAbort); resolve(); },
+      (error) => { signal.removeEventListener('abort', onAbort); reject(error); },
+    );
+  });
+}
 
 async function loadLocalTts(): Promise<PocketTtsWorkerClient> {
   if (workerPromise) return workerPromise;

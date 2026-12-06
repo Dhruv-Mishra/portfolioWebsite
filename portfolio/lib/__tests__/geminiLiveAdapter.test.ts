@@ -253,7 +253,7 @@ describe('gemini live adapter connect and send path', () => {
       const socket = createdSockets.at(-1)!;
       socket.open();
       const { setup } = JSON.parse(socket.sent[0]);
-      expect(setup.systemInstruction.parts[0].text).toContain('Speak only English, even mid-sentence.');
+      expect(setup.systemInstruction.parts[0].text).toContain('Speak only English, even mid-sentence');
       expect(setup.generationConfig.speechConfig).not.toHaveProperty('languageCode');
       expect(setup.outputAudioTranscription).toEqual(lowNetwork ? undefined : {});
       socket.emit('message', { data: JSON.stringify({ setupComplete: true }) });
@@ -280,6 +280,10 @@ describe('gemini live adapter connect and send path', () => {
     const setup = JSON.parse(socket?.sent[0] ?? '{}').setup;
     expect(setup.model).toBe('models/gemini-3.8-live');
     expect(setup.generationConfig.thinkingConfig).toBeUndefined();
+    expect(setup.contextWindowCompression).toEqual({
+      triggerTokens: '12000',
+      slidingWindow: { targetTokens: '6000' },
+    });
     expect(setup.tools[0].functionDeclarations.every((tool: { behavior?: string }) => tool.behavior === 'BLOCKING')).toBe(true);
 
     let resolved = false;
@@ -386,6 +390,28 @@ describe('gemini live adapter connect and send path', () => {
     createdSockets[1]?.emit('message', { data: JSON.stringify({ error: { code: 500 } }) });
     expect(providerEvents.filter(event => event.event === 'health')).toEqual([
       { event: 'health', payload: { ok: false, configured: true, reason: 'Voice connection interrupted.' } },
+    ]);
+  });
+
+  it('formats structured Gemini 3.8 Live tool responses with status and retryable=false', async () => {
+    stubSockets();
+    const caller = new GeminiLiveCaller();
+    const connecting = caller.connect(sessionHandle());
+    const socket = createdSockets[0]!;
+    socket.open();
+    socket.emit('message', { data: JSON.stringify({ setupComplete: true }) });
+    await connecting;
+    socket.sent = [];
+
+    caller.sendToolResult('c1', { ok: true, spokenText: '', data: { facts: '' } }, 'lookup_site_facts');
+    caller.sendToolResult('c2', { ok: false, spokenText: 'Not found.', errorCode: 'missing-field' }, 'fill_field');
+    caller.sendToolResult('c3', { ok: true, spokenText: 'Taking you there.', data: { pageContext: { route: '/projects', openProject: null } } }, 'navigate_to');
+
+    const payloads = socket.sent.map(raw => JSON.parse(raw).toolResponse.functionResponses[0]);
+    expect(payloads).toEqual([
+      { id: 'c1', name: 'lookup_site_facts', response: { status: 'no_results', retryable: false, facts: '' } },
+      { id: 'c2', name: 'fill_field', response: { status: 'error', retryable: false, message: 'Not found.', errorCode: 'missing-field' } },
+      { id: 'c3', name: 'navigate_to', response: { status: 'ok', retryable: false, message: 'Taking you there.', pageContext: { route: '/projects', openProject: null } } },
     ]);
   });
 });

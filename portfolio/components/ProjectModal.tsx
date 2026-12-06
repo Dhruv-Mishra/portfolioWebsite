@@ -14,7 +14,7 @@ import { unlockSticker, useMasterVolume, useSoundsMuted } from '@/hooks/useStick
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import { Z_INDEX } from '@/lib/designTokens';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
-import { boxOf, fly, rotationOf, type Flight } from '@/lib/flight';
+import { boxOf, FLIGHT, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
 import { SITE } from '@/lib/links';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
@@ -73,7 +73,13 @@ function useCardFlight(slug: string) {
     // Voice can swap projects inside an open sheet; only the first project flies in.
     if (!sheet || sheet.dataset.opened !== undefined) return;
     sheet.dataset.opened = '';
-    const card = enabled ? visibleCard(slug) : null;
+    const candidate = enabled ? visibleCard(slug) : null;
+    // Skip flying from a card whose entrance animation has not settled yet (e.g. direct route/voice open),
+    // otherwise the cloned face captures opacity:0 and hides the freshly painted wall card behind it.
+    const hostItem = candidate?.closest<HTMLElement>('li') ?? candidate;
+    const card = candidate && Number.parseFloat(getComputedStyle(hostItem!).opacity || '1') >= 0.99
+      ? candidate
+      : null;
     // Tape peeled for a card this sheet does not fly from (another card was picked, or it scrolled away) goes back on.
     for (const tape of document.querySelectorAll<HTMLElement>('[data-project-card] [data-fastener][data-off]')) {
       if (!card?.contains(tape)) reset(tape);
@@ -131,14 +137,14 @@ function useCardFlight(slug: string) {
     else if (returning) stayOpen();
   }, [isPresent]);
 
-  // A sheet swapped out while still open must not leave its card hidden or untaped. StrictMode replays this cleanup
-  // on a sheet that stays mounted, so only a sheet that really left the page lets go.
+  // Always restore the wall card if the sheet unmounts before landing completes (e.g. route change, swap,
+  // or safety timer). StrictMode replays this cleanup while the sheet stays connected, so guard on isConnected.
   useEffect(() => {
     const article = sheetRef.current;
     return () => {
       window.requestAnimationFrame(() => {
         const card = flownRef.current;
-        if (article?.isConnected || !presentRef.current || !card) return;
+        if (article?.isConnected || !card) return;
         delete card.dataset.away;
         card.querySelectorAll<HTMLElement>('[data-fastener]').forEach(reset);
       });
@@ -157,6 +163,7 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       className="project-modal font-hand"
       ariaLabelledBy={titleId}
       backdropClassName="bg-black/60"
+      exitDurationMs={FLIGHT.backMs + 40}
     >
       {/* Keyed so switching projects (voice can) resets the video and carousel state. */}
       {project ? <ProjectSheet key={project.slug} project={project} titleId={titleId} onClose={onClose} /> : null}

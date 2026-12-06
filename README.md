@@ -1,184 +1,153 @@
 # Dhruv's Sketchbook
 
-The source for [whoisdhruv.com](https://whoisdhruv.com), an interactive portfolio built as a hand-drawn engineering sketchbook. It combines a command-line interface, grounded multimodal AI chat, project case studies, custom speech, a public guestbook, and a small discovery layer that rewards exploration.
+> An interactive engineering portfolio built like a physical desk: green chalkboard by night, stitched sketchbook paper by day, with a live terminal, interruptible voice AI, grounded multimodal chat, custom speech, and a few secrets tucked between the pages.
 
-Built by Dhruv Mishra, a software engineer at Microsoft who builds AI agents and Azure backend services. [Resume (PDF)](https://whoisdhruv.com/resources/resume.pdf) · [LinkedIn](https://www.linkedin.com/in/dhruv-mishra-id/)
+Built by **Dhruv Mishra** — software engineer at Microsoft working on AI agents and Azure backend services.
 
-[Visit production](https://whoisdhruv.com) · [Preview staging](https://staging.whoisdhruv.com) · [Read the app guide](portfolio/README.md)
+**[Visit whoisdhruv.com](https://whoisdhruv.com)** · [Staging preview](https://staging.whoisdhruv.com) · [Resume (PDF)](https://whoisdhruv.com/resources/resume.pdf) · [LinkedIn](https://www.linkedin.com/in/dhruv-mishra-id/) · [App & operator guide](portfolio/README.md)
 
-## Documentation
+[![Dhruv's Sketchbook home page in dark green chalkboard mode with terminal, voice trigger, featured project clipboard, and inline chat](docs/screenshots/home-dark-desktop.webp)](https://whoisdhruv.com)
 
-- [Architecture](docs/architecture.md)
-- [API](docs/api.md)
-- [AI and RAG](docs/ai-and-rag.md)
-- [TTS](docs/tts.md)
-- [Voice agent](docs/voice-agent.md)
-- [Deployment](docs/deployment.md)
-- [Sketchbook redesign](docs/sketchbook-redesign.md)
-- [Look and feel](docs/look-and-feel.md)
+---
 
-## Screenshots
+## Things Worth Trying
 
-| Home | About and resume |
+Most portfolios are static brochures. This one behaves like a desk you can poke at:
+
+- **Talk out loud** — tap **Talk to AI Dhruv** for a live, interruptible Gemini voice call that can navigate pages, open projects, flip themes, fill forms, or run terminal commands while you talk (with a live **Agent Scratchpad** showing every tool call).
+- **Pass a note (or drop an image)** — chat inline on the home page or on `/chat` across **7 selectable models** (Groq, NVIDIA, and three self-hosted local models on a $0 Arm VM), or toggle **Hear Dhruv** for custom server-side Pocket TTS speech.
+- **Poke the terminal** — run `neofetch`, `arch`, `notes`, or `draw`, and see what turns up if you keep exploring.
+- **Draw on the desk** — switch on **Chalk / Pen Doodle Mode** from the right rail, or leave a hand-drawn mini-sketch taped to the public `/guestbook` wall.
+- **Hunt the Sticker Drawer** — 11 stickers sit locked behind cryptic clues on `/stickers` (*"poking around pays off"*). Some commands and interactions stay undocumented on purpose.
+- **Read it like an agent** — every core page also ships raw Markdown (`/index.md`, `/about.md`, `/projects.md`, `/notes.md`, `/resume.md`) alongside `/llms.txt` and `/llms-full.txt`.
+
+---
+
+## Inside the Sketchbook
+
+| Light Sketchbook Home | Projects Wall |
 |---|---|
-| ![Sketchbook home with terminal and featured projects](docs/screenshots/home-desktop.webp) | ![About note with resume download and experience timeline](docs/screenshots/about-desktop.webp) |
+| ![Light textured canvas sketchbook home with clipboard showcase, terminal, and inline chat](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
+| **About, Resume & Timeline** | **Engineering Lab Notes** |
+| ![Cork pin board with About note, Resume download, and Polaroid experience S-curve](docs/screenshots/about-desktop.webp) | ![Engineering Notes on green chalkboard with taped lined cards](docs/screenshots/notes-desktop.webp) |
+| **Multimodal AI Chat** | **Public Guestbook** |
+| ![Pass me a note chat page with Hear Dhruv, disco foil chip, and Qwen 3.8 27B vision picker](docs/screenshots/chat-desktop.webp) | ![Guestbook wall with sticky notes and mini-doodle composer](docs/screenshots/guestbook-desktop.webp) |
+| **The Sticker Drawer** | **Customization & Settings** |
+| ![The Sticker Drawer with 11 locked mystery sticker clues on chalkboard](docs/screenshots/stickers-desktop.webp) | ![Settings with paper stocks, reading font toggle, and AI model controls](docs/screenshots/settings-desktop.webp) |
 
-| Projects | Chat |
-|---|---|
-| ![Project sticky notes taped to the page grid](docs/screenshots/projects-desktop.webp) | ![Chat page](docs/screenshots/chat-desktop.webp) |
+---
 
-| Stickers | Settings |
-|---|---|
-| ![Sticker collection](docs/screenshots/stickers-desktop.webp) | ![Settings and model controls](docs/screenshots/settings-desktop.webp) |
+## Under the Hood
 
-| Guestbook | |
-|---|---|
-| ![Guestbook wall](docs/screenshots/guestbook-desktop.webp) | |
+### Tactile UI Without Heavy Runtime Overhead
 
-## Experience
+- **Real surface physics:** procedural/scanned canvas paper, cork pin board, torn cardboard cards, and green chalkboard textures; push-pinned notes fly out and land back using pure CSS `linear()` springs and native WAAPI flights (no `framer-motion`).
+- **Tunable feel:** switch between handwritten (`Patrick Hand`) and clean (`Atkinson Hyperlegible`) paragraph fonts, paper stocks, doodle density, wear, sound effects, haptics, and reduced motion in `/settings`.
+- **Deep case studies & writing:** 11 projects with shareable `/projects/[slug]` case studies and Polaroid Open Graph cards, plus an Engineering Lab Notebook at `/notes`.
 
-- **Sketchbook UI:** real paper, canvas, and chalkboard textures with paper-stock palettes, textured and torn notes, a cork pin board whose notes fly out and pin back, viewport-filtered doodles and wear you can tune in Settings, a handwritten or clean reading font, 3D paper and foil interactions, shareable `/projects/[slug]` case studies (with Polaroid OG cards), the `/notes` Engineering Lab Notebook (`/notes/[slug]` + `/notes.md`), a neofetch-style terminal (`arch`, `notes`, `draw`, and more), lazy Chalk/Pen Doodle Mode, page-leaf transitions, sound, and hidden interactions.
-- **Grounded chat:** a local Markdown corpus (`content/facts/` + `content/notes/`) and committed embeddings shape server-built context; credentials remain server-side. Contextual "Ask AI Dhruv" buttons hand off focused prompts into `/chat` or Voice, and both Voice and Chat show a live Agent Scratchpad for tool-call traces.
-- **Exact model selection:** seven allowlisted choices: Groq Qwen 3.8 27B, three NVIDIA models, and three self-hosted local-agent models (Qwen3.5 4B, LFM3 1.7B, and LFM3 Omni 2B for images). Replies stream into the note as they are generated. Images appear only for vision-capable models, and a provider failure returns a local fallback without changing the selected model.
-- **Voice and workflows:** a live voice agent over Gemini WebSocket, plus browser-native or local Whisper input and Pocket TTS with device-speech fallback in chat, along with guestbook (with optional mini-sketch doodles), feedback, stickers, and validated chat actions.
+### Grounded Multimodal AI, Voice & Guardrailed Tools
 
-For the component, API, runtime, and delivery boundaries behind these surfaces, read the [architecture HLD](docs/architecture.md).
+- **Grounded retrieval:** a versioned Markdown corpus (`portfolio/content/facts/` + `portfolio/content/notes/`) and committed embeddings shape server-built context. Contextual **"Ask AI Dhruv"** buttons hand off focused prompts into `/chat` or Voice.
+- **Strict security boundary:** model and provider IDs are server-allowlisted, provider keys never reach the browser, assistant history is HMAC-signed before reuse, requests are origin-checked and rate-limited, and remote replies are sanitized before rendering.
+- **Client-side image prep:** request-scoped attachments (JPEG/PNG/WebP up to 10 MB, never persisted) are decoded, downscaled to ≤ 1280 px, and progressively JPEG-encoded down to ≤ 128 KiB before upload.
+- **Exact model execution:** a provider outage returns a local fallback instead of silently swapping models. The picker reads a short-lived same-origin status snapshot for availability, deployment canaries, and local-agent health.
 
-Some commands and interactions intentionally remain undocumented so the site keeps its discovery layer.
-
-## AI Chat
-
-The chat boundary is deliberately narrow: model and provider IDs are server-allowlisted, provider keys never reach the browser, assistant history is signed before reuse, requests are origin-checked and rate-limited, and remote replies are sanitized before rendering.
-
-Image attachments are request-scoped and never persisted to local storage. Before upload, the browser:
-
-1. Accepts JPEG, PNG, or WebP files up to 10 MB.
-2. Corrects browser decoding and renders onto a high-quality canvas.
-3. Downscales the longest edge to at most 1280 px.
-4. Encodes JPEG at a quality floor of 0.60, progressively reducing dimensions until the image is at most 128 KiB.
-
-This keeps enough detail for screenshots and visual questions while reducing base64 overhead, provider latency, and request-size failures. When a selected provider is unavailable, the route returns the local static fallback rather than silently switching models.
-
-### Models
-
-| Runtime | Model | Capability |
+| Runtime | Model | Highlights |
 |---|---|---|
-| Groq | Qwen 3.8 27B | Recommended, fast, vision |
-| NVIDIA | MiniMax M3.1 Flash | Vision; research and development use only |
-| NVIDIA | DeepSeek V4.1 Flash | Fast, vision |
-| NVIDIA | Nemotron 3.5 Super VL 120B | Reasoning, vision |
-| Local agent | Qwen3.5 4B, LFM3 1.7B, and LFM3 Omni 2B on a self-hosted Arm VM | Text and vision; one shared CPU queue |
+| Groq | `Qwen 3.8 27B` | Recommended default · fast · vision |
+| NVIDIA | `DeepSeek V4.1 Flash` | Fast · vision |
+| NVIDIA | `MiniMax M3.1 Flash` | Vision · R&D use only |
+| NVIDIA | `Nemotron 3.5 Super VL 120B` | Reasoning · vision |
+| Local agent (Arm VM) | `Qwen3.5 4B`, `LFM3 1.7B`, `LFM3 Omni 2B` | Self-hosted text & vision on one shared CPU queue |
 
-The picker reads a short-lived, same-origin status snapshot. It can flag configured-unavailable models, display deployment-canary models, and replace the local-agent label with its healthy backend model name. A failed request marks that model as having issues for the current tab; it never causes a silent model switch.
+- **Deterministic action layer:** neither chat nor voice gets arbitrary browser or OS access. Recognized intents pass through a validated router covering navigation, all 11 project modals, approved external links, appearance/disco mode, feedback, form fills, preferences, terminal commands (`25+` allowlisted site tools in Voice), and starting/ending voice sessions.
+- **Speech pipeline:** full-duplex Gemini Live WebSocket voice agent with barge-in, browser-native or on-device Whisper (`Transformers.js`) dictation, and **Pocket TTS 2.1** server speech with automatic device-speech fallback.
 
-### Chat Actions
-
-The LLM is not given arbitrary browser or operating-system access. Recognized requests resolve through a deterministic, validated action layer with six tool families:
-
-| Tool | Allowed result |
-|---|---|
-| Navigate | Open home, about (which hosts the resume), projects, notes, chat, guestbook, stickers, or settings |
-| Project | Open one of the nine allowlisted project detail modals |
-| Open link | Open approved profile, contact, resume, project source, demo, or research links |
-| Appearance | Switch light/dark theme or enter/exit disco mode |
-| Feedback | Open the feedback note |
-| Voice | Start native voice mode on the current route |
-
-Action chips and contextual follow-up suggestions cover the same allowlist, so suggested actions cannot grant capabilities beyond those the router already validates.
-
-## High-Level Design
+### System Architecture
 
 ```mermaid
 flowchart LR
-	Browser[Browser] --> Edge[Cloudflare edge]
-	Edge --> Nginx[Nginx on Linux VMs]
-	Nginx --> App[Next.js standalone app]
-	App --> Pages[App Router pages]
-	App --> Chat[Chat API]
-	Chat --> Facts[Markdown facts and embeddings]
-	Chat --> Models[Groq, NVIDIA, or local model]
-	App --> TTS[Pocket TTS gateway]
-	App --> GitHub[Guestbook and feedback]
-	Browser --> Whisper[Browser Whisper worker]
+	Browser[Browser + Whisper Worker] --> Edge[Cloudflare Edge]
+	Edge --> Nginx[Nginx on 1 GB Linux VMs]
+	Nginx --> App[Next.js 16 Standalone]
+	App --> Pages[App Router + Raw Markdown]
+	App --> Chat[Chat & Voice APIs]
+	Chat --> Facts[Markdown Facts + Embeddings]
+	Chat --> Models[Groq / NVIDIA / Local Arm LLM]
+	App --> TTS[Pocket TTS Gateway]
+	App --> GitHub[Guestbook & Feedback]
 ```
 
 ```mermaid
 flowchart LR
-	Dev[dev/lkg] --> CI[Checks and multi-architecture image]
+	Dev[dev/lkg] --> CI[CI + Multi-Arch Docker Image]
 	CI --> Stage[deployed/staging]
-	Stage --> Approval[Production approval]
-	Approval --> Prod[deployed/production]
-	Prod --> Fleet[Linux VM fleet]
-	Fleet --> Status[Model status API]
-	Status --> Picker[Model picker]
+	Stage --> Gate[Production Approval]
+	Gate --> Prod[deployed/production]
+	Prod --> Fleet[Linux VM Fleet]
 ```
-
-Deploy health checks validate each VM, release SHA, and TTS synthesis before activation. A runner-only Cloudflare bot challenge is warning-only after those VM-local checks pass; other public-edge non-200 responses fail the deployment.
 
 ### Stack
 
-- Next.js 16 App Router, React 19, and strict TypeScript 6
-- Tailwind CSS 4, pure CSS `linear()` springs + WAAPI flights (no `framer-motion`), and Lucide icons
-- OpenAI v7 SDK for Groq, NVIDIA, and self-hosted local-agent endpoints
-- Transformers.js for local transcription and Pocket TTS 2.1 for server speech
-- Vitest 5 and ESLint 9
-- Dockerized standalone output on Linux VMs behind Cloudflare and Nginx
+- **Framework:** Next.js 16 App Router, React 19, strict TypeScript 6
+- **Styling & Motion:** Tailwind CSS 4, CSS `linear()` springs, native WAAPI flights, Lucide icons
+- **AI & Speech:** OpenAI v7 SDK (Groq, NVIDIA, local Arm agent), Gemini Live WebSocket, Transformers.js (local Whisper), Pocket TTS 2.1
+- **Quality & Ops:** Vitest 5, ESLint 9, `tsrs` native typecheck, multi-arch Docker standalone deploys behind Cloudflare & Nginx
+
+---
 
 ## Local Development
 
-Requirements: Node.js 22 or newer and npm 10.9.8.
+**Requirements:** Node.js 22+ and npm 10.9.8.
 
 ```bash
-git clone https://github.com/Dhruv-Mishra/dhruvwebsite.git
-cd dhruvwebsite/portfolio
+git clone https://github.com/Dhruv-Mishra/portfolioWebsite.git
+cd portfolioWebsite/portfolio
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The committed embedding bundle supports local builds without provider credentials; online chat, GitHub workflows, and custom speech require their corresponding server-side configuration.
+Open [http://localhost:3000](http://localhost:3000). The committed embedding bundle lets local builds run without provider keys; live AI chat, voice, guestbook writes, and custom Pocket TTS require server-side env vars (see [portfolio/README.md](portfolio/README.md)).
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start the development server |
-| `npm run build` | Generate embeddings when configured and build standalone output |
-| `npm run start` | Run the production server locally |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Refresh embeddings (when configured) and build standalone output |
+| `npm run start` | Serve the production build locally |
 | `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run the TypeScript compiler without emitting files |
+| `npm run typecheck` | Run strict TypeScript 6 checks |
 | `npm run typecheck:native` | Run the sub-second native `tsrs` checker |
 | `npm test` | Run the Vitest suite |
 
-Configuration, container setup, Pocket TTS requirements, and deployment contracts are documented in [portfolio/README.md](portfolio/README.md).
+---
 
-## Repository
+## Documentation & Repo Map
 
-```text
-portfolio/app/              pages, public routes, and API handlers
-portfolio/components/       sketchbook UI and interactive surfaces
-portfolio/content/facts/    retrieval corpus for grounded chat
-portfolio/content/notes/    Engineering Lab Notebook markdown entries
-portfolio/context/          React providers
-portfolio/hooks/            client controllers and persistence
-portfolio/lib/              models, actions, integrations, and tests
-portfolio/public/           fonts, media, sounds, and static assets
-portfolio/scripts/          build, smoke-test, and deployment tooling
-docs/screenshots/           curated GitHub screenshots
-```
+Detailed contracts live in focused guides so this page stays quick to read:
 
-## Deployment
-
-Development is promoted through environment branches:
+| Guide | Covers |
+|---|---|
+| [portfolio/README.md](portfolio/README.md) | App runtime facts, env vars, and local/operator commands |
+| [docs/architecture.md](docs/architecture.md) | Component, API, runtime, and delivery boundaries |
+| [docs/ai-and-rag.md](docs/ai-and-rag.md) | Model registry, retrieval ranking, and embeddings |
+| [docs/voice-agent.md](docs/voice-agent.md) | Gemini Live HUD, PCM streaming, barge-in, and tool calling |
+| [docs/tts.md](docs/tts.md) | Pocket TTS gateway roles, streaming, and smoke checks |
+| [docs/api.md](docs/api.md) | Browser-facing HTTP endpoints and contracts |
+| [docs/deployment.md](docs/deployment.md) | `dev/lkg -> deployed/staging -> deployed/production` promotion & VM fleet |
+| [docs/sketchbook-redesign.md](docs/sketchbook-redesign.md) & [docs/look-and-feel.md](docs/look-and-feel.md) | Visual system, paper/chalkboard textures, and performance notes |
 
 ```text
-dev/lkg -> deployed/staging -> deployed/production
+portfolio/app/              App Router pages, API handlers, and raw .md / llms.txt routes
+portfolio/components/       Sketchbook UI, terminal, voice HUD, and interactive surfaces
+portfolio/content/facts/    Grounded retrieval corpus for chat and voice
+portfolio/content/notes/    Engineering Lab Notebook Markdown entries
+portfolio/hooks/            Client controllers, preferences, audio, and persistence
+portfolio/lib/              Model registry, validated site tools, integrations, and tests
+portfolio/public/           Fonts, textures, sounds, and static media
+portfolio/scripts/          Build, embeddings, Cloudflare config, and VM deploy tooling
+docs/screenshots/           Curated README screenshots
 ```
-
-- `deployed/staging` deploys Docker images to [staging.whoisdhruv.com](https://staging.whoisdhruv.com).
-- `deployed/production` deploys to [whoisdhruv.com](https://whoisdhruv.com) after the production environment gate.
-- Each environment has separate signing, access, provider, and speech credentials.
-- Deploy workflows validate VM identity, image architecture, runtime health, TTS synthesis, and deployed SHA before retaining a rollback release. A runner-only Cloudflare bot challenge is warning-only only after VM-local checks pass; other public-edge non-200 responses remain fatal.
-
-Cloudflare provides the public edge; Nginx routes traffic to the standalone Next.js service on the VM fleet. The complete operational contract lives in [portfolio/README.md](portfolio/README.md).
 
 ## Contributing
 
-Start with [AGENTS.md](AGENTS.md), then read the nearest directory-level guide before editing. Preserve the runtime Markdown routes, retrieval corpus, hidden discovery layer, theme support, accessibility, and mobile behavior. Run lint, type checking, and relevant Vitest coverage before opening a pull request.
+Start with [AGENTS.md](AGENTS.md), then read the nearest directory-level guide before editing. Preserve the runtime Markdown routes, retrieval corpus, hidden discovery layer, theme support, accessibility, and mobile behavior. Run `npm run lint`, `npm run typecheck`, and relevant Vitest tests before opening a pull request.

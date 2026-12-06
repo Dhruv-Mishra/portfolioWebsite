@@ -30,6 +30,8 @@ interface ModalProps {
   /** Tailwind classes for the backdrop overlay.
    *  Default: "bg-black/20 dark:bg-black/40" (light tint) */
   backdropClassName?: string;
+  /** Override Presence unmount delay (ms) when children run a longer exit animation. */
+  exitDurationMs?: number;
 }
 
 const subscribeToClient = () => () => undefined;
@@ -49,6 +51,7 @@ function ModalContent({
   ariaLabelledBy,
   ariaDescribedBy,
   backdropClassName = "bg-black/20 dark:bg-black/40",
+  exitDurationMs,
   modalRef,
 }: ModalContentProps) {
   const [isPresent, safeToRemove] = usePresence();
@@ -56,10 +59,10 @@ function ModalContent({
 
   useEffect(() => {
     if (isPresent) return;
-    const exitDelayMs = ANIMATION_TOKENS.duration.normal * 1000;
+    const exitDelayMs = exitDurationMs ?? ANIMATION_TOKENS.duration.normal * 1000;
     const timer = setTimeout(removeFromPresence, exitDelayMs);
     return () => clearTimeout(timer);
-  }, [isPresent]);
+  }, [exitDurationMs, isPresent]);
 
   useDialogFocus({
     containerRef: modalRef,
@@ -139,6 +142,7 @@ export function Modal({
   ariaLabelledBy,
   ariaDescribedBy,
   backdropClassName = "bg-black/20 dark:bg-black/40",
+  exitDurationMs,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const isClient = useSyncExternalStore(subscribeToClient, () => true, () => false);
@@ -176,6 +180,7 @@ export function Modal({
           ariaLabelledBy={ariaLabelledBy}
           ariaDescribedBy={ariaDescribedBy}
           backdropClassName={backdropClassName}
+          exitDurationMs={exitDurationMs}
         >
           {children}
         </ModalContent>

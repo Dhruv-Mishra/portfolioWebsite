@@ -34,6 +34,8 @@ const ICONS: Record<ProjectSlug, LucideIcon> = {
 
 /** Next preloads eager images in <head>, where they compete with render-blocking CSS, so only the first photo is eager. */
 const EAGER_IMAGES = 1;
+/** Top-row cards keep inline blur placeholders (~2KB total) so client navigations never flash blank frames. */
+const TOP_ROW_BLUR_IMAGES = 3;
 /** The card that wears a coffee ring once wear is on. */
 const STAINED = 4;
 // Inherited by every note's tape so the long polygon ships once instead of per note.
@@ -84,9 +86,9 @@ export default function Projects() {
                         sizes="(max-width: 639px) calc(100vw - 6.5rem), (max-width: 819px) 540px, (max-width: 1279px) 345px, (min-width: 2300px) 375px, (min-width: 1800px) 336px, 300px"
                         loading={eager ? 'eager' : 'lazy'}
                         fetchPriority={eager ? 'high' : 'auto'}
-                        // Each blur placeholder inlines ~1KB; lazy notes load before they scroll in, over a tinted frame.
-                        placeholder={eager ? 'blur' : 'empty'}
-                        blurDataURL={eager ? project.blurDataURL : undefined}
+                        // Inline blur placeholders for the top row prevent blank frames on client navigation; lower rows load lazily over a tinted frame.
+                        placeholder={index < TOP_ROW_BLUR_IMAGES ? 'blur' : 'empty'}
+                        blurDataURL={index < TOP_ROW_BLUR_IMAGES ? project.blurDataURL : undefined}
                         className="object-cover"
                       />
                       <span aria-hidden="true" className="project-card-play" />

@@ -1087,7 +1087,7 @@ jobs:
             -H "Sec-Fetch-Site: same-origin" \
             -H "Cache-Control: no-cache" \
             -X POST \
-            --data '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"Reply with exactly: STAGING_NVIDIA_OK"}]}' \
+            --data '{"model":"qwen-3.8-27b","messages":[{"role":"user","content":"Reply with exactly: STAGING_CHAT_OK"}]}' \
             -D "$chat_headers_file" \
             -o "$chat_body_file" \
             -w "%{http_code}" \
@@ -1116,20 +1116,20 @@ jobs:
             echo "::error::staging chat returned a non-JSON response"
             exit 1
           fi
-          if ! grep -qiE '^x-chat-fallback:[[:space:]]*deepseek-v4\.1-flash([[:space:]]|$)' "$chat_headers_file"; then
-            echo "::error::staging NVIDIA chat did not use the online provider"
+          if ! grep -qiE '^x-chat-fallback:[[:space:]]*qwen-3\.8-27b([[:space:]]|$)' "$chat_headers_file"; then
+            echo "::error::staging Groq chat did not use the online provider"
             exit 1
           fi
           if ! node - "$chat_body_file" <<'NODE'
           const fs = require('node:fs');
           const body = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 
-          if (body?.modelId !== 'deepseek-v4.1-flash' || typeof body?.reply !== 'string' || !body.reply.trim()) {
-            throw new Error('Chat response did not contain a non-empty DeepSeek Flash reply');
+          if (body?.modelId !== 'qwen-3.8-27b' || typeof body?.reply !== 'string' || !body.reply.trim()) {
+            throw new Error('Chat response did not contain a non-empty Qwen 3.8 27B reply');
           }
           NODE
           then
-            echo "::error::staging NVIDIA chat response was invalid"
+            echo "::error::staging Groq chat response was invalid"
             exit 1
           fi
 

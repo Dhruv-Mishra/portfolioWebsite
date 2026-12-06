@@ -238,8 +238,17 @@ export function getChatModelRuntimeCatalog(): ChatModelRuntimeCatalog {
 }
 
 export function getSuggestionsProviders(): { primary: LLMProvider | null; fallback: LLMProvider | null; legacyFallback: LLMProvider | null } {
-  const nvidia = getNvidiaProvider('deepseek-v4.1-flash', SUGGESTIONS_MAX_TOKENS);
-  return { primary: nvidia, fallback: null, legacyFallback: null };
+  const groq = getGroqQwenProvider();
+  const primary = groq
+    ? {
+        ...groq,
+        sampling: {
+          ...groq.sampling,
+          maxCompletionTokens: SUGGESTIONS_MAX_TOKENS,
+        },
+      }
+    : null;
+  return { primary, fallback: null, legacyFallback: null };
 }
 
 const providerClients = new Map<string, OpenAI>();

@@ -346,6 +346,7 @@ html[data-reduced-motion] .project-card:active { scale: none; }
 @keyframes project-card-land {
   from { opacity: 0; translate: 0 -1rem; scale: 1.035; }
   55% { opacity: 1; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
 }
 html:not([data-reduced-motion]) .project-cards > li {
   animation: project-card-land 620ms var(--ease-paper) var(--enter-delay) both;

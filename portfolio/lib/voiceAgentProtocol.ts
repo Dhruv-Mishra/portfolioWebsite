@@ -205,10 +205,10 @@ export const DEFAULT_VOICE_SETUP: VoiceSessionSetup = {
 export const VOICE_LIVE_REALTIME_INPUT_CONFIG = {
   automaticActivityDetection: {
     disabled: false,
-    startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
-    prefixPaddingMs: 280,
-    endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
-    silenceDurationMs: 900,
+    startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+    prefixPaddingMs: 200,
+    endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+    silenceDurationMs: 550,
   },
   activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
 } as const;

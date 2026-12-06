@@ -23,7 +23,7 @@ The app is `0.30.0` and later.
 | Tools | Voice uses the canonical `siteTools` contract with explicit action schemas (`navigate_to` includes `/notes`; `run_terminal_command` includes `arch`, `notes`, `draw`, and `hint`). Tool-capable text models receive seven approved chat actions; signed actions reuse the browser executor. `hint` is the one puzzle-safe voice terminal command. |
 | Audio | Gemini Live uses PCM16 little-endian at 16 kHz in and 24 kHz out. Playback uses a bounded prebuffered queue, explicit decoding, short gain ramps, and stale-audio resynchronization. Capture remains full-duplex and requests browser echo cancellation and noise suppression. |
 | Compression | The settings toggle is **low-network mode**: larger capture frames, no live transcripts, no ambient music. |
-| Context window | Live `contextWindowCompression` is always enabled. |
+| Context window | Live `contextWindowCompression` is always enabled (`triggerTokens: '12000'`, `slidingWindow.targetTokens: '6000'`) so multi-minute audio sessions cap token growth and keep turn latency flat. |
 | Pipeline | Staging/production inject `VOICE_AGENT_API_KEY` from `STAGING_VOICE_AGENT_API_KEY` / `PRODUCTION_VOICE_AGENT_API_KEY`. |
 
 ## HUD and agent state
@@ -191,6 +191,7 @@ the fade must finish before unmount. Random selection stays out of the
 model prompt. After the first spoken turn finishes, the veil settles into
 a floating dock and the rest of the site stays interactive. Dock captions
 fade after ~700ms; orb ripples stay up while PCM is still playing. Gemini
-VAD uses LOW start/end sensitivity with padding. Ambient unlocks on the
+VAD uses HIGH start/end sensitivity (`550ms` silence, `200ms` prefix padding)
+alongside 3.8 Live's default proactive audio filtering. Ambient unlocks on the
 enter gesture and becomes audible after the toggle. Off-topic asks get a
 short in-character redirect back to the site.

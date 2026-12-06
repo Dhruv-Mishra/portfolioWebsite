@@ -196,7 +196,10 @@ export class GeminiLiveCaller implements VoiceCaller {
                 parts: [{ text: buildVoiceSystemInstruction(session.setup.clientState) }],
               },
               tools: [{ functionDeclarations: VOICE_LIVE_TOOL_DECLARATIONS }],
-              contextWindowCompression: { slidingWindow: {} },
+              contextWindowCompression: {
+                triggerTokens: '12000',
+                slidingWindow: { targetTokens: '6000' },
+              },
               realtimeInputConfig: VOICE_LIVE_REALTIME_INPUT_CONFIG,
               inputAudioTranscription: session.setup.lowNetwork ? undefined : {},
               outputAudioTranscription: session.setup.lowNetwork ? undefined : {},
@@ -322,12 +325,23 @@ export class GeminiLiveCaller implements VoiceCaller {
   private sendFunctionResponse(callId: string, name: string, result: SiteToolResult): void {
     const socket = this.socket;
     if (!this.ready || !isOpen(socket)) return;
+    const data = result.data ?? {};
+    const emptyFacts = result.ok && 'facts' in data && typeof data.facts === 'string' && !data.facts.trim();
+    const status = !result.ok ? 'error' : emptyFacts ? 'no_results' : 'ok';
+    const message = result.spokenText.trim();
+    const response: Record<string, unknown> = {
+      status,
+      retryable: false,
+      ...(message ? { message } : {}),
+      ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+      ...data,
+    };
     socket.send(JSON.stringify({
       toolResponse: {
         functionResponses: [{
           id: callId,
           name,
-          response: result,
+          response,
         }],
       },
     }));

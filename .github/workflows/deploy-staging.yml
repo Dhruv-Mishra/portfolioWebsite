@@ -16,7 +16,6 @@ on:
       - "portfolio/README.md"
       - "portfolio/projectContext.md"
       - "portfolio/**/AGENTS.md"
-      - ".github/dependabot.yml"
       - ".github/agents/**"
       - ".github/instructions/**"
       - "LICENSE"

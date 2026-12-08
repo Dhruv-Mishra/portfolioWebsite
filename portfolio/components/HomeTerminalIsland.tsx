@@ -18,10 +18,23 @@ function TerminalPlaceholder({ ref }: { ref?: Ref<HTMLDivElement> }) {
   );
 }
 
-const TerminalIslandInner = dynamic(() => import("@/components/TerminalIslandInner"), {
-  loading: () => <TerminalPlaceholder />,
-  ssr: false,
-});
+const TerminalIslandInner = dynamic(
+  () =>
+    import("@/components/TerminalIslandInner").then((mod) => {
+      const Inner = mod.default;
+      return function RevealedTerminalIsland() {
+        return (
+          <div className="w-full animate-island-reveal">
+            <Inner />
+          </div>
+        );
+      };
+    }),
+  {
+    loading: () => <TerminalPlaceholder />,
+    ssr: false,
+  },
+);
 
 // TerminalProvider is lazily imported inside TerminalIslandInner so mobile does
 // not parse `TerminalContext` or allocate the initial transcript until needed.

@@ -42,16 +42,16 @@ function spring(stiffness: number, damping: number): { easing: string; ms: numbe
   return { easing: `linear(${points.join(', ')})`, ms: Math.round(settle * 1000) };
 }
 
-const SPRING = spring(210, 22);
+const SPRING = spring(260, 25);
 const supportsLinear = () => typeof CSS !== 'undefined' && CSS.supports('animation-timing-function', 'linear(0, 1)');
 
 export const FLIGHT = {
   /** Out to the sheet: a soft spring that settles without a visible wobble. */
   get outEasing() { return supportsLinear() ? SPRING.easing : 'cubic-bezier(0.22, 1, 0.36, 1)'; },
-  outMs: Math.min(SPRING.ms, 620),
+  outMs: Math.min(SPRING.ms, 440),
   /** Back to the page: accelerate away, then ease into place. */
   backEasing: 'cubic-bezier(0.45, 0, 0.2, 1)',
-  backMs: 460,
+  backMs: 340,
 };
 
 function cloneFace(face: HTMLElement, from: Box, to: Box): HTMLElement {

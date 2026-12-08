@@ -1,11 +1,17 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { RoutePendingMarker } from '@/components/Navigation';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
+import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { formatLabNoteDate } from '@/lib/labNotes';
 import { loadLabNotes } from '@/lib/labNotes.server';
 import { pageMetadata } from '@/lib/pageMetadata';
 import './notes.css';
 
 export const dynamic = 'force-static';
+
+const PAGE_STYLE = { '--tape-clip': TAPE_CLIP_PATH } as CSSProperties;
 
 export const metadata = pageMetadata({
   title: 'Engineering Notes',
@@ -18,7 +24,7 @@ export default function NotesPage() {
   const notes = loadLabNotes();
 
   return (
-    <div className="notes-shell">
+    <div className="notes-shell" style={PAGE_STYLE}>
       <header className="notes-header">
         <h1 className="notes-title">Engineering Notes</h1>
         <WavyUnderline className="max-w-xs mx-auto" />
@@ -44,7 +50,8 @@ export default function NotesPage() {
           <Link
             key={note.slug}
             href={`/notes/${note.slug}`}
-            className="notes-card focus-ring"
+            data-hover-tilt
+            className="notes-card sheet-material focus-ring"
           >
             <div className="notes-card-eyebrow">
               <time dateTime={note.date}>{formatLabNoteDate(note.date)}</time>
@@ -63,8 +70,10 @@ export default function NotesPage() {
               </div>
             ) : null}
             <span className="notes-card-cta">
-              read note <span aria-hidden="true">→</span>
+              <span>read note</span>
+              <ArrowRight size={16} aria-hidden="true" className="notes-card-arrow" />
             </span>
+            <RoutePendingMarker />
           </Link>
         ))}
       </section>

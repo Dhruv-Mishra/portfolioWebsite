@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error('[guestbook] createPendingIssue failed:', err);
       return Response.json(
-        { error: 'The pin fell out — try again.' },
+        { error: 'The pin fell out. Try again.' },
         { status: 502 },
       );
     }

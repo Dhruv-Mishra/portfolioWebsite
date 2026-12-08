@@ -50,10 +50,23 @@ function ChatWidgetPlaceholder({
   );
 }
 
-const HomeChatIslandInner = dynamic(() => import("@/components/HomeChatIslandInner"), {
-  loading: () => <ChatWidgetPlaceholder />,
-  ssr: false,
-});
+const HomeChatIslandInner = dynamic(
+  () =>
+    import("@/components/HomeChatIslandInner").then((mod) => {
+      const Inner = mod.default;
+      return function RevealedHomeChatIsland() {
+        return (
+          <div className="w-full animate-island-reveal">
+            <Inner />
+          </div>
+        );
+      };
+    }),
+  {
+    loading: () => <ChatWidgetPlaceholder />,
+    ssr: false,
+  },
+);
 
 // Lazy-loaded so homepage initial JS does not parse StickyNoteChat, TTS, speech, or chat hooks until scrolled near.
 export default function HomeChatIsland() {

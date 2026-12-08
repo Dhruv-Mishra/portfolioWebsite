@@ -83,7 +83,7 @@ export default function StickerDrawerPage() {
   // Caption copy — shifts based on progress.
   let caption: string;
   if (unlockedCount === 0) {
-    caption = 'no stickers yet — go explore!';
+    caption = 'no stickers yet, go explore!';
   } else if (unlockedCount === 1) {
     caption = 'nice, your first one! keep going.';
   } else if (unlockedCount === total) {
@@ -240,7 +240,7 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
         unlocked ? 'sticker-card--unlocked' : 'sticker-card--locked',
       )}
       style={cardStyle}
-      aria-label={unlocked ? sticker.label : 'Locked sticker — keep exploring'}
+      aria-label={unlocked ? sticker.label : 'Locked sticker, keep exploring'}
     >
       {unlocked ? <span aria-hidden="true" data-tilt-sheen="foil" className="rounded-sm" /> : null}
       <TapeStrip size="sm" />

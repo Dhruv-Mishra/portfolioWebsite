@@ -1,1006 +1,365 @@
 import {
-  getAudioCategoryVolumeSync,
-  getMasterVolumeSync,
-  setMasterVolumeImperative,
-  subscribeAudioCategoryVolume,
+  getAudioCategoryVolumeSync, getMasterVolumeSync,
+  setMasterVolumeImperative, subscribeAudioCategoryVolume,
 } from '@/hooks/useStickers';
+import {
+  type AudioEngine, ROOM_SECONDS, createFilteredNoise, createTone,
+  ensureAudioEngine, fadeOutParam, holdAudioActive, holdParam,
+  humanize, perceptualGain, releaseAudioActive, resetAudioEngine, scheduleIdleSuspend,
+} from '@/lib/audioEngine';
 import { canWarmNoncriticalAssets } from '@/lib/networkHints';
 
 /**
- * soundManager — sitewide hybrid sound engine.
- *
- * Each sound is specified with a procedural renderer AND optionally a URL
- * pointing to a small MP3 in /public/sounds/. On the first user gesture the
- * manager kicks off background fetches for URL-backed sounds; once decoded
- * they play back through `AudioBufferSourceNode`. Procedural renderers serve
- * as the guaranteed fallback — they run if the MP3 is still in-flight, if the
- * fetch fails (offline, 404), or if `decodeAudioData` isn't available
- * (SSR / tests).
- *
- * Design goals:
- *   - Near-zero network cost for users who never trigger a sound. URL-backed
- *     assets are only fetched after the first user gesture, and only if the
- *     user hasn't muted.
- *   - Single shared AudioContext, lazy-initialized on the first user gesture
- *     so that Chrome / Safari autoplay policies pass.
- *   - No runtime dependencies. Everything uses the browser-native Web Audio
- *     API (Oscillator, BufferSource, BiquadFilter, Gain).
- *   - Re-render-free for React. The mute state is exposed via the sticker
- *     store (useSyncExternalStore) so React consumers subscribe with a narrow
- *     selector; the manager itself runs outside React.
- *   - Tab-visibility aware. When the tab is hidden we suspend the context
- *     and skip playback entirely — no sound while the user isn't looking.
- *   - iOS Safari ringer switch: Web Audio respects the hardware mute on iOS,
- *     which is the desired behaviour. We never use <audio> elements.
- *
- * One-shot pre-emption:
- *   - Only one "one-shot" sound plays at a time. Every call to `play()` will
- *     fade-out-and-stop the previous one-shot over ~20ms before starting the
- *     new one. This keeps overlapping button-clicks + theme-switches + chat
- *     pings from piling up into a mush.
- *   - Composite procedural sounds (e.g. the superuser fanfare, which plays
- *     an arpeggio + chord + ping) are a SINGLE one-shot. Their voices all
- *     connect to a dedicated bundle gain, which the pre-emption engine treats
- *     as the atomic unit.
- *   - Loop sounds (`startLoop` / `stopLoop`) are NOT one-shots. They live on
- *     a separate channel and are unaffected by new play() calls — so a
- *     `disco-loop` keeps running through every `button-click`, `page-flip`,
- *     `theme-dark`, etc.
- *
- * The public API is minimal:
- *
- *   import { soundManager, type SoundId } from '@/lib/soundManager';
- *   soundManager.play('sticker-ding');
- *   soundManager.startLoop('disco-loop');
- *   soundManager.stopLoop('disco-loop');
- *
- * React consumers should read mute via `useSoundsMuted` and volume via
- * `useMasterVolume` from the sticker store, and call `soundManager` directly.
- *
- * Teardown: never needed under normal operation. The module lives for the
- * lifetime of the page; tear-down only matters in tests.
+ * Sitewide sound manager built on the shared Web Audio engine (lib/audioEngine.ts).
+ * All UI sounds are instant, 0 KB procedural physical-modeling foley harmonized in
+ * D major pentatonic (D, E, F#, A, B). Optional easter-egg music/ambience (disco
+ * tracks and matrix rain) loads on demand via Web Audio buffers.
  */
 
 export type SoundId =
-  | 'page-flip'
-  | 'chat-send'
-  | 'chat-receive'
-  | 'terminal-click'
-  | 'sticker-ding'
-  | 'superuser-fanfare'
-  | 'theme-dark'
-  | 'theme-light'
-  | 'button-click'
-  | 'feedback-sent'
-  | 'guestbook-submit'
-  | 'modal-open'
-  | 'modal-close'
-  | 'disco-start'
-  | 'disco-loop'
-  | 'disco-track-1'
-  | 'disco-track-2'
-  | 'disco-track-3'
-  | 'disco-track-switch'
-  | 'matrix';
+  | 'page-flip' | 'chat-send' | 'chat-receive' | 'terminal-click'
+  | 'sticker-ding' | 'superuser-fanfare' | 'theme-dark' | 'theme-light'
+  | 'button-click' | 'feedback-sent' | 'guestbook-submit'
+  | 'modal-open' | 'modal-close' | 'fastener-off' | 'fastener-on'
+  | 'disco-start' | 'disco-loop' | 'disco-track-1' | 'disco-track-2'
+  | 'disco-track-3' | 'disco-track-switch' | 'matrix';
 
-/**
- * Immediate navigation cues. URL-backed sounds are warmed on first gesture;
- * URL-less procedural sounds are skipped. The theme samples are warmed on
- * intent instead (`prepareThemeSounds`): most visitors never switch theme.
- */
-const CRITICAL_WAVE_IDS: ReadonlyArray<SoundId> = Object.freeze([
-  'page-flip',
-  'button-click',
-]);
-
-/**
- * Secondary UI cues. URL-backed sounds are warmed after the critical wave;
- * procedural fallbacks remain available before then.
- */
-const SECOND_WAVE_IDS: ReadonlyArray<SoundId> = Object.freeze([
-  'chat-send',
-  'chat-receive',
-  'modal-open',
-  'modal-close',
-  'sticker-ding',
-  'feedback-sent',
-  'guestbook-submit',
-  'terminal-click',
-  'superuser-fanfare',
-]);
-
-/**
- * Superuser-gated sounds — only warmed up once the user has earned the hidden
- * superuser sticker. Pre-superuser visitors never download these bytes. The
- * warmup is triggered by the prefetch scheduler (`lib/assetPrefetch.ts`),
- * which calls `warmupSuperuserSounds` during an idle window.
- */
 const SUPERUSER_WAVE_IDS: ReadonlyArray<SoundId> = Object.freeze([
-  'disco-start',
-  'disco-loop',
-  'disco-track-1',
-  'disco-track-2',
-  'disco-track-3',
-  'disco-track-switch',
-  'matrix',
+  'disco-start', 'disco-loop', 'disco-track-1', 'disco-track-2',
+  'disco-track-3', 'disco-track-switch', 'matrix',
 ]);
 
-/** Deadline (ms) after which the second wave fires regardless of first-wave progress. */
-const SECOND_WAVE_DEADLINE_MS = 500;
-
-// ─── Environment helpers ────────────────────────────────────────────────
-
-type WebkitWindow = Window & typeof globalThis & {
-  webkitAudioContext?: typeof AudioContext;
-};
-
-function createContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as WebkitWindow;
-  const Ctor: typeof AudioContext | undefined =
-    window.AudioContext ?? w.webkitAudioContext;
-  if (!Ctor) return null;
-  try {
-    return new Ctor();
-  } catch {
-    return null;
-  }
-}
-
-// ─── Per-sound volume profile ───────────────────────────────────────────
-/**
- * Master mix — relative volumes tuned so:
- *   - Celebratory sounds (fanfare, ding, feedback-sent) sit higher
- *   - Subtle UI ticks (click, terminal) are barely-there
- *   - Ambient cues (page-flip, modal) sit in the middle
- *
- * All values clamp to [0..1]. Keeping them below 0.3 leaves headroom for
- * the global mute/master-volume ramp without clipping on cheap speakers.
- */
 const VOLUMES: Readonly<Record<SoundId, number>> = Object.freeze({
-  'page-flip':          0.08,
-  'chat-send':          0.10,
-  'chat-receive':       0.09,
-  'terminal-click':     0.05,
-  'sticker-ding':       0.15,
-  'superuser-fanfare':  0.22,
-  'theme-dark':         0.12,
-  'theme-light':        0.18,
-  'button-click':       0.04,
-  'feedback-sent':      0.16,
-  'guestbook-submit':   0.12,
-  'modal-open':         0.06,
-  'modal-close':        0.06,
-  'disco-start':        0.22,
-  'disco-loop':         0.18,
-  'disco-track-1':      0.18,
-  'disco-track-2':      0.18,
-  'disco-track-3':      0.18,
-  'disco-track-switch': 0.18,
-  'matrix':             0.22, // looping matrix rain — loops via startLoop
+  'button-click': 0.055, 'page-flip': 0.065, 'theme-dark': 0.075, 'theme-light': 0.075,
+  'modal-open': 0.055, 'modal-close': 0.05, 'fastener-off': 0.05, 'fastener-on': 0.05,
+  'chat-send': 0.065, 'chat-receive': 0.06, 'terminal-click': 0.04, 'guestbook-submit': 0.07,
+  'feedback-sent': 0.08, 'sticker-ding': 0.09, 'superuser-fanfare': 0.12, 'disco-start': 0.1,
+  'disco-loop': 0.28, 'disco-track-1': 0.28, 'disco-track-2': 0.28, 'disco-track-3': 0.28,
+  'disco-track-switch': 0.34, 'matrix': 0.08,
 });
 
-// ─── Manager state ──────────────────────────────────────────────────────
-
-interface ManagerState {
-  ctx: AudioContext;
-  master: GainNode;
-  /** Cached reusable noise buffer (used by several percussive sounds). */
-  noise: AudioBuffer;
-}
-
-let state: ManagerState | null = null;
-let muted = false;
-let volumeUnsubscribe: (() => void) | null = null;
-
-/** Track per-sound last-played timestamps for debouncing repeats. */
-const lastPlayedAt: Partial<Record<SoundId, number>> = {};
-
-/**
- * Per-sound debounce in ms. Prevents machine-gun-fire on rapid clicks, on
- * sticker unlock floods, and on theme toggle abuse.
- */
 const DEBOUNCE_MS: Readonly<Record<SoundId, number>> = Object.freeze({
-  'page-flip':          250,
-  'chat-send':          80,
-  'chat-receive':       80,
-  'terminal-click':     40,
-  'sticker-ding':       150,
-  'superuser-fanfare':  500,
-  'theme-dark':         250,
-  'theme-light':        250,
-  'button-click':       80,
-  'feedback-sent':      400,
-  'guestbook-submit':   400,
-  'modal-open':         200,
-  'modal-close':        200,
-  'disco-start':        1500, // never double-fire on a single reveal
-  'disco-loop':         0,    // N/A — loops go through startLoop()
-  'disco-track-1':      0,
-  'disco-track-2':      0,
-  'disco-track-3':      0,
-  'disco-track-switch': 0,
-  'matrix':             0,    // N/A — loops go through startLoop()
+  'page-flip': 250, 'chat-send': 80, 'chat-receive': 80, 'terminal-click': 40,
+  'sticker-ding': 150, 'superuser-fanfare': 500, 'theme-dark': 250, 'theme-light': 250,
+  'button-click': 80, 'feedback-sent': 400, 'guestbook-submit': 400, 'modal-open': 200,
+  'modal-close': 200, 'fastener-off': 80, 'fastener-on': 80, 'disco-start': 1500,
+  'disco-loop': 0, 'disco-track-1': 0, 'disco-track-2': 0, 'disco-track-3': 0,
+  'disco-track-switch': 0, 'matrix': 0,
 });
 
-// ─── Noise buffer builder ───────────────────────────────────────────────
-
-function buildNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  const SECONDS = 1.0;
-  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * SECONDS), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
-  return buffer;
-}
-
-// ─── Lifecycle ──────────────────────────────────────────────────────────
-
-/**
- * Ensure the manager is initialized. Returns the state if available, else
- * null (SSR, blocked AudioContext, etc.). Safe to call on every play.
- * Autoplay policies: the first call typically lands during a user gesture,
- * which lets the context resume successfully. If we're not yet in a gesture
- * the context may stay 'suspended' and no sound plays — this is desired.
- *
- * iOS Safari unlock contract: on iOS, `new AudioContext()` returns a context
- * in the `suspended` state that can only transition to `running` when (a)
- * `resume()` is called AND (b) the call stack is inside an active user
- * gesture. We call `resume()` here unconditionally — if we're NOT in a
- * gesture, the returned promise resolves later when we are; if we ARE in a
- * gesture, the transition happens synchronously (well, async but queued on
- * the same gesture's task). Additionally, we play a single-sample silent
- * buffer right after context creation — this is the canonical "warm start"
- * pattern that iOS Safari requires to fully release the audio rail. Without
- * the silent warm start, some iOS Safari builds keep the context in a
- * half-unlocked state where `state === 'running'` reports truthfully but
- * the next BufferSource fails to produce sound.
- */
-function ensure(): ManagerState | null {
-  if (state) return state;
-  const ctx = createContext();
-  if (!ctx) return null;
-  bindMasterVolumeSubscription();
-  const master = ctx.createGain();
-  master.gain.value = currentMasterGain();
-  master.connect(ctx.destination);
-  const newState: ManagerState = {
-    ctx,
-    master,
-    noise: buildNoiseBuffer(ctx),
-  };
-  state = newState;
-  // iOS Safari unlock — resume synchronously inside the caller's gesture tick
-  // AND play a silent 1-sample buffer so the audio rail is fully released.
-  // Both calls are best-effort; the promises resolve later on non-gesture
-  // entry paths (e.g. `warmupSuperuserSounds` called pre-gesture).
-  try {
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {
-        /* best-effort — if we're not in a gesture, the next play() retries */
-      });
-    }
-    // Single-sample silent buffer — zero-cost, starts + ends on the same
-    // sample. Playing this inside the gesture is the documented iOS Safari
-    // workaround for "AudioContext says running but no audio comes out" bugs.
-    const silent = ctx.createBuffer(1, 1, 22050);
-    const src = ctx.createBufferSource();
-    src.buffer = silent;
-    src.connect(ctx.destination);
-    src.start(0);
-    src.stop(ctx.currentTime + 0.001);
-  } catch {
-    /* ignore — any failure here is non-fatal; playback will still attempt */
-  }
-  // Background-warm the CRITICAL wave first (the page-flip navigation cue).
-  // The second wave (sticker-ding, feedback-sent, etc) is chained off the
-  // critical wave settling, theme samples wait for a theme control
-  // (prepareThemeSounds), and the superuser wave (disco/matrix) is only
-  // warmed externally by `lib/assetPrefetch.ts` after superuser is earned.
-  warmupCriticalWave(ctx);
-  // If the prefetch scheduler already requested a superuser warmup before
-  // the gesture that created this context, honor it now.
-  if (superuserWavePending) {
-    superuserWavePending = false;
-    warmupSuperuserWave(ctx);
-  }
-  return newState;
-}
-
-function midiToHz(midi: number): number {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-
-// ─── One-shot pre-emption bookkeeping ───────────────────────────────────
-
-/**
- * An active one-shot "handle" — captures the bundle's output gain node plus
- * the earliest stop time we scheduled for it. Pre-emption calls `preempt()`
- * which ramps the gain to zero and schedules a hard stop on every child
- * source node a few ms later.
- *
- * For a simple `playTone` / `playNoiseBurst`, the bundle contains a single
- * source → filter? → gain. For composite sounds (fanfare, crow, feedback
- * chord), every voice routes through a SHARED bundle gain before reaching
- * master, so the one-shot engine only needs to touch a single gain node.
- */
-interface OneShotHandle {
-  /** Shared bundle gain — pre-emption ramps this. */
-  gain: GainNode;
-  /** Every source started for this bundle. Stopped hard on pre-emption. */
-  sources: Array<AudioScheduledSourceNode>;
-  /** Every node we should eventually disconnect on pre-emption. */
-  nodes: Array<AudioNode>;
-  /** Monotonic token — on src.onended callbacks this lets us tell whether
-   *  we're still the active one-shot (races with pre-emption). */
-  token: number;
-  /** True once `preempt()` has been invoked; safeguards onended cleanup. */
-  preempted: boolean;
-}
-
-let activeOneShot: OneShotHandle | null = null;
-let oneShotTokenCounter = 0;
-
-/** How fast pre-emption fades out the previous one-shot. */
-const PREEMPT_FADE_SEC = 0.02;
-/** Small grace after the fade before hard-stopping + disconnecting. */
+const PREEMPT_FADE_SEC = 0.03;
 const PREEMPT_STOP_LEAD_SEC = 0.005;
+const LOOP_FADE_IN_SEC = 0.12;
+const LOOP_FADE_OUT_SEC = 0.3;
 
-/**
- * Hard-stop + disconnect everything owned by an OneShotHandle. Safe to call
- * multiple times — every operation is idempotent or wrapped in try/catch.
- */
-function teardownHandle(h: OneShotHandle): void {
-  try {
-    h.gain.disconnect();
-  } catch {
-    /* ignore */
-  }
-  for (const n of h.nodes) {
-    try {
-      n.disconnect();
-    } catch {
-      /* ignore */
-    }
+interface SfxChannel { engine: AudioEngine; master: GainNode; wetMaster: GainNode | null }
+interface OneShotHandle {
+  gain: GainNode; sources: AudioScheduledSourceNode[]; nodes: AudioNode[];
+  token: number; preempted: boolean; endTime: number;
+}
+interface CompletionHandle { source: AudioBufferSourceNode; gain: GainNode; resolve: (done: boolean) => void }
+interface LoopHandle { id: SoundId; src: AudioBufferSourceNode; gain: GainNode; stopping: boolean }
+
+let channel: SfxChannel | null = null;
+let muted = false;
+let masterVolume = 1;
+let siteSfxVolume = 1;
+let volumeUnsubscribe: (() => void) | null = null;
+let activeOneShot: OneShotHandle | null = null;
+let oneShotToken = 0;
+let activeCompletion: CompletionHandle | null = null;
+let superuserWaveScheduled = false;
+let superuserWavePending = false;
+
+const lastPlayedAt: Partial<Record<SoundId, number>> = {};
+const endedSources = new WeakSet<AudioScheduledSourceNode>();
+const bufferCache = new Map<SoundId, AudioBuffer>();
+const warmupAttempted = new Set<SoundId>();
+const warmupInflight = new Set<SoundId>();
+const warmupTasks = new Map<SoundId, Promise<boolean>>();
+const bufferReadySubscribers = new Map<SoundId, Array<() => void>>();
+const loopRegistry = new Map<SoundId, LoopHandle>();
+
+const midiToHz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
+const isTabHidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+const currentMasterGain = (): number => (muted ? 0 : perceptualGain(masterVolume * siteSfxVolume));
+
+function rampMasterGain(target: number): void {
+  if (!channel) return;
+  const now = channel.engine.ctx.currentTime;
+  for (const node of [channel.master, channel.wetMaster]) {
+    if (!node) continue;
+    holdParam(node.gain, now);
+    try { node.gain.linearRampToValueAtTime(target, now + 0.06); } catch { /* ignore */ }
   }
 }
 
-/**
- * Pre-empt the currently-playing one-shot: fade its output to silence over
- * ~20ms then schedule the underlying sources to stop. Clears the active
- * reference regardless of success — a failing node is still considered
- * "gone" from the manager's point of view.
- */
-function preemptActive(s: ManagerState): void {
+function ensureChannel(): SfxChannel | null {
+  const eng = ensureAudioEngine();
+  if (!eng) return null;
+  if (channel && channel.engine === eng) return channel;
+
+  if (!volumeUnsubscribe && typeof window !== 'undefined') {
+    masterVolume = getMasterVolumeSync();
+    siteSfxVolume = getAudioCategoryVolumeSync('siteSfx');
+    volumeUnsubscribe = subscribeAudioCategoryVolume('siteSfx', (nextEffective) => {
+      masterVolume = getMasterVolumeSync();
+      siteSfxVolume = getAudioCategoryVolumeSync('siteSfx');
+      rampMasterGain(muted ? 0 : perceptualGain(nextEffective));
+    });
+  }
+
+  const initialGain = currentMasterGain();
+  const master = eng.ctx.createGain();
+  master.gain.value = initialGain;
+  master.connect(eng.output);
+
+  let wetMaster: GainNode | null = null;
+  if (eng.roomSend) {
+    wetMaster = eng.ctx.createGain();
+    wetMaster.gain.value = initialGain;
+    wetMaster.connect(eng.roomSend);
+  }
+
+  channel = { engine: eng, master, wetMaster };
+  if (superuserWavePending) { superuserWavePending = false; warmupSuperuserWave(eng.ctx); }
+  return channel;
+}
+
+// One-shot bundle & polite 30ms pre-emption.
+
+function teardownHandle(h: OneShotHandle): void {
+  for (const node of h.nodes) { try { node.disconnect(); } catch { /* ignore */ } }
+}
+
+function preemptActive(ch: SfxChannel): void {
   const h = activeOneShot;
   if (!h) return;
   activeOneShot = null;
   h.preempted = true;
-  const now = s.ctx.currentTime;
-  try {
-    h.gain.gain.cancelScheduledValues(now);
-    h.gain.gain.setValueAtTime(h.gain.gain.value, now);
-    h.gain.gain.linearRampToValueAtTime(0.0001, now + PREEMPT_FADE_SEC);
-  } catch {
-    /* some Web Audio impls throw on cancelScheduledValues in an odd state */
-  }
+  const now = ch.engine.ctx.currentTime;
+  fadeOutParam(h.gain.gain, now, PREEMPT_FADE_SEC, 0.0001);
   for (const src of h.sources) {
-    try {
-      src.stop(now + PREEMPT_FADE_SEC + PREEMPT_STOP_LEAD_SEC);
-    } catch {
-      /* already stopped, or scheduling past end — ignore */
-    }
+    try { src.stop(now + PREEMPT_FADE_SEC + PREEMPT_STOP_LEAD_SEC); } catch { /* ignore */ }
   }
-  // Disconnect after the fade completes so the ramp has time to actually
-  // fire. We use a setTimeout rather than scheduling on the audio clock
-  // because disconnect() is a JS-side teardown.
   if (typeof window !== 'undefined') {
-    window.setTimeout(() => {
-      teardownHandle(h);
-    }, (PREEMPT_FADE_SEC + PREEMPT_STOP_LEAD_SEC) * 1000 + 10);
+    window.setTimeout(() => teardownHandle(h), (PREEMPT_FADE_SEC + PREEMPT_STOP_LEAD_SEC) * 1000 + 15);
   } else {
     teardownHandle(h);
   }
 }
 
-/**
- * Register a freshly-built one-shot as the currently-active handle.
- * Wires each source's `onended` to clear the activeOneShot pointer iff
- * we are still the owner — ensuring natural end-of-sound cleanup matches
- * the pre-emption code path.
- */
-function installActiveOneShot(h: OneShotHandle): void {
-  // Pre-empt should have been called by the caller already. Defensive: if
-  // an old handle is still dangling, pre-empt it now.
-  if (activeOneShot) {
-    // Use the current manager state's ctx.
-    const curr = state;
-    if (curr) preemptActive(curr);
+function openBundle(ch: SfxChannel, roomSend = 0): OneShotHandle {
+  const bundleGain = ch.engine.ctx.createGain();
+  bundleGain.gain.value = 1;
+  bundleGain.connect(ch.master);
+  const nodes: AudioNode[] = [bundleGain];
+  if (roomSend > 0 && ch.wetMaster) {
+    if (roomSend >= 0.99) {
+      bundleGain.connect(ch.wetMaster);
+    } else {
+      const send = ch.engine.ctx.createGain();
+      send.gain.value = roomSend;
+      bundleGain.connect(send).connect(ch.wetMaster);
+      nodes.push(send);
+    }
   }
+  return { gain: bundleGain, sources: [], nodes, token: ++oneShotToken, preempted: false, endTime: ch.engine.ctx.currentTime };
+}
+
+function trackTone(ch: SfxChannel, b: OneShotHandle, opts: Parameters<typeof createTone>[2]): void {
+  const v = createTone(ch.engine.ctx, b.gain, opts);
+  b.sources.push(v.osc);
+  b.nodes.push(v.osc, v.gain);
+  if (v.end > b.endTime) b.endTime = v.end;
+}
+
+function trackNoise(ch: SfxChannel, b: OneShotHandle, opts: Parameters<typeof createFilteredNoise>[3]): void {
+  const v = createFilteredNoise(ch.engine.ctx, ch.engine.noise, b.gain, opts);
+  b.sources.push(v.src);
+  b.nodes.push(v.src, v.filter, v.gain);
+  if (v.end > b.endTime) b.endTime = v.end;
+}
+
+function installActiveOneShot(ch: SfxChannel, h: OneShotHandle, hasRoom: boolean): void {
+  if (activeOneShot) preemptActive(ch);
   activeOneShot = h;
   for (const src of h.sources) {
-    const prev = src.onended;
-    src.onended = (evt): void => {
-      try {
-        if (typeof prev === 'function') prev.call(src, evt);
-      } catch {
-        /* ignore */
-      }
-      // Only clean up if we're still the owner AND haven't been pre-empted.
+    src.onended = (): void => {
+      endedSources.add(src);
       if (activeOneShot && activeOneShot.token === h.token && !activeOneShot.preempted) {
-        // Check: are all sources for this bundle done? Cheap heuristic:
-        // we just mark this bundle as "ending" and tear down if all sources
-        // are in a stopped state. Since we can't directly query a stopped
-        // state on AudioScheduledSourceNode, we rely on the onended callback
-        // firing last-in-bundle — the bundle's other sources have already
-        // completed by that point, so tearing down here is safe.
-        const allEnded = h.sources.every((s) => s === src || hasEnded(s));
-        if (allEnded) {
-          activeOneShot = null;
-          teardownHandle(h);
-        } else {
-          // Mark this source as done so the sibling check above can resolve.
-          markEnded(src);
-        }
+        if (h.sources.every((s) => endedSources.has(s))) { activeOneShot = null; teardownHandle(h); }
       }
     };
   }
+  scheduleIdleSuspend(h.endTime + (hasRoom ? ROOM_SECONDS : 0));
 }
 
-/**
- * We can't ask a Web Audio source "are you done?" — so we track it with a
- * WeakSet.
- */
-const endedSources: WeakSet<AudioScheduledSourceNode> = new WeakSet();
+// Musical helpers (D major pentatonic: D, E, F#, A, B).
 
-function markEnded(s: AudioScheduledSourceNode): void {
-  endedSources.add(s);
+function marimbaNote(ch: SfxChannel, b: OneShotHandle, midi: number, at: number, peak: number, tau = 0.2, attackSec = 0.012): void {
+  const hz = humanize(midiToHz(midi), 0.004);
+  trackTone(ch, b, { freq: hz, type: 'sine', at, peak, attackSec, tau });
+  trackTone(ch, b, { freq: hz * 2, type: 'sine', at, peak: peak * 0.22, attackSec: Math.min(attackSec, 0.008), tau: tau * 0.38 });
 }
 
-function hasEnded(s: AudioScheduledSourceNode): boolean {
-  return endedSources.has(s);
+function bellNote(ch: SfxChannel, b: OneShotHandle, midi: number, at: number, peak: number, tau = 0.24): void {
+  const hz = midiToHz(midi);
+  trackTone(ch, b, { freq: hz, type: 'sine', at, peak, attackSec: 0.005, tau });
+  trackTone(ch, b, { freq: hz * 2, type: 'triangle', at, peak: peak * 0.24, attackSec: 0.004, tau: tau * 0.5 });
+  trackTone(ch, b, { freq: hz * 3, type: 'sine', at, peak: peak * 0.08, attackSec: 0.003, tau: tau * 0.25 });
 }
 
-// ─── Bundle helper ──────────────────────────────────────────────────────
+// Procedural desk-studio foley renderers.
 
-/**
- * Build a bundle gain for a one-shot and connect it to master. Renderers
- * that call into `playTone` / `playNoiseBurst` via the bundle's `dest`
- * will have all their voices automatically routed through this single gain
- * node, which the pre-emption engine treats as the atomic "one-shot".
- */
-function openBundle(s: ManagerState): OneShotHandle {
-  const bundleGain = s.ctx.createGain();
-  bundleGain.gain.value = 1;
-  bundleGain.connect(s.master);
-  return {
-    gain: bundleGain,
-    sources: [],
-    nodes: [bundleGain],
-    token: ++oneShotTokenCounter,
-    preempted: false,
-  };
-}
+type Renderer = (ch: SfxChannel, b: OneShotHandle, t: number, v: number) => void;
 
-// ─── Synthesis helpers ──────────────────────────────────────────────────
-
-/**
- * Play a filtered-noise burst with an envelope. Used by percussive / breath
- * sounds (page flip, pen scratch, modal whoosh).
- *
- * Side effect: pushes the source + filter + gain into `bundle` so the
- * pre-emption engine can find them.
- */
-function playNoiseBurst(
-  s: ManagerState,
-  bundle: OneShotHandle,
-  startTime: number,
-  options: {
-    duration: number;
-    filterType: BiquadFilterType;
-    filterFreqStart: number;
-    filterFreqEnd: number;
-    filterQ: number;
-    peakGain: number;
-    attackSec?: number;
+const RENDERERS: Partial<Record<SoundId, { render: Renderer; room?: number }>> = {
+  'button-click': {
+    room: 0.15,
+    render(ch, b, t, v) {
+      // Soft matte wooden/paper tap: 14ms bandpass tap + damped 280->140Hz sine body.
+      trackNoise(ch, b, { freqStart: humanize(1350), freqEnd: humanize(1150), q: 1.8, at: t, duration: 0.014, peak: v * 0.72, attackSec: 0.002 });
+      trackTone(ch, b, { freq: humanize(280), freqEnd: 140, type: 'sine', at: t, duration: 0.032, peak: v, attackSec: 0.002 });
+    },
   },
-): void {
-  const { ctx, noise } = s;
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  src.buffer = noise;
-  // Loop to cover durations > noise buffer length (1s), unlikely but safe.
-  src.loop = options.duration > 0.9;
-
-  filter.type = options.filterType;
-  filter.frequency.setValueAtTime(options.filterFreqStart, startTime);
-  filter.frequency.exponentialRampToValueAtTime(
-    Math.max(options.filterFreqEnd, 30),
-    startTime + options.duration,
-  );
-  filter.Q.value = options.filterQ;
-
-  const attack = options.attackSec ?? 0.01;
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.exponentialRampToValueAtTime(options.peakGain, startTime + attack);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + options.duration);
-
-  src.connect(filter).connect(gain).connect(bundle.gain);
-  src.start(startTime);
-  src.stop(startTime + options.duration + 0.05);
-
-  bundle.sources.push(src);
-  bundle.nodes.push(src, filter, gain);
-}
-
-/**
- * Play an oscillator tone with an AR envelope. Used for melodic / tonal
- * sounds (chat ping, fanfare notes, bell, click ticks).
- */
-function playTone(
-  s: ManagerState,
-  bundle: OneShotHandle,
-  startTime: number,
-  options: {
-    freqStart: number;
-    freqEnd?: number;
-    type?: OscillatorType;
-    duration: number;
-    attackSec?: number;
-    peakGain: number;
-    detune?: number;
+  'page-flip': {
+    room: 0.35,
+    render(ch, b, t, v) {
+      // Airy vellum brush sweep + soft low-paper rustle layer.
+      trackNoise(ch, b, { freqStart: humanize(750), freqMid: humanize(1950), freqEnd: humanize(850), q: 1.3, at: t, duration: 0.15, peak: v, attackSec: 0.018 });
+      trackNoise(ch, b, { freqStart: humanize(380), freqEnd: 240, q: 0.8, at: t + 0.01, duration: 0.13, peak: v * 0.48, attackSec: 0.016 });
+    },
   },
-): void {
-  const { ctx } = s;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = options.type ?? 'sine';
-  osc.frequency.setValueAtTime(options.freqStart, startTime);
-  if (options.freqEnd !== undefined && options.freqEnd !== options.freqStart) {
-    osc.frequency.exponentialRampToValueAtTime(
-      Math.max(options.freqEnd, 1),
-      startTime + options.duration,
-    );
-  }
-  if (options.detune) osc.detune.value = options.detune;
-
-  const attack = options.attackSec ?? 0.005;
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.exponentialRampToValueAtTime(options.peakGain, startTime + attack);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + options.duration);
-
-  osc.connect(gain).connect(bundle.gain);
-  osc.start(startTime);
-  osc.stop(startTime + options.duration + 0.05);
-
-  bundle.sources.push(osc);
-  bundle.nodes.push(osc, gain);
-}
-
-// ─── Sound-specific renderers ───────────────────────────────────────────
-
-function playPageFlip(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Filtered noise sweep from ~2.5kHz down to ~400Hz over 180ms — the
-  // "pfffph" of a page turning.
-  playNoiseBurst(s, bundle, t, {
-    duration: 0.18,
-    filterType: 'bandpass',
-    filterFreqStart: 2600,
-    filterFreqEnd: 600,
-    filterQ: 1.2,
-    peakGain: volume,
-    attackSec: 0.008,
-  });
-}
-
-function playChatSend(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Two ascending sine notes — "fwip-fwip" send cue.
-  playTone(s, bundle, t, {
-    freqStart: midiToHz(76), // E5
-    type: 'sine',
-    duration: 0.08,
-    peakGain: volume,
-  });
-  playTone(s, bundle, t + 0.06, {
-    freqStart: midiToHz(83), // B5
-    type: 'sine',
-    duration: 0.12,
-    peakGain: volume,
-  });
-}
-
-function playChatReceive(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Descending two-note — gentle receive.
-  playTone(s, bundle, t, {
-    freqStart: midiToHz(81), // A5
-    type: 'sine',
-    duration: 0.08,
-    peakGain: volume,
-  });
-  playTone(s, bundle, t + 0.06, {
-    freqStart: midiToHz(74), // D5
-    type: 'sine',
-    duration: 0.16,
-    peakGain: volume,
-  });
-}
-
-function playTerminalClick(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Very short BPF noise click — typewriter mechanical tick.
-  playNoiseBurst(s, bundle, t, {
-    duration: 0.028,
-    filterType: 'bandpass',
-    filterFreqStart: 3200,
-    filterFreqEnd: 2800,
-    filterQ: 6,
-    peakGain: volume,
-    attackSec: 0.003,
-  });
-}
-
-function playStickerDing(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Bell-like: fundamental + fifth + third, triangle wave, long decay.
-  playTone(s, bundle, t, {
-    freqStart: midiToHz(88), // E6
-    type: 'triangle',
-    duration: 0.6,
-    peakGain: volume,
-  });
-  playTone(s, bundle, t + 0.002, {
-    freqStart: midiToHz(95), // B6 (fifth above)
-    type: 'sine',
-    duration: 0.5,
-    peakGain: volume * 0.55,
-  });
-  playTone(s, bundle, t + 0.004, {
-    freqStart: midiToHz(92), // G#6 (major third)
-    type: 'sine',
-    duration: 0.45,
-    peakGain: volume * 0.35,
-  });
-}
-
-function playSuperuserFanfare(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Ascending G major arpeggio + triumphant triad at the top.
-  // G4 B4 D5 G5  → then G5/B5/D6 sustained triad.
-  const arp: ReadonlyArray<number> = [67, 71, 74, 79];
-  const stride = 0.08;
-  arp.forEach((midi, i) => {
-    playTone(s, bundle, t + i * stride, {
-      freqStart: midiToHz(midi),
-      type: 'triangle',
-      duration: 0.14,
-      peakGain: volume * 0.75,
-    });
-  });
-  // Sustained triad flourish.
-  const chordStart = t + arp.length * stride + 0.02;
-  const chord: ReadonlyArray<number> = [79, 83, 86]; // G5 B5 D6
-  chord.forEach((midi, i) => {
-    playTone(s, bundle, chordStart, {
-      freqStart: midiToHz(midi),
-      type: 'triangle',
-      duration: 0.9,
-      peakGain: volume * 0.55,
-      detune: (i - 1) * 3, // subtle detune for chord warmth
-    });
-  });
-  // A sparkly high ping on top at the very end for glitter.
-  playTone(s, bundle, chordStart + 0.12, {
-    freqStart: midiToHz(91), // G6
-    type: 'sine',
-    duration: 0.5,
-    peakGain: volume * 0.4,
-  });
-}
-
-function playThemeDark(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Cricket cluster — three narrow BPF noise bursts at ~4.5kHz, spaced.
-  const chirps = 4;
-  for (let i = 0; i < chirps; i++) {
-    const delay = i * 0.08 + Math.random() * 0.02;
-    // Each chirp is a rapid sequence of 3-4 micro-pulses (wing rub).
-    for (let j = 0; j < 3; j++) {
-      playNoiseBurst(s, bundle, t + delay + j * 0.012, {
-        duration: 0.006,
-        filterType: 'bandpass',
-        filterFreqStart: 4400 + Math.random() * 400,
-        filterFreqEnd: 4300,
-        filterQ: 20,
-        peakGain: volume,
-        attackSec: 0.001,
+  'theme-dark': {
+    room: 1,
+    render: (ch, b, t, v) => [69, 64, 62].forEach((m, i) => marimbaNote(ch, b, m, t + i * 0.105, v * (1 - i * 0.08), 0.22 + i * 0.04, 0.012)),
+  },
+  'theme-light': {
+    room: 1,
+    render: (ch, b, t, v) => [62, 69, 76].forEach((m, i) => marimbaNote(ch, b, m, t + i * 0.1, v * (0.9 + i * 0.05), 0.24 + i * 0.04, 0.012)),
+  },
+  'modal-open': {
+    room: 0.6,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: 380, freqEnd: 920, q: 1.0, at: t, duration: 0.16, peak: v, attackSec: 0.032 });
+      trackTone(ch, b, { freq: midiToHz(69), type: 'sine', at: t + 0.03, peak: v * 0.32, attackSec: 0.025, tau: 0.14 });
+    },
+  },
+  'modal-close': {
+    room: 0.45,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: 920, freqEnd: 320, q: 1.0, at: t, duration: 0.14, peak: v, attackSec: 0.014 });
+      trackTone(ch, b, { freq: humanize(195), freqEnd: 110, type: 'sine', at: t + 0.075, duration: 0.038, peak: v * 0.5, attackSec: 0.004 });
+    },
+  },
+  'fastener-off': {
+    room: 0.3,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: humanize(1600), freqEnd: humanize(2600), q: 2.2, at: t, duration: 0.04, peak: v * 0.78, attackSec: 0.004 });
+      trackTone(ch, b, { freq: humanize(440), freqEnd: 520, type: 'sine', at: t + 0.006, duration: 0.028, peak: v, attackSec: 0.002 });
+    },
+  },
+  'fastener-on': {
+    room: 0.3,
+    render(ch, b, t, v) {
+      trackTone(ch, b, { freq: humanize(220), freqEnd: 95, type: 'sine', at: t, duration: 0.035, peak: v, attackSec: 0.002 });
+      trackNoise(ch, b, { freqStart: humanize(900), freqEnd: 480, q: 1.4, at: t + 0.004, duration: 0.042, peak: v * 0.56, attackSec: 0.004 });
+    },
+  },
+  'chat-send': {
+    room: 0.8,
+    render(ch, b, t, v) {
+      marimbaNote(ch, b, 74, t, v * 0.9, 0.14, 0.008);
+      marimbaNote(ch, b, 81, t + 0.075, v, 0.19, 0.008);
+    },
+  },
+  'chat-receive': {
+    room: 0.8,
+    render(ch, b, t, v) {
+      marimbaNote(ch, b, 81, t, v * 0.85, 0.12, 0.008);
+      marimbaNote(ch, b, 76, t + 0.068, v * 0.92, 0.14, 0.008);
+      marimbaNote(ch, b, 74, t + 0.136, v, 0.2, 0.009);
+    },
+  },
+  'terminal-click': {
+    room: 0.1,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: humanize(1900), freqEnd: humanize(1600), q: 3.5, at: t, duration: 0.016, peak: v, attackSec: 0.002 });
+      trackTone(ch, b, { freq: humanize(150), freqEnd: 95, type: 'sine', at: t, duration: 0.024, peak: v * 0.8, attackSec: 0.002 });
+    },
+  },
+  'guestbook-submit': {
+    room: 0.85,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: humanize(1150), freqEnd: 1850, q: 1.4, at: t, duration: 0.09, peak: v * 0.6, attackSec: 0.01 });
+      trackNoise(ch, b, { freqStart: humanize(1650), freqEnd: 950, q: 1.4, at: t + 0.085, duration: 0.09, peak: v * 0.52, attackSec: 0.01 });
+      marimbaNote(ch, b, 78, t + 0.17, v * 0.88, 0.18, 0.008);
+      marimbaNote(ch, b, 81, t + 0.255, v, 0.26, 0.009);
+    },
+  },
+  'feedback-sent': {
+    room: 1,
+    render: (ch, b, t, v) => [74, 78, 81].forEach((m, i) => bellNote(ch, b, m, t + i * 0.065, v * (0.85 + i * 0.075), 0.28 + i * 0.04)),
+  },
+  'sticker-ding': {
+    room: 1,
+    render: (ch, b, t, v) => [81, 83, 86, 88].forEach((m, i) => bellNote(ch, b, m, t + i * 0.055, v * (0.78 + i * 0.07), 0.24 + i * 0.05)),
+  },
+  'superuser-fanfare': {
+    room: 1,
+    render(ch, b, t, v) {
+      const arp = [62, 66, 69, 74, 76, 81];
+      arp.forEach((m, i) => {
+        const at = t + i * 0.068;
+        trackTone(ch, b, { freq: midiToHz(m), type: 'sine', at, peak: v * 0.72, attackSec: 0.01, tau: 0.22 });
+        trackTone(ch, b, { freq: midiToHz(m), type: 'triangle', at, peak: v * 0.24, attackSec: 0.014, tau: 0.16 });
       });
-    }
-  }
-}
+      const chordAt = t + arp.length * 0.068 + 0.02;
+      [74, 78, 81, 88].forEach((m, i) => trackTone(ch, b, { freq: midiToHz(m), type: i % 2 === 0 ? 'sine' : 'triangle', at: chordAt, peak: v * 0.48, attackSec: 0.04, tau: 0.42, detune: (i - 1.5) * 3 }));
+      bellNote(ch, b, 93, chordAt + 0.09, v * 0.45, 0.35);
+    },
+  },
+  'disco-start': {
+    room: 0.8,
+    render(ch, b, t, v) {
+      [74, 76, 78, 81, 86].forEach((m, i) => trackTone(ch, b, { freq: midiToHz(m), type: 'triangle', at: t + i * 0.055, peak: v * 0.65, attackSec: 0.008, tau: 0.16 }));
+      [74, 81, 86].forEach((m, i) => trackTone(ch, b, { freq: midiToHz(m), type: 'sine', at: t + 0.29, peak: v * 0.45, attackSec: 0.02, tau: 0.36, detune: (i - 1) * 3 }));
+    },
+  },
+  'matrix': {
+    room: 0.7,
+    render(ch, b, t, v) {
+      trackTone(ch, b, { freq: midiToHz(38), type: 'sine', at: t, peak: v * 0.7, attackSec: 0.06, tau: 0.32 });
+      trackTone(ch, b, { freq: midiToHz(45), type: 'triangle', at: t, peak: v * 0.3, attackSec: 0.08, tau: 0.28 });
+    },
+  },
+};
 
-function playThemeLight(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Rooster-ish crow — pitched sawtooth with formant-style filter sweep + noise tail.
-  // Four syllables: "er-er-ER-Errrr"
-  const { ctx } = s;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
+// On-demand MP3 specs strictly for optional easter-egg music/ambience.
 
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(midiToHz(69), t);              // A4
-  osc.frequency.exponentialRampToValueAtTime(midiToHz(72), t + 0.15); // C5
-  osc.frequency.exponentialRampToValueAtTime(midiToHz(77), t + 0.45); // F5
-  osc.frequency.exponentialRampToValueAtTime(midiToHz(65), t + 0.9);  // F4 (drop)
-
-  filter.type = 'bandpass';
-  filter.Q.value = 2;
-  filter.frequency.setValueAtTime(900, t);
-  filter.frequency.exponentialRampToValueAtTime(1400, t + 0.3);
-  filter.frequency.exponentialRampToValueAtTime(800, t + 0.9);
-
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(volume, t + 0.03);
-  gain.gain.setValueAtTime(volume, t + 0.15);
-  gain.gain.exponentialRampToValueAtTime(volume * 0.8, t + 0.3);
-  gain.gain.setValueAtTime(volume * 0.9, t + 0.45);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-
-  osc.connect(filter).connect(gain).connect(bundle.gain);
-  osc.start(t);
-  osc.stop(t + 1.0);
-
-  bundle.sources.push(osc);
-  bundle.nodes.push(osc, filter, gain);
-
-  // Noise grit tail — breathy crow cadence.
-  playNoiseBurst(s, bundle, t + 0.02, {
-    duration: 0.75,
-    filterType: 'bandpass',
-    filterFreqStart: 2000,
-    filterFreqEnd: 900,
-    filterQ: 1.5,
-    peakGain: volume * 0.4,
-    attackSec: 0.04,
-  });
-}
-
-function playButtonClick(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Tiny high sine blip.
-  playTone(s, bundle, t, {
-    freqStart: midiToHz(96), // C7
-    type: 'sine',
-    duration: 0.03,
-    peakGain: volume,
-  });
-}
-
-function playFeedbackSent(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Three-note major arpeggio — C5 E5 G5 — pleasant chime.
-  const notes: ReadonlyArray<number> = [72, 76, 79];
-  notes.forEach((midi, i) => {
-    playTone(s, bundle, t + i * 0.06, {
-      freqStart: midiToHz(midi),
-      type: 'sine',
-      duration: 0.25,
-      peakGain: volume,
-    });
-    // Subtle triangle beneath each note for warmth.
-    playTone(s, bundle, t + i * 0.06, {
-      freqStart: midiToHz(midi + 12),
-      type: 'triangle',
-      duration: 0.2,
-      peakGain: volume * 0.3,
-    });
-  });
-}
-
-function playGuestbookSubmit(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Pen scratch — two quick filtered noise sweeps.
-  playNoiseBurst(s, bundle, t, {
-    duration: 0.12,
-    filterType: 'bandpass',
-    filterFreqStart: 1200,
-    filterFreqEnd: 2200,
-    filterQ: 1.8,
-    peakGain: volume,
-    attackSec: 0.01,
-  });
-  playNoiseBurst(s, bundle, t + 0.1, {
-    duration: 0.1,
-    filterType: 'bandpass',
-    filterFreqStart: 1800,
-    filterFreqEnd: 800,
-    filterQ: 1.8,
-    peakGain: volume * 0.7,
-    attackSec: 0.01,
-  });
-}
-
-function playModalOpen(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Rising whoosh — paper lifted.
-  playNoiseBurst(s, bundle, t, {
-    duration: 0.22,
-    filterType: 'bandpass',
-    filterFreqStart: 300,
-    filterFreqEnd: 1600,
-    filterQ: 0.9,
-    peakGain: volume,
-    attackSec: 0.05,
-  });
-}
-
-function playModalClose(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Falling whoosh — paper settling.
-  playNoiseBurst(s, bundle, t, {
-    duration: 0.18,
-    filterType: 'bandpass',
-    filterFreqStart: 1500,
-    filterFreqEnd: 300,
-    filterQ: 0.9,
-    peakGain: volume,
-    attackSec: 0.02,
-  });
-}
-
-/**
- * Disco-start procedural fallback — a victory riff: ascending pentatonic
- * sweep + a sustained power chord. Only fires when the URL sample isn't
- * available yet. Reuses the fanfare's musical architecture (arpeggio +
- * triad) but brighter, with a chunkier chord.
- */
-function playDiscoStart(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  // Ascending pentatonic flourish.
-  const arp: ReadonlyArray<number> = [69, 72, 76, 79, 83]; // A4 C5 E5 G5 B5
-  const stride = 0.055;
-  arp.forEach((midi, i) => {
-    playTone(s, bundle, t + i * stride, {
-      freqStart: midiToHz(midi),
-      type: 'sawtooth',
-      duration: 0.12,
-      peakGain: volume * 0.6,
-    });
-  });
-  // Power chord stab to finish — root + fifth + octave, sustained 1.2s.
-  const chordStart = t + arp.length * stride + 0.02;
-  const chord: ReadonlyArray<number> = [69, 76, 81]; // A4 E5 A5
-  chord.forEach((midi, i) => {
-    playTone(s, bundle, chordStart, {
-      freqStart: midiToHz(midi),
-      type: 'sawtooth',
-      duration: 1.2,
-      peakGain: volume * 0.4,
-      detune: (i - 1) * 4,
-    });
-  });
-}
-
-/**
- * Matrix procedural fallback — a low, ominous sub-drone. Only fires if the
- * matrix.mp3 buffer hasn't been decoded yet AND the matrix effect is already
- * active (rare — matrix is superuser-gated, so the prefetch scheduler almost
- * always lands the buffer before activation). Kept tonally quiet so it blends
- * until the real sample takes over on hot-swap.
- */
-function playMatrixFallback(s: ManagerState, bundle: OneShotHandle, t: number, volume: number): void {
-  playTone(s, bundle, t, {
-    freqStart: midiToHz(36), // C2 — very low drone
-    type: 'sawtooth',
-    duration: 0.8,
-    peakGain: volume * 0.4,
-  });
-}
-
-// ─── Dispatcher ─────────────────────────────────────────────────────────
-
-type Renderer = (s: ManagerState, bundle: OneShotHandle, t: number, volume: number) => void;
-
-/**
- * Per-sound spec — procedural renderer (always present) plus optional URL for
- * a recorded sample. When a URL is specified the manager prefetches + decodes
- * on first gesture; once cached, playback uses the sample via
- * `AudioBufferSourceNode`. The renderer stays as fallback for the brief
- * window before the sample lands (and for offline / test environments).
- */
-interface SoundSpec {
-  render?: Renderer;
-  /** Static asset URL under /public/sounds/. Absent → procedural only. */
-  url?: string;
-  /** Playback gain applied to buffer-backed sample (0..1). Default 0.7. */
-  sampleGain?: number;
-}
-
-const SOUND_SPECS: Readonly<Record<SoundId, SoundSpec>> = Object.freeze({
-  // URL-backed: user-supplied MP3s cropped to 2.5s @ 96 kbps mono.
-  'page-flip':          { render: playPageFlip,   url: '/sounds/page-flip.mp3',   sampleGain: 0.55 },
-  'theme-dark':         { render: playThemeDark,  url: '/sounds/theme-dark.mp3',  sampleGain: 0.65 },
-  'theme-light':        { render: playThemeLight, url: '/sounds/theme-light.mp3', sampleGain: 0.7 },
-  'disco-start':        { render: playDiscoStart, url: '/sounds/disco-start.mp3', sampleGain: 0.75 },
-  'disco-loop':         { url: '/sounds/disco-loop.mp3?v=2', sampleGain: 0.35 },
-  'disco-track-1':      { url: '/sounds/disco_mode_track_1.mp3', sampleGain: 0.35 },
-  'disco-track-2':      { url: '/sounds/disco_mode_track_2.mp3', sampleGain: 0.35 },
-  'disco-track-3':      { url: '/sounds/disco_mode_track_3.mp3', sampleGain: 0.35 },
-  'disco-track-switch': { url: '/sounds/disco_mode_switch_tracks.mp3', sampleGain: 0.55 },
-  'matrix':             { render: playMatrixFallback, url: '/sounds/matrix.mp3', sampleGain: 0.5 },
-
-  // Procedural-only.
-  'chat-send':          { render: playChatSend },
-  'chat-receive':       { render: playChatReceive },
-  'terminal-click':     { render: playTerminalClick },
-  'sticker-ding':       { render: playStickerDing },
-  'superuser-fanfare':  { render: playSuperuserFanfare },
-  'button-click':       { render: playButtonClick },
-  'feedback-sent':      { render: playFeedbackSent },
-  'guestbook-submit':   { render: playGuestbookSubmit },
-  'modal-open':         { render: playModalOpen },
-  'modal-close':        { render: playModalClose },
+const SAMPLE_SPECS: Partial<Record<SoundId, { url: string; sampleGain: number }>> = Object.freeze({
+  'disco-start':        { url: '/sounds/disco-start.mp3', sampleGain: 0.36 },
+  'disco-loop':         { url: '/sounds/disco-loop.mp3?v=2', sampleGain: 0.28 },
+  'disco-track-1':      { url: '/sounds/disco_mode_track_1.mp3', sampleGain: 0.28 },
+  'disco-track-2':      { url: '/sounds/disco_mode_track_2.mp3', sampleGain: 0.28 },
+  'disco-track-3':      { url: '/sounds/disco_mode_track_3.mp3', sampleGain: 0.28 },
+  'disco-track-switch': { url: '/sounds/disco_mode_switch_tracks.mp3', sampleGain: 0.34 },
+  'matrix':             { url: '/sounds/matrix.mp3', sampleGain: 0.32 },
 });
-
-// ─── Buffer cache for URL-backed sounds ─────────────────────────────────
-/** Decoded sample cache. Populated async once the context exists and the fetch
- *  lands. Playback reads from here; if empty we fall through to the renderer. */
-const bufferCache: Map<SoundId, AudioBuffer> = new Map();
-/** Per-sound "already attempted" latch to avoid retrying a failed fetch on
- *  every play call (that would be a network-storm anti-pattern). */
-const warmupAttempted: Set<SoundId> = new Set();
-/** Per-sound "in flight" latch — deduplicates concurrent warmup calls so a
- *  critical-wave trigger and a superuser-wave trigger for the same sound
- *  don't race the fetch. Used by `warmupSound` and the wave schedulers. */
-const warmupInflight: Set<SoundId> = new Set();
-const warmupTasks: Map<SoundId, Promise<boolean>> = new Map();
-/** Subscribers waiting for a specific buffer to land. Used by `startLoop`'s
- *  switchover logic so the disco engine can upgrade from procedural to
- *  buffer-backed the moment the decode finishes. */
-const bufferReadySubscribers: Map<SoundId, Array<() => void>> = new Map();
-/** Has the second wave been kicked off? Guard against double-schedule. */
-let secondWaveScheduled = false;
-/** Has the superuser wave been kicked off? Guard against re-warm. */
-let superuserWaveScheduled = false;
-/**
- * Latched request to run the superuser wave the next time an AudioContext
- * becomes available. Set by `warmupSuperuserSounds()` if called before the
- * first user gesture; drained by `ensure()`.
- */
-let superuserWavePending = false;
 
 function notifyBufferReady(id: SoundId): void {
   const subs = bufferReadySubscribers.get(id);
   if (!subs) return;
   bufferReadySubscribers.delete(id);
-  for (const fn of subs) {
-    try {
-      fn();
-    } catch {
-      /* ignore */
-    }
-  }
+  for (const fn of subs) { try { fn(); } catch { /* ignore */ } }
 }
 
-function decodeArrayBuffer(ctx: AudioContext, bytes: ArrayBuffer): Promise<AudioBuffer | null> {
-  // decodeAudioData returns a Promise in modern browsers; some older Safari
-  // versions expect callbacks. The callback form still resolves the promise
-  // result in those environments, so this single-branch call is safe.
-  if (typeof ctx.decodeAudioData !== 'function') return Promise.resolve(null);
-  try {
-    return ctx.decodeAudioData(bytes).catch(() => null);
-  } catch {
-    return Promise.resolve(null);
-  }
-}
-
-function isSuperuserWaveId(id: SoundId): boolean {
-  return (SUPERUSER_WAVE_IDS as readonly SoundId[]).includes(id);
-}
-
-async function warmupSound(
-  ctx: AudioContext,
-  id: SoundId,
-  url: string,
-  respectNetworkPolicy = true,
-): Promise<boolean> {
+async function warmupSound(ctx: AudioContext, id: SoundId, url: string, respectNetworkPolicy = true): Promise<boolean> {
   if (bufferCache.has(id)) return true;
-  const activeTask = warmupTasks.get(id);
-  if (activeTask) return activeTask;
-  if (warmupAttempted.has(id)) return false;
-  if (respectNetworkPolicy && isSuperuserWaveId(id) && !canWarmNoncriticalAssets()) return false;
+  const inflight = warmupTasks.get(id);
+  if (inflight) return inflight;
+  if (warmupAttempted.has(id) || (respectNetworkPolicy && !canWarmNoncriticalAssets())) return false;
 
   const task = (async (): Promise<boolean> => {
     warmupInflight.add(id);
@@ -1010,11 +369,9 @@ async function warmupSound(
       const res = await fetch(url, { cache: 'force-cache' });
       if (!res.ok) return false;
       const bytes = await res.arrayBuffer();
-      const decoded = await decodeArrayBuffer(ctx, bytes);
-      if (decoded) {
-        bufferCache.set(id, decoded);
-        notifyBufferReady(id);
-      }
+      if (typeof ctx.decodeAudioData !== 'function') return false;
+      const decoded = await ctx.decodeAudioData(bytes).catch(() => null);
+      if (decoded) { bufferCache.set(id, decoded); notifyBufferReady(id); }
       return bufferCache.has(id);
     } catch {
       return false;
@@ -1027,421 +384,141 @@ async function warmupSound(
   return task;
 }
 
-/**
- * Schedule a callback during the next idle window. Falls back to a short
- * `setTimeout` on browsers without `requestIdleCallback` (Safari, older
- * mobile). The deadline guarantees the wave always fires, even if the main
- * thread is permanently busy.
- */
-function scheduleIdle(cb: () => void, fallbackMs: number): void {
-  if (typeof window === 'undefined') return;
-  const w = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-  };
-  if (typeof w.requestIdleCallback === 'function') {
-    w.requestIdleCallback(cb, { timeout: fallbackMs });
-  } else {
-    window.setTimeout(cb, Math.min(fallbackMs, 200));
-  }
-}
-
-/**
- * Warm up the critical wave — the URL-backed cues a user hits during normal
- * navigation. Kicked off on first gesture by `ensure()`. Fires the second
- * wave once all critical fetches settle, or at the deadline, whichever first.
- */
-function warmupCriticalWave(ctx: AudioContext): void {
-  const pending: Array<Promise<boolean>> = [];
-  for (const id of CRITICAL_WAVE_IDS) {
-    const spec = SOUND_SPECS[id];
-    if (!spec.url) continue;
-    pending.push(warmupSound(ctx, id, spec.url));
-  }
-  // Second wave fires as soon as critical wave settles (all promises resolve),
-  // OR at the deadline — whichever arrives first. Race ensures we don't stall
-  // indefinitely on a slow connection.
-  let secondFired = false;
-  const fireSecond = (): void => {
-    if (secondFired) return;
-    secondFired = true;
-    scheduleSecondWave(ctx);
-  };
-  void Promise.allSettled(pending).then(fireSecond);
-  if (typeof window !== 'undefined') {
-    window.setTimeout(fireSecond, SECOND_WAVE_DEADLINE_MS);
-  }
-}
-
-/**
- * Warm up the second wave — less-frequent UI cues. Only runs once per
- * session. Idle-scheduled so it yields to any critical rendering happening
- * immediately after the first gesture.
- */
-function scheduleSecondWave(ctx: AudioContext): void {
-  if (secondWaveScheduled) return;
-  secondWaveScheduled = true;
-  scheduleIdle(() => {
-    for (const id of SECOND_WAVE_IDS) {
-      const spec = SOUND_SPECS[id];
-      if (!spec.url) continue;
-      void warmupSound(ctx, id, spec.url);
-    }
-  }, 800);
-}
-
-/**
- * Warm up the superuser-gated wave — disco + matrix. ONLY invoked externally
- * by `lib/assetPrefetch.ts` after `hasSuperuser` flips true, so pre-superuser
- * visitors never pay for these bytes. Idempotent + deduped.
- *
- * @internal — exposed on the manager as `warmupSuperuserSounds` for the
- * prefetch scheduler. Calling this without an active `AudioContext` is a
- * no-op; the scheduler waits for the first user gesture to run it.
- */
 function warmupSuperuserWave(ctx: AudioContext): void {
-  if (!canWarmNoncriticalAssets()) return;
-  if (superuserWaveScheduled) return;
+  if (!canWarmNoncriticalAssets() || superuserWaveScheduled || typeof window === 'undefined') return;
   superuserWaveScheduled = true;
-  scheduleIdle(() => {
+  const run = () => {
     if (!canWarmNoncriticalAssets()) return;
     for (const id of SUPERUSER_WAVE_IDS) {
-      const spec = SOUND_SPECS[id];
-      if (!spec.url) continue;
-      void warmupSound(ctx, id, spec.url);
+      const sample = SAMPLE_SPECS[id];
+      if (sample) void warmupSound(ctx, id, sample.url);
     }
-  }, 1500);
+  };
+  const w = window as Window & { requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number };
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(run, { timeout: 1500 });
+  else window.setTimeout(run, 200);
 }
 
-function playBufferedSample(
-  s: ManagerState,
-  startTime: number,
-  buffer: AudioBuffer,
-  volume: number,
-): OneShotHandle {
-  const { ctx } = s;
-  const bundle = openBundle(s);
-  const src = ctx.createBufferSource();
-  const bodyGain = ctx.createGain();
-  src.buffer = buffer;
-  bodyGain.gain.value = volume;
-  src.connect(bodyGain).connect(bundle.gain);
-  src.start(startTime);
-  bundle.sources.push(src);
-  bundle.nodes.push(src, bodyGain);
-  return bundle;
-}
-
-interface CompletionHandle {
-  source: AudioBufferSourceNode;
-  gain: GainNode;
-  resolve: (completed: boolean) => void;
-}
-
-let activeCompletion: CompletionHandle | null = null;
+// Completion & loop channels.
 
 function cancelCompletion(): void {
   const handle = activeCompletion;
   if (!handle) return;
   activeCompletion = null;
   handle.source.onended = null;
-  try {
-    handle.source.stop();
-    handle.source.disconnect();
-    handle.gain.disconnect();
-  } catch {
-    /* best-effort */
-  }
+  try { handle.source.stop(); handle.source.disconnect(); handle.gain.disconnect(); } catch { /* ignore */ }
+  releaseAudioActive('completion');
   handle.resolve(false);
 }
 
-// ─── Loop channel ───────────────────────────────────────────────────────
-
-/**
- * Per-loop bookkeeping. Loops are never pre-empted by one-shots; they live
- * on their own gain chain attached to master. startLoop() is idempotent —
- * calling twice for the same id does nothing.
- */
-interface LoopHandle {
-  id: SoundId;
-  src: AudioBufferSourceNode;
-  gain: GainNode;
-  /** Set once we've begun the fade-out ramp in stopLoop(); guards against
-   *  double-stops. */
-  stopping: boolean;
-}
-
-const loopRegistry: Map<SoundId, LoopHandle> = new Map();
-
-const LOOP_FADE_IN_SEC = 0.08;
-const LOOP_FADE_OUT_SEC = 0.3;
-
-function startBufferLoop(s: ManagerState, id: SoundId, buffer: AudioBuffer, volume: number): LoopHandle {
-  const { ctx } = s;
-  const src = ctx.createBufferSource();
-  const gain = ctx.createGain();
-  src.buffer = buffer;
-  src.loop = true;
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + LOOP_FADE_IN_SEC);
-  src.connect(gain).connect(s.master);
-  src.start(ctx.currentTime);
-  return { id, src, gain, stopping: false };
-}
-
-function stopLoopHandle(s: ManagerState | null, h: LoopHandle): void {
+function stopLoopHandle(ch: SfxChannel | null, h: LoopHandle): void {
   if (h.stopping) return;
   h.stopping = true;
-  if (s) {
-    const now = s.ctx.currentTime;
-    try {
-      h.gain.gain.cancelScheduledValues(now);
-      h.gain.gain.setValueAtTime(h.gain.gain.value, now);
-      h.gain.gain.linearRampToValueAtTime(0.0001, now + LOOP_FADE_OUT_SEC);
-    } catch {
-      /* ignore */
-    }
-    try {
-      h.src.stop(now + LOOP_FADE_OUT_SEC + 0.02);
-    } catch {
-      /* ignore */
-    }
-    // Delayed disconnect so the fade has time to actually reach zero.
-    if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
-        try {
-          h.src.disconnect();
-          h.gain.disconnect();
-        } catch {
-          /* ignore */
-        }
-      }, LOOP_FADE_OUT_SEC * 1000 + 50);
-    }
+  if (!ch) { releaseAudioActive(`loop:${h.id}`); return; }
+  const now = ch.engine.ctx.currentTime;
+  fadeOutParam(h.gain.gain, now, LOOP_FADE_OUT_SEC, 0.0001);
+  try { h.src.stop(now + LOOP_FADE_OUT_SEC + 0.02); } catch { /* ignore */ }
+  releaseAudioActive(`loop:${h.id}`, now + LOOP_FADE_OUT_SEC);
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => { try { h.src.disconnect(); h.gain.disconnect(); } catch { /* ignore */ } }, LOOP_FADE_OUT_SEC * 1000 + 50);
   }
 }
 
-// ─── Public surface ─────────────────────────────────────────────────────
+// Public API.
 
 export interface SoundManagerDiagnostics {
-  /** Ids of every sound whose buffer is decoded and playback-ready. */
   readonly buffered: ReadonlyArray<SoundId>;
-  /** Ids of every sound where a warmup fetch is currently in flight. */
   readonly inflight: ReadonlyArray<SoundId>;
-  /** Ids where the warmup has been attempted (success or failure). */
   readonly attempted: ReadonlyArray<SoundId>;
-  /** Has the critical wave kicked off? (proxy: is there a manager state?) */
-  readonly criticalWaveStarted: boolean;
-  /** Has the second wave been scheduled? */
-  readonly secondWaveScheduled: boolean;
-  /** Has the superuser wave been scheduled? */
+  readonly initialized: boolean;
   readonly superuserWaveScheduled: boolean;
 }
 
 export interface SoundManager {
-  /**
-   * Play a sound by id. Returns `true` if dispatched, `false` if skipped
-   * (muted / debounced / no AudioContext / tab hidden / SSR).
-   *
-   * Any currently-playing one-shot sound is pre-empted — faded out and
-   * stopped — before the new one starts. Looping sounds (see `startLoop`)
-   * are unaffected.
-   */
   play(id: SoundId): boolean;
-  /** Load and decode a URL-backed sound for an explicit user-requested action. */
   prepareSound(id: SoundId): Promise<boolean>;
-  /** Play one decoded asset to its natural end, cancelling any prior completion sound. */
   playToCompletion(id: SoundId): Promise<boolean>;
-  /** Cancel the current completion sound, resolving its promise as incomplete. */
   cancelCompletion(): void;
-  /**
-   * Start a looping sound. Idempotent — calling twice is a no-op.
-   * Returns true if the loop was started (or was already running), false
-   * if we couldn't start it (no AudioContext, mute was ignored).
-  * Requires a decoded URL sample; otherwise returns false.
-   */
   startLoop(id: SoundId): boolean;
-  /** Stop a looping sound with a short fade-out. Idempotent. */
   stopLoop(id: SoundId): void;
-  /** Is a loop currently playing? */
   isLoopPlaying(id: SoundId): boolean;
-  /**
-    * Per-loop mute. Independent of the global `setMuted`.
-   * No-op if the loop isn't playing.
-   */
   setLoopMuted(id: SoundId, muted: boolean): void;
-  /** True iff the URL buffer for this sound has been fetched + decoded. */
   hasBuffer(id: SoundId): boolean;
-  /** Set the global mute state. Pending sounds are silenced immediately. */
   setMuted(next: boolean): void;
-  /** Set the global master volume in [0..1] without changing mute. */
   setMasterVolume(next: number): void;
-  /** True if currently muted. */
   isMuted(): boolean;
-  /** Tear everything down. Test-only. */
   __reset(): void;
-  /**
-  * Subscribe to a buffer-ready event for a specific sound id.
-   */
   onBufferReady(id: SoundId, cb: () => void): () => void;
-  /**
-   * Schedule warmup of the superuser-gated sound wave (disco + matrix).
-   * Called by `lib/assetPrefetch.ts` after the user has earned superuser.
-   * If no AudioContext exists yet (no gesture has fired), records the
-   * intent so that the next `ensure()` picks it up after kicking off the
-   * critical wave.
-   */
   warmupSuperuserSounds(): void;
-  /**
-   * Pre-warm the AudioContext imperatively on a user gesture. Idempotent —
-   * subsequent calls are a no-op. Use this from gesture handlers (e.g. a
-   * layout-level click handler) to eagerly decode critical sounds on the
-   * very first tap, ahead of any `play()` call.
-   */
   primeOnGesture(): void;
-  /**
-   * Diagnostic accessor. Exposes the warmup state for tests + debugging.
-   * Do not read from this in render paths.
-   */
   readonly __debug: SoundManagerDiagnostics;
-}
-
-/**
- * Compute the effective mute state — the store preference OR tab hidden.
- * Exposed so the hook can short-circuit without touching the manager.
- */
-function isTabHidden(): boolean {
-  if (typeof document === 'undefined') return false;
-  return document.visibilityState === 'hidden';
-}
-
-let masterVolume = 1;
-let siteSfxVolume = 1;
-
-function currentMasterGain(): number {
-  return muted ? 0 : masterVolume * siteSfxVolume;
-}
-
-function rampMasterGain(target: number): void {
-  if (!state) return;
-  const { ctx, master } = state;
-  try {
-    const now = ctx.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.linearRampToValueAtTime(target, now + 0.08);
-  } catch {
-    /* best-effort */
-  }
-}
-
-function applyMasterVolume(next: number): void {
-  const clamped = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : 1;
-  masterVolume = clamped;
-  rampMasterGain(currentMasterGain());
-}
-
-function bindMasterVolumeSubscription(): void {
-  if (volumeUnsubscribe || typeof window === 'undefined') return;
-  masterVolume = getMasterVolumeSync();
-  siteSfxVolume = getAudioCategoryVolumeSync('siteSfx');
-  volumeUnsubscribe = subscribeAudioCategoryVolume('siteSfx', (next) => {
-    masterVolume = getMasterVolumeSync();
-    siteSfxVolume = getAudioCategoryVolumeSync('siteSfx');
-    rampMasterGain(muted ? 0 : next);
-  });
 }
 
 export const soundManager: SoundManager = {
   play(id: SoundId): boolean {
-    if (muted) return false;
-    if (typeof window === 'undefined') return false;
-    if (isTabHidden()) return false;
+    if (muted || typeof window === 'undefined' || isTabHidden()) return false;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - (lastPlayedAt[id] ?? -Infinity) < (DEBOUNCE_MS[id] ?? 80)) return false;
 
-    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const last = lastPlayedAt[id] ?? 0;
-    const debounce = DEBOUNCE_MS[id] ?? 80;
-    if (now - last < debounce) return false;
+    const ch = ensureChannel();
+    if (!ch || ch.engine.ctx.state === 'closed') return false;
 
-    const s = ensure();
-    if (!s) return false;
-    // If the context was created suspended (pre-gesture), try to resume.
-    // On iOS Safari this call MUST happen synchronously inside the gesture
-    // tick — otherwise the resume promise queues for the next tick (which
-    // may be after the gesture ends) and never actually unlocks.
-    if (s.ctx.state === 'suspended') {
-      void s.ctx.resume().catch(() => {
-        /* best-effort */
-      });
-    }
-    // Guard: if the context is in `closed` state we have nothing to schedule.
-    // The `suspended` state is NOT a bail condition anymore — Web Audio
-    // source nodes scheduled on a suspended context play back when the
-    // context resumes, which is typically later in the same gesture tick.
-    // Bailing on suspended used to cause "first click makes no sound" on
-    // iOS Safari because the resume is async and by the time it resolves
-    // the play() returned false already. Now we let the schedule proceed;
-    // if the resume never completes (no gesture), the source is GC'd
-    // silently with no audible artifact.
-    if (s.ctx.state === 'closed') return false;
-
-    const t = s.ctx.currentTime;
-    const spec = SOUND_SPECS[id];
+    const t = ch.engine.ctx.currentTime;
     const cached = bufferCache.get(id);
-    try {
-      // Pre-empt the currently-playing one-shot (if any) before we start a
-      // new one. Loops are NOT touched.
-      preemptActive(s);
+    const proc = RENDERERS[id];
 
+    try {
+      preemptActive(ch);
       let bundle: OneShotHandle;
+      let hasRoom = false;
+
       if (cached) {
-        // Prefer the pre-decoded sample. `sampleGain` is independent of the
-        // procedural `VOLUMES` table because samples come in at arbitrary
-        // levels.
-        bundle = playBufferedSample(s, t, cached, spec.sampleGain ?? 0.7);
-      } else if (spec.render) {
-        // Procedural fallback — either no URL configured, still fetching, or
-        // the fetch / decode failed. Perceptually identical to the pre-hybrid
-        // behaviour.
-        bundle = openBundle(s);
-        spec.render(s, bundle, t, VOLUMES[id] ?? 0.1);
+        bundle = openBundle(ch, 0);
+        const src = ch.engine.ctx.createBufferSource();
+        const bodyGain = ch.engine.ctx.createGain();
+        src.buffer = cached;
+        bodyGain.gain.value = SAMPLE_SPECS[id]?.sampleGain ?? 0.32;
+        src.connect(bodyGain).connect(bundle.gain);
+        src.start(t);
+        bundle.sources.push(src);
+        bundle.nodes.push(src, bodyGain);
+        bundle.endTime = t + (Number.isFinite(cached.duration) ? cached.duration : 2.5);
+      } else if (proc) {
+        hasRoom = (proc.room ?? 0) > 0;
+        bundle = openBundle(ch, proc.room ?? 0);
+        proc.render(ch, bundle, t, VOLUMES[id] ?? 0.06);
       } else {
         return false;
       }
-      installActiveOneShot(bundle);
+      installActiveOneShot(ch, bundle, hasRoom);
     } catch {
-      // Never let a synthesis error bubble up into the UI.
       return false;
     }
-    lastPlayedAt[id] = now;
+
+    lastPlayedAt[id] = nowMs;
     return true;
   },
 
   async prepareSound(id: SoundId): Promise<boolean> {
-    const spec = SOUND_SPECS[id];
-    if (!spec?.url) return false;
-    const s = ensure();
-    if (!s) return false;
-    return warmupSound(s.ctx, id, spec.url, false);
+    const sample = SAMPLE_SPECS[id];
+    const ch = sample ? ensureChannel() : null;
+    return sample && ch ? warmupSound(ch.engine.ctx, id, sample.url, false) : false;
   },
 
   playToCompletion(id: SoundId): Promise<boolean> {
     if (typeof window === 'undefined' || isTabHidden()) return Promise.resolve(false);
-    const s = ensure();
-    const spec = SOUND_SPECS[id];
+    const ch = ensureChannel();
+    const sample = SAMPLE_SPECS[id];
     const buffer = bufferCache.get(id);
-    if (!s || !spec || !buffer || s.ctx.state === 'closed') return Promise.resolve(false);
-
-    if (s.ctx.state === 'suspended') {
-      void s.ctx.resume().catch(() => {
-        /* best-effort */
-      });
-    }
+    if (!ch || !sample || !buffer || ch.engine.ctx.state === 'closed') return Promise.resolve(false);
 
     cancelCompletion();
-    const source = s.ctx.createBufferSource();
-    const gain = s.ctx.createGain();
+    const source = ch.engine.ctx.createBufferSource();
+    const gain = ch.engine.ctx.createGain();
     source.buffer = buffer;
-    gain.gain.value = spec.sampleGain ?? 0.7;
-    source.connect(gain).connect(s.master);
+    gain.gain.value = sample.sampleGain;
+    source.connect(gain).connect(ch.master);
+    holdAudioActive('completion');
 
     return new Promise<boolean>((resolve) => {
       const handle: CompletionHandle = { source, gain, resolve };
@@ -1451,14 +528,16 @@ export const soundManager: SoundManager = {
         activeCompletion = null;
         source.disconnect();
         gain.disconnect();
+        releaseAudioActive('completion');
         resolve(true);
       };
       try {
-        source.start(s.ctx.currentTime);
+        source.start(ch.engine.ctx.currentTime);
       } catch {
         activeCompletion = null;
         source.disconnect();
         gain.disconnect();
+        releaseAudioActive('completion');
         resolve(false);
       }
     });
@@ -1468,41 +547,32 @@ export const soundManager: SoundManager = {
 
   startLoop(id: SoundId): boolean {
     if (typeof window === 'undefined') return false;
-    // Idempotent.
     if (loopRegistry.has(id)) return true;
-    const s = ensure();
-    if (!s) return false;
-    // Same iOS Safari dance as play(): resume inside the gesture if
-    // suspended, then schedule regardless. A BufferSource started on a
-    // suspended context plays when the context resumes; on all modern
-    // browsers the resume completes synchronously when the call is nested
-    // inside a user gesture, and we are — startLoop is only invoked from
-    // within the disco/matrix activation click path.
-    if (s.ctx.state === 'suspended') {
-      void s.ctx.resume().catch(() => {
-        /* best-effort */
-      });
-    }
-    if (s.ctx.state === 'closed') {
-      // Nothing we can do — the context has been torn down.
-      return false;
-    }
-    const spec = SOUND_SPECS[id];
-    if (!spec) return false;
+    const ch = ensureChannel();
+    const sample = SAMPLE_SPECS[id];
     const buffer = bufferCache.get(id);
-    if (buffer) {
-      const handle = startBufferLoop(s, id, buffer, spec.sampleGain ?? 0.35);
-      loopRegistry.set(id, handle);
-      return true;
-    }
-    return false;
+    if (!ch || !sample || !buffer || ch.engine.ctx.state === 'closed') return false;
+
+    const { ctx } = ch.engine;
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(sample.sampleGain, ctx.currentTime + LOOP_FADE_IN_SEC);
+    src.connect(gain).connect(ch.master);
+    src.start(ctx.currentTime);
+
+    holdAudioActive(`loop:${id}`);
+    loopRegistry.set(id, { id, src, gain, stopping: false });
+    return true;
   },
 
   stopLoop(id: SoundId): void {
     const h = loopRegistry.get(id);
     if (!h) return;
     loopRegistry.delete(id);
-    stopLoopHandle(state, h);
+    stopLoopHandle(channel, h);
   },
 
   isLoopPlaying(id: SoundId): boolean {
@@ -1510,31 +580,19 @@ export const soundManager: SoundManager = {
     return !!h && !h.stopping;
   },
 
-  setLoopMuted(id: SoundId, muted: boolean): void {
+  setLoopMuted(id: SoundId, isLoopMuted: boolean): void {
     const h = loopRegistry.get(id);
-    if (!h || h.stopping) return;
-    const spec = SOUND_SPECS[id];
-    const targetVolume = muted ? 0 : (spec?.sampleGain ?? 0.35);
-    if (state) {
-      const now = state.ctx.currentTime;
-      try {
-        h.gain.gain.cancelScheduledValues(now);
-        h.gain.gain.setValueAtTime(h.gain.gain.value, now);
-        h.gain.gain.linearRampToValueAtTime(targetVolume, now + 0.12);
-      } catch {
-        /* ignore */
-      }
-    }
+    if (!h || h.stopping || !channel) return;
+    const target = isLoopMuted ? 0 : (SAMPLE_SPECS[id]?.sampleGain ?? 0.28);
+    const now = channel.engine.ctx.currentTime;
+    holdParam(h.gain.gain, now);
+    try { h.gain.gain.linearRampToValueAtTime(target, now + 0.12); } catch { /* ignore */ }
   },
 
-  hasBuffer(id: SoundId): boolean {
-    return bufferCache.has(id);
-  },
+  hasBuffer: (id: SoundId): boolean => bufferCache.has(id),
 
   onBufferReady(id: SoundId, cb: () => void): () => void {
     if (bufferCache.has(id)) {
-      // Already cached — fire on next tick so callers don't need to worry
-      // about re-entrant state changes inside their own mount effect.
       if (typeof window !== 'undefined') {
         const timer = window.setTimeout(cb, 0);
         return () => window.clearTimeout(timer);
@@ -1542,67 +600,36 @@ export const soundManager: SoundManager = {
       cb();
       return () => {};
     }
-    let subs = bufferReadySubscribers.get(id);
-    if (!subs) {
-      subs = [];
-      bufferReadySubscribers.set(id, subs);
-    }
-    subs.push(cb);
-    return (): void => {
-      const list = bufferReadySubscribers.get(id);
-      if (!list) return;
-      const idx = list.indexOf(cb);
-      if (idx >= 0) list.splice(idx, 1);
-      if (list.length === 0) bufferReadySubscribers.delete(id);
+    const list = bufferReadySubscribers.get(id) ?? [];
+    list.push(cb);
+    bufferReadySubscribers.set(id, list);
+    return () => {
+      const current = bufferReadySubscribers.get(id);
+      if (!current) return;
+      const idx = current.indexOf(cb);
+      if (idx >= 0) current.splice(idx, 1);
+      if (current.length === 0) bufferReadySubscribers.delete(id);
     };
   },
 
-  setMuted(next: boolean): void {
-    muted = next;
+  setMuted(next: boolean): void { muted = next; rampMasterGain(currentMasterGain()); },
+
+  setMasterVolume(next: number): void {
+    masterVolume = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : 1;
     rampMasterGain(currentMasterGain());
   },
 
-  setMasterVolume(next: number): void {
-    applyMasterVolume(next);
-  },
-
-  isMuted(): boolean {
-    return muted;
-  },
+  isMuted: (): boolean => muted,
 
   warmupSuperuserSounds(): void {
     if (!canWarmNoncriticalAssets()) return;
-    const s = state;
-    if (s) {
-      warmupSuperuserWave(s.ctx);
-    } else {
-      // Defer — run as soon as the first gesture creates the AudioContext.
-      superuserWavePending = true;
-    }
+    if (channel) warmupSuperuserWave(channel.engine.ctx);
+    else superuserWavePending = true;
   },
 
   primeOnGesture(): void {
-    if (typeof window === 'undefined') return;
-    // Muted visitors never hear a cue, so they never open a context or download samples; the first play()
-    // after unmuting does both inside its own gesture.
-    if (muted) return;
-    // First-time call: create the context + do the iOS Safari unlock dance
-    // inside the caller's gesture tick.
-    if (!state) {
-      ensure();
-      return;
-    }
-    // Subsequent calls: if the context has since drifted to `suspended`
-    // (iOS Safari aggressively suspends after tab backgrounding, screen-off,
-    // or routing audio away to another app), re-resume inside the fresh
-    // gesture so the very next `play()` can dispatch. Cheap no-op when
-    // already running.
-    const ctx = state.ctx;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {
-        /* best-effort */
-      });
-    }
+    if (typeof window === 'undefined' || muted) return;
+    ensureChannel();
   },
 
   get __debug(): SoundManagerDiagnostics {
@@ -1610,56 +637,37 @@ export const soundManager: SoundManager = {
       buffered: Array.from(bufferCache.keys()),
       inflight: Array.from(warmupInflight),
       attempted: Array.from(warmupAttempted),
-      criticalWaveStarted: state !== null,
-      secondWaveScheduled,
+      initialized: channel !== null,
       superuserWaveScheduled,
     };
   },
 
   __reset(): void {
-    // Stop every active loop first.
-    for (const h of loopRegistry.values()) {
-      stopLoopHandle(state, h);
-    }
+    for (const h of loopRegistry.values()) stopLoopHandle(channel, h);
     loopRegistry.clear();
     cancelCompletion();
-    // Pre-empt any in-flight one-shot.
-    if (state) preemptActive(state);
+    if (channel) preemptActive(channel);
     activeOneShot = null;
-    if (state) {
-      try {
-        state.master.disconnect();
-        void state.ctx.close();
-      } catch {
-        /* ignore */
-      }
-    }
-    siteSfxVolume = 1;
-    state = null;
+    try { channel?.master.disconnect(); channel?.wetMaster?.disconnect(); } catch { /* ignore */ }
+    channel = null;
     masterVolume = 1;
-    if (volumeUnsubscribe) {
-      volumeUnsubscribe();
-      volumeUnsubscribe = null;
-    }
+    siteSfxVolume = 1;
     muted = false;
+    volumeUnsubscribe?.();
+    volumeUnsubscribe = null;
     bufferCache.clear();
     warmupAttempted.clear();
     warmupInflight.clear();
     warmupTasks.clear();
     bufferReadySubscribers.clear();
-    secondWaveScheduled = false;
     superuserWaveScheduled = false;
     superuserWavePending = false;
-    for (const key of Object.keys(lastPlayedAt)) {
-      delete lastPlayedAt[key as SoundId];
-    }
+    for (const key of Object.keys(lastPlayedAt)) delete lastPlayedAt[key as SoundId];
+    resetAudioEngine();
   },
 };
 
-/**
- * Explicit user/agent volume set. Clamps 0..1, persists independently of
- * mute, and unmutes only when the next volume is positive.
- */
+/** Explicit user/agent volume set. Clamps 0..1, persists, and unmutes when positive. */
 export function commitUserMasterVolume(volume: number): number {
   const next = setMasterVolumeImperative(volume, { unmuteIfPositive: true });
   soundManager.setMasterVolume(next);
@@ -1667,16 +675,13 @@ export function commitUserMasterVolume(volume: number): number {
   return next;
 }
 
-/** @internal — exposed for unit tests to exercise private helpers. */
+/** @internal Exposed for unit tests. */
 export const __test = {
   midiToHz,
   DEBOUNCE_MS,
   VOLUMES,
-  /** Diagnostic: is there an active one-shot in flight? */
   hasActiveOneShot: (): boolean => activeOneShot !== null,
-  /** Diagnostic: number of active loops. */
   loopCount: (): number => loopRegistry.size,
-  /** Test-only: seed the buffer cache (skips the fetch path). */
   seedBuffer: (id: SoundId, buffer: AudioBuffer): void => {
     bufferCache.set(id, buffer);
     notifyBufferReady(id);

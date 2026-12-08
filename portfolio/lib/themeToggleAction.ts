@@ -7,7 +7,7 @@
  * DiscoFlagController owns dark-on-active. Disco exit does not touch
  * the underlying light/dark theme.
  */
-import { getSoundsMutedSync, setDiscoActiveImperative, unlockSticker } from '@/hooks/useStickers';
+import { setDiscoActiveImperative, unlockSticker } from '@/hooks/useStickers';
 import { soundManager } from '@/lib/soundManager';
 
 export interface ThemeToggleParams {
@@ -15,7 +15,7 @@ export interface ThemeToggleParams {
   discoActive: boolean;
   /** Whether the resolved theme currently evaluates to dark. */
   isDark: boolean;
-  /** `next-themes` setTheme — we accept the `'dark' | 'light'` union so callers don't need to cast. */
+  /** `next-themes` setTheme accepting the `'dark' | 'light'` union. */
   setTheme: (theme: 'dark' | 'light') => void;
 }
 
@@ -27,15 +27,41 @@ export interface ThemeSelectionParams {
   setTheme: (theme: ThemeSelection) => void;
 }
 
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => unknown;
+};
+
+function applyThemeWithTransition(apply: () => void): void {
+  if (typeof document === 'undefined') {
+    apply();
+    return;
+  }
+  const doc = document as ViewTransitionDocument;
+  const reducedMotion =
+    doc.documentElement?.hasAttribute('data-reduced-motion') === true ||
+    (typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  if (!reducedMotion && typeof doc.startViewTransition === 'function') {
+    try {
+      doc.startViewTransition(apply);
+      return;
+    } catch {
+      /* fall back to direct application */
+    }
+  }
+  apply();
+}
+
 /**
  * Shared disco enter/exit. On active in the browser, best-effort prewarm
  * DiscoMediaLayer then set the store flag. On inactive, just clear the flag.
- * DiscoFlagController still owns dark-on-active and the deferred fetch fallback.
  */
 export function runDiscoMode(active: boolean): void {
   if (active && typeof window !== 'undefined') {
     void import('@/components/DiscoMediaLayer').catch(() => {
-      /* DiscoFlagController retries lazily — best-effort */
+      /* DiscoFlagController retries lazily */
     });
   }
   setDiscoActiveImperative(active);
@@ -51,22 +77,16 @@ export function runThemeSelection({
 }
 
 /**
- * Fetches the theme-switch samples once someone reaches for a theme control; until then, or while sound is muted,
- * they never download. Idle-scheduled, so opening the first AudioContext never lands inside the tap that opened a menu.
+ * Retained as a harmless no-op for existing callers: theme cues are now instant
+ * 0 KB procedural chords synthesized in Web Audio.
  */
 export function prepareThemeSounds(): void {
-  if (getSoundsMutedSync()) return;
-  const warm = () => {
-    void soundManager.prepareSound('theme-dark');
-    void soundManager.prepareSound('theme-light');
-  };
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 500 });
-  else warm();
+  // No network warmup needed for procedural theme chords.
 }
 
 /**
- * Run the theme-toggle side effect. Pure w.r.t. React — safe to call from
- * any event handler. See module header for the branching.
+ * Run the theme-toggle side effect with a subtle View Transition cross-fade
+ * when supported and motion is not reduced.
  */
 export function runThemeToggle({ discoActive, isDark, setTheme }: ThemeToggleParams): void {
   if (discoActive) {
@@ -74,9 +94,7 @@ export function runThemeToggle({ discoActive, isDark, setTheme }: ThemeTogglePar
     return;
   }
   const goingDark = !isDark;
-  setTheme(goingDark ? 'dark' : 'light');
+  applyThemeWithTransition(() => setTheme(goingDark ? 'dark' : 'light'));
   unlockSticker('theme-flipper');
-  // Without a warm sample this plays the synthesized cue; the samples are ready for the next switch.
   soundManager.play(goingDark ? 'theme-dark' : 'theme-light');
-  prepareThemeSounds();
 }

@@ -47,7 +47,11 @@ export function useFlyout() {
     phaseRef.current = 'releasing';
     tap();
     setMode(preferred);
-    if (preferred === 'pin') await release(shownFastener(slots.current.get(id)));
+    if (preferred === 'pin') {
+      const fastener = shownFastener(slots.current.get(id));
+      if (fastener) soundManager.play('fastener-off');
+      await release(fastener);
+    }
     phaseRef.current = 'opening';
     setOpenId(id);
   }, [preferred, tap]);
@@ -105,7 +109,7 @@ export function useFlyout() {
     const fastener = shownFastener(slot);
     if (fastener?.dataset.off !== undefined) {
       await secure(fastener, note);
-      soundManager.play('terminal-click');
+      soundManager.play('fastener-on');
       tap();
     }
     phaseRef.current = 'idle';

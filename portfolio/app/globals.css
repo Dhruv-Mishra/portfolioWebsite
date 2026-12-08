@@ -538,10 +538,10 @@ html[data-reading-font="clean"] {
   }
 
 
-  /* Navigation tab slide-in animation - CSS instead of JS for faster LCP */
+  /* Navigation tab slide-in animation: CSS instead of JS for faster LCP */
   /* backwards fill: apply from-keyframe during animation-delay so tabs start hidden */
   .animate-nav-tab {
-    animation: navTabIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation: navTabIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .animate-nav-tab-1 {
@@ -558,6 +558,20 @@ html[data-reading-font="clean"] {
 
   .animate-page-sheet {
     animation: pageSheetIn 0.35s ease-out both;
+  }
+
+  .animate-island-reveal {
+    animation: islandReveal 180ms var(--ease-paper) both;
+  }
+
+  @keyframes islandReveal {
+    from {
+      opacity: 0.6;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 
   @keyframes socialLinkIn {
@@ -594,11 +608,11 @@ html[data-reading-font="clean"] {
 
   @keyframes navTabIn {
     from {
-      transform: translateY(-100px);
+      transform: translateY(-90px);
     }
 
     to {
-      transform: translateY(-25px);
+      transform: translateY(var(--tab-y, -25px));
     }
   }
 
@@ -693,22 +707,57 @@ html {
   html { font-size: 125%; }
 }
 
-/* Hide stale route paint during Link pending; keep geometry and show one spinner. */
+/* Top hairline progress bar during slower Link transitions; keeps the current page visible and non-blocking. */
 [data-route-loading-placeholder] {
   display: none;
 }
 
 html[data-route-pending] [data-route-scroll-content] {
-  visibility: hidden;
-  opacity: 0;
-  animation: none;
-  pointer-events: none;
+  opacity: 0.88;
+  transition: opacity var(--dur-quick) var(--ease-standard);
 }
 
 html[data-route-pending] [data-route-loading-placeholder] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+}
+
+.route-loading-bar {
+  position: relative;
+  width: 100%;
+  height: 2.5px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--c-ink) 8%, transparent);
+}
+
+.route-loading-bar__stroke {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 38%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--c-focus) 72%, var(--c-ink)) 48%,
+    var(--c-focus) 78%,
+    transparent 100%
+  );
+  animation: route-hairline-glide 1.05s cubic-bezier(0.32, 0.08, 0.24, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes route-hairline-glide {
+  0% {
+    transform: translate3d(-110%, 0, 0) scaleX(0.75);
+  }
+
+  50% {
+    transform: translate3d(135%, 0, 0) scaleX(1.1);
+  }
+
+  100% {
+    transform: translate3d(320%, 0, 0) scaleX(0.8);
+  }
 }
 
 ::selection {
@@ -1259,6 +1308,7 @@ html:not([data-pref-sketch="on"]) .border-dashed {
   --tilt-ry: 0deg;
   --tilt-gx: 50%;
   --tilt-gy: 50%;
+  --tilt-lift: 0;
 }
 
 [data-tilt-sheen] {
@@ -1311,20 +1361,23 @@ html:not([data-pref-sketch="on"]) .border-dashed {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  [data-hover-tilt] {
+  [data-hover-tilt]:not([data-tilt-3d]) {
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  [data-hover-tilt]:hover {
+  [data-hover-tilt]:not([data-tilt-3d]):hover {
     transform: translateY(var(--hover-tilt-lift, -3px)) rotate(var(--hover-tilt, 0deg)) scale(var(--hover-tilt-scale, 1));
   }
 
-  [data-hover-tilt][data-tilt-3d]:hover {
-    transform: perspective(1100px) translateY(var(--hover-tilt-lift, -3px)) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) rotate(var(--hover-tilt, 0deg)) scale(var(--hover-tilt-scale, 1));
-  }
-
-  [data-tilt-3d][data-tilt-active="1"] {
-    transition: transform 70ms linear;
+  [data-hover-tilt][data-tilt-3d]:is([data-tilt-active="1"], [data-tilt-settling="1"]) {
+    transform:
+      perspective(1100px)
+      translateY(calc(var(--hover-tilt-lift, -3px) * var(--tilt-lift, 0)))
+      rotateX(var(--tilt-rx, 0deg))
+      rotateY(var(--tilt-ry, 0deg))
+      rotate(calc(var(--hover-tilt, 0deg) * var(--tilt-lift, 0)))
+      scale(calc(1 + (var(--hover-tilt-scale, 1) - 1) * var(--tilt-lift, 0)));
+    will-change: transform;
   }
 
   [data-tilt-3d][data-tilt-active="1"] > [data-tilt-sheen],
@@ -1690,7 +1743,9 @@ html[data-reduced-motion] {
     .animate-nav-tab,
     .animate-social-link,
     .animate-page-sheet,
+    .animate-island-reveal,
     .animate-theme-icon,
+    .route-loading-bar__stroke,
     .sketch-tooltip,
     .animate-wall-note-in,
     .animate-listening-bar,
@@ -1716,6 +1771,7 @@ html[data-reduced-motion] {
     .superuser-banner__medal,
     .superuser-banner__card::after,
     [data-sticker-toast],
+    [data-sticker-glance],
     [data-superuser-toast],
     [data-disco-motion],
     [data-disco-bounce],
@@ -1727,6 +1783,7 @@ html[data-reduced-motion] {
   html[data-reduced-motion] :where(.animate-hero-title,
     .animate-social-link,
     .animate-page-sheet,
+    .animate-island-reveal,
     .animate-theme-icon,
     .sketch-tooltip,
     .animate-wall-note-in,
@@ -1793,6 +1850,12 @@ html[data-reduced-motion] {
   html[data-reduced-motion] [data-hover-tilt] { transform: none !important; }
 
   html[data-reduced-motion] [data-tilt-sheen] { display: none !important; }
+
+  html[data-reduced-motion] .route-loading-bar__stroke {
+    width: 100%;
+    opacity: 0.65;
+    transform: none !important;
+  }
 }
 
 /* Master volume range — sketchbook ink track, paper thumb, disco-safe. */

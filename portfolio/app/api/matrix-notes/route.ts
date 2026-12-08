@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error('[matrix-notes] createPendingNoteIssue failed:', err);
       return Response.json(
-        { error: 'The transmission glitched — try again.' },
+        { error: 'The transmission glitched. Try again.' },
         { status: 502 },
       );
     }

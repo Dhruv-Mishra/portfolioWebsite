@@ -16,8 +16,8 @@ const MatrixNotesEntryButton = dynamic(() => import("@/components/matrix/MatrixN
 const EscapeToastListener = dynamic(() => import("@/components/matrix/EscapeToastListener"), { ssr: false });
 const AssetPrefetchController = dynamic(() => import("@/components/AssetPrefetchController"), { ssr: false });
 
-const ROUTE_STABILITY_DELAY_MS = 600;
-const INTER_STAGE_YIELD_MS = 150;
+const ROUTE_STABILITY_DELAY_MS = 180;
+const INTER_STAGE_YIELD_MS = 100;
 const LAST_STAGE = 3;
 const CURSOR_QUERY = `(min-width: ${LAYOUT_TOKENS.mobileBreakpoint}px) and ${FINE_POINTER_QUERY}`;
 

@@ -1,35 +1,49 @@
 'use client';
 
 /**
- * ClickSoundListener — attaches ONE delegated click listener on document
- * and fires the `button-click` sound when the click originated from an
- * element marked `data-clickable` or one of a small allow-list of primary
- * button roles.
+ * ClickSoundListener: attaches one delegated click listener on document and
+ * fires `button-click` when a click originates from an element marked
+ * `data-clickable`.
  *
- * Why delegated? Zero per-component wiring. Adding `data-clickable` to any
- * future button gets the tick for free.
+ * Also handles lightweight first-gesture audio priming (creates/resumes the
+ * shared AudioContext on idle with zero network fetches).
  *
- * This is ALSO the site's global first-gesture warmup hook. The first
- * `pointerdown` / `touchstart` / `keydown` schedules
- * `soundManager.primeOnGesture()` for the next idle moment — that creates the
- * `AudioContext` and kicks off the critical-sound warmup wave once the user
- * shows ANY intent to interact, without holding up the frame that answers the
- * tap. The first click that DOES play a sound typically finds the buffer
- * pre-decoded, eliminating the "sound plays seconds later" latency.
- *
- * Debounce is enforced by the sound manager (80ms). We additionally skip:
- *   - keyboard clicks (Enter / Space) — the terminal already has its own
- *     typewriter sound; we don't want to double-up.
- *   - clicks inside the Terminal container (its submit has its own
- *     terminal-click cue).
- *   - clicks on the SoundToggleButton itself (it plays an ack tick in its
- *     handler already, and its click IS a mute toggle so doubling would
- *     also fire the pre-toggle click).
+ * Skips:
+ *   - keyboard pseudo-clicks (detail === 0)
+ *   - clicks on the SoundToggleButton itself (it plays its own ack)
+ *   - clicks inside the Terminal form row (terminal has its own keycap sound)
+ *   - internal <a href> links that navigate to a different pathname, so
+ *     navigation links play only `page-flip` and never double-fire
+ *     `button-click` + `page-flip`
  */
 
 import { useEffect } from 'react';
 import { soundManager } from '@/lib/soundManager';
 import { getMasterVolumeSync, getSoundsMutedSync } from '@/hooks/useStickers';
+
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
+
+function isInternalPageNavigation(clickable: Element, evt: MouseEvent): boolean {
+  if (evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey || evt.button !== 0) {
+    return false;
+  }
+  const anchor = clickable.closest('a[href]') as HTMLAnchorElement | null;
+  if (!anchor) return false;
+  if (anchor.hasAttribute('download')) return false;
+  const targetAttr = anchor.getAttribute('target');
+  if (targetAttr && targetAttr !== '_self') return false;
+  const rawHref = anchor.getAttribute('href');
+  if (!rawHref || rawHref.startsWith('#')) return false;
+  try {
+    const url = new URL(rawHref, window.location.href);
+    if (url.origin !== window.location.origin) return false;
+    return normalizePathname(url.pathname) !== normalizePathname(window.location.pathname);
+  } catch {
+    return false;
+  }
+}
 
 export default function ClickSoundListener(): null {
   useEffect(() => {
@@ -37,18 +51,13 @@ export default function ClickSoundListener(): null {
     soundManager.setMuted(getSoundsMutedSync());
     soundManager.setMasterVolume(getMasterVolumeSync());
 
-    function shouldFire(target: Element | null): boolean {
+    function shouldFire(target: Element | null, evt: MouseEvent): boolean {
       if (!target) return false;
-      // Find the closest element that either IS clickable or descends from one.
-      // We only accept elements marked data-clickable.
       const clickable = target.closest('[data-clickable]');
       if (!clickable) return false;
-      // Skip our own toggle.
       if (clickable.closest('[data-sound-toggle]')) return false;
-      // Skip anything inside the terminal — terminal has its own sound.
+      if (isInternalPageNavigation(clickable, evt)) return false;
       if (clickable.closest('[aria-label="Terminal Command Input"], form > input, .font-code')) {
-        // Allow normal clickable buttons that happen to be inside code-styled
-        // surfaces; only skip when we're inside the terminal form row.
         const terminalForm = clickable.closest('form');
         if (terminalForm?.querySelector('[aria-label="Terminal Command Input"]')) {
           return false;
@@ -57,12 +66,8 @@ export default function ClickSoundListener(): null {
       return true;
     }
 
-    // First-gesture warmup — ANY user input primes the sound manager so the
-    // critical-sound warmup wave kicks off on intent, not on the first audible
-    // click. It waits for the page to go idle after the tap: opening the first
-    // AudioContext starts the audio device, which can block for tens of
-    // milliseconds on a phone, and play() opens and resumes the context itself
-    // inside the gesture that actually makes a sound. Idempotent.
+    // Ultra-lightweight first-gesture priming: creates/resumes the shared
+    // AudioContext during an idle slice with zero MP3 fetches.
     let warmed = false;
     const prime = (): void => {
       if (warmed) return;
@@ -80,11 +85,9 @@ export default function ClickSoundListener(): null {
     document.addEventListener('keydown', prime, primeOpts);
 
     const handler = (evt: MouseEvent): void => {
-      // Ignore pseudo-clicks fired by keyboard (detail === 0). Keyboard
-      // activations travel through different sound cues.
       if (evt.detail === 0) return;
       const target = evt.target as Element | null;
-      if (!shouldFire(target)) return;
+      if (!shouldFire(target, evt)) return;
       soundManager.play('button-click');
     };
 

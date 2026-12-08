@@ -65,8 +65,8 @@ const MOTIONS: Record<Kind, Motion> = {
       { translate: '0 0', scale: '1.04', rotate: '0deg', offset: 0.88, easing: SWING },
       PIN_HOME,
     ],
-    offMs: 520,
-    onMs: 480,
+    offMs: 340,
+    onMs: 340,
     lead: 0.48,
     press: 0.76,
     parts: {
@@ -84,7 +84,7 @@ const MOTIONS: Record<Kind, Motion> = {
   },
   tape: {
     off: [], on: [],
-    offMs: 380, onMs: 400, lead: .81, press: .87,
+    offMs: 260, onMs: 280, lead: .81, press: .87,
     parts: {
       'tape-tail': travel(tail),
       'tape-track': travel(edge),
@@ -97,8 +97,8 @@ const MOTIONS: Record<Kind, Motion> = {
   clip: {
     off: [{ ...PEG_HOME, easing: SETTLE }, { ...PEG_OPEN, offset: 0.5, easing: SWING }, PEG_LOOSE],
     on: [{ ...PEG_LOOSE, easing: SETTLE }, { ...PEG_OPEN, offset: 0.4, easing: DROP }, { ...PEG_HOME, translate: '0 .1rem', offset: 0.74, easing: SETTLE }, PEG_HOME],
-    offMs: 340,
-    onMs: 380,
+    offMs: 240,
+    onMs: 280,
     lead: 0.5,
     press: 0.74,
   },

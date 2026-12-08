@@ -1,4 +1,4 @@
-/* Lab Notebook / Engineering Notes — route-scoped sketchbook styles. */
+/* Lab Notebook / Engineering Notes: route-scoped sketchbook styles. */
 
 .notes-shell {
   width: 100%;
@@ -12,6 +12,35 @@
   .notes-shell {
     padding: 1rem 2rem 4.5rem;
   }
+}
+
+.note-reading-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.note-reading-progress__bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-focus) 72%, var(--c-heading)),
+    var(--c-focus)
+  );
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+html[data-reduced-motion] .note-reading-progress {
+  display: none;
 }
 
 .notes-header {
@@ -67,23 +96,40 @@
 }
 
 .notes-card {
+  --hover-tilt-lift: -3px;
+  --hover-tilt-scale: 1.006;
   position: relative;
   display: block;
-  background-color: var(--c-sheet);
+  border: 1.5px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
+  border-radius: 0.375rem;
+  padding: 1.5rem 1.35rem 1.35rem;
+  box-shadow: var(--shadow-note);
+  transition:
+    transform var(--dur-quick) var(--ease-paper),
+    box-shadow var(--dur-quick) var(--ease-paper),
+    border-color var(--dur-quick) var(--ease-paper);
+  text-decoration: none;
+  color: var(--c-ink);
+}
+
+.notes-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.notes-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
     transparent calc(1.9rem - 1px),
-    color-mix(in srgb, var(--c-grid) 22%, transparent) calc(1.9rem - 1px),
-    color-mix(in srgb, var(--c-grid) 22%, transparent) 1.9rem
+    color-mix(in srgb, var(--c-ink) 7%, transparent) calc(1.9rem - 1px),
+    color-mix(in srgb, var(--c-ink) 7%, transparent) 1.9rem
   );
-  border: 1.5px solid color-mix(in srgb, var(--c-grid) 55%, transparent);
-  border-radius: 0.375rem;
-  padding: 1.5rem 1.35rem 1.35rem;
-  box-shadow: var(--shadow-note);
-  transition: transform var(--dur-quick) var(--ease-paper), box-shadow var(--dur-quick) var(--ease-paper), border-color var(--dur-quick) var(--ease-paper);
-  text-decoration: none;
-  color: inherit;
 }
 
 @media (min-width: 768px) {
@@ -95,11 +141,13 @@
 .notes-card::before {
   content: "";
   position: absolute;
-  top: -0.55rem;
+  z-index: 2;
+  top: -0.6rem;
   left: 1.75rem;
-  width: 4.5rem;
-  height: 1.1rem;
+  width: 5rem;
+  height: 1.25rem;
   background: var(--tape-color);
+  clip-path: var(--tape-clip);
   transform: rotate(-2deg);
   pointer-events: none;
 }
@@ -115,8 +163,12 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 }
 
 .notes-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--c-ink-muted);
+  border-color: color-mix(in srgb, var(--c-ink) 34%, transparent);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.24);
+}
+
+.notes-card:active {
+  transform: translateY(0) scale(0.992);
 }
 
 .notes-card-eyebrow {
@@ -160,10 +212,10 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   font-family: var(--font-code);
   font-size: var(--t-chip);
   line-height: 1;
-  padding: 0.3rem 0.6rem;
+  padding: 0.32rem 0.65rem;
   border-radius: 9999px;
-  border: 1px dashed color-mix(in srgb, var(--c-grid) 75%, transparent);
-  background: color-mix(in srgb, var(--c-paper) 78%, var(--c-sheet));
+  border: 1px dashed color-mix(in srgb, var(--c-ink) 28%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 5%, var(--material-tint, var(--c-sheet)));
   color: var(--c-ink-muted);
 }
 
@@ -180,20 +232,61 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   text-underline-offset: 0.25em;
 }
 
-/* ── Article View (/notes/[slug]) ── */
+.notes-card-arrow,
+.note-back-arrow,
+.note-related-arrow {
+  transition: transform var(--dur-quick) var(--ease-paper);
+}
+
+.notes-card:hover .notes-card-arrow,
+.note-related-link:hover .note-related-arrow {
+  transform: translateX(3px);
+}
+
+/* Article View (/notes/[slug]) */
+
+.note-sheet-wrap {
+  position: relative;
+}
+
+.note-sheet-tape {
+  position: absolute;
+  z-index: 4;
+  top: -0.875rem;
+  left: 50%;
+  width: var(--c-project-tape-w);
+  height: var(--c-project-tape-h);
+  translate: -50% 0;
+  rotate: -2deg;
+  pointer-events: none;
+}
 
 .note-sheet {
+  --fold: var(--c-corner-fold);
   position: relative;
-  background: var(--c-sheet);
-  border: 1.5px solid color-mix(in srgb, var(--c-grid) 55%, transparent);
-  border-radius: 0.5rem;
-  padding: 1.5rem 1.25rem 2rem;
+  border: 1.5px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
+  border-radius: 0.375rem;
+  padding: 2rem 1.25rem 2.25rem;
   box-shadow: var(--shadow-note);
+  color: var(--c-ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
+}
+
+.note-sheet::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold);
+  height: var(--fold);
+  pointer-events: none;
+  background: var(--note-fold-underside);
+  clip-path: polygon(0 0, 0 100%, 100% 0);
 }
 
 @media (min-width: 768px) {
   .note-sheet {
-    padding: 2.5rem 3rem 3rem;
+    padding: 2.75rem 3rem 3.25rem;
   }
 }
 
@@ -204,7 +297,7 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   font-family: var(--font-hand);
   font-size: 1.05rem;
   color: var(--c-ink-muted);
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.35rem;
   min-height: 44px;
   transition: color var(--dur-micro) var(--ease-standard);
 }
@@ -213,8 +306,12 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   color: var(--c-heading);
 }
 
+.note-back-link:hover .note-back-arrow {
+  transform: translateX(-3px);
+}
+
 .note-article-header {
-  border-bottom: 1.5px dashed color-mix(in srgb, var(--c-grid) 65%, transparent);
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--c-ink) 22%, transparent);
   padding-bottom: 1.5rem;
   margin-bottom: 1.75rem;
 }
@@ -226,6 +323,7 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   line-height: var(--lh-snug);
   font-weight: 700;
   color: var(--c-heading);
+  text-wrap: balance;
 }
 
 @media (min-width: 768px) {
@@ -304,8 +402,8 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   font-size: 0.88em;
   padding: 0.12rem 0.38rem;
   border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--c-ink) 8%, var(--c-paper));
-  border: 1px solid color-mix(in srgb, var(--c-grid) 40%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 8%, var(--material-tint, var(--c-sheet)));
+  border: 1px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
   color: var(--c-heading);
 }
 
@@ -323,14 +421,15 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 .note-code-block {
   margin-block: 1.35rem;
   border-radius: 0.45rem;
-  border: 1.5px dashed color-mix(in srgb, var(--c-grid) 75%, transparent);
-  background: color-mix(in srgb, var(--c-ink) 6%, var(--c-paper));
+  border: 1.5px dashed color-mix(in srgb, var(--c-ink) 26%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 6%, var(--material-tint, var(--c-sheet)));
   overflow-x: auto;
 }
 
 .note-code-lang {
   padding: 0.35rem 0.9rem;
-  border-bottom: 1px dashed color-mix(in srgb, var(--c-grid) 55%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--c-ink) 18%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 4%, transparent);
   font-family: var(--font-code);
   font-size: 0.72rem;
   text-transform: uppercase;
@@ -352,14 +451,14 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   padding: 0.95rem 1.15rem;
   border-left: 3.5px solid var(--c-focus);
   border-radius: 0 0.375rem 0.375rem 0;
-  background: var(--note-paper);
+  background: color-mix(in srgb, var(--c-focus) 8%, var(--material-tint, var(--c-sheet)));
   color: var(--c-ink);
 }
 
 .note-footer {
   margin-top: 2.5rem;
   padding-top: 1.5rem;
-  border-top: 1.5px dashed color-mix(in srgb, var(--c-grid) 65%, transparent);
+  border-top: 1.5px dashed color-mix(in srgb, var(--c-ink) 22%, transparent);
   display: grid;
   gap: 1.25rem;
 }
@@ -372,8 +471,15 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   gap: 0.75rem;
   padding: 0.9rem 1.1rem;
   border-radius: 0.45rem;
-  border: 1.5px dashed color-mix(in srgb, var(--c-grid) 70%, transparent);
-  background: color-mix(in srgb, var(--c-paper) 75%, var(--c-sheet));
+  border: 1.5px dashed color-mix(in srgb, var(--c-ink) 24%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 4%, var(--material-tint, var(--c-sheet)));
+}
+
+.note-related-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
 }
 
 .note-pager {
@@ -390,26 +496,38 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 .note-pager-card {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.85rem 1rem;
+  gap: 0.25rem;
+  padding: 0.9rem 1.05rem;
   border-radius: 0.45rem;
-  border: 1.5px solid color-mix(in srgb, var(--c-grid) 55%, transparent);
-  background: var(--c-paper);
+  border: 1.5px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+  background: color-mix(in srgb, var(--c-ink) 3%, var(--material-tint, var(--c-sheet)));
   text-decoration: none;
-  color: inherit;
-  transition: border-color var(--dur-micro) var(--ease-standard), transform var(--dur-micro) var(--ease-standard);
+  color: var(--c-ink);
+  transition:
+    border-color var(--dur-quick) var(--ease-paper),
+    transform var(--dur-quick) var(--ease-paper),
+    box-shadow var(--dur-quick) var(--ease-paper);
 }
 
 .note-pager-card:hover {
-  border-color: var(--c-ink-muted);
+  border-color: color-mix(in srgb, var(--c-ink) 36%, transparent);
   transform: translateY(-2px);
+  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.22);
+}
+
+.note-pager-card:active {
+  transform: translateY(0) scale(0.99);
 }
 
 .note-pager-card--next {
   text-align: right;
+  align-items: flex-end;
 }
 
 .note-pager-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-family: var(--font-code);
   font-size: 0.72rem;
   color: var(--c-ink-muted);
@@ -421,4 +539,12 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   line-height: 1.25;
   font-weight: 700;
   color: var(--c-heading);
+}
+
+html[data-reduced-motion] :is(.notes-card, .note-pager-card, .notes-card-arrow, .note-back-arrow, .note-related-arrow) {
+  transition: none;
+}
+
+html[data-reduced-motion] :is(.notes-card:active, .note-pager-card:hover, .note-pager-card:active) {
+  transform: none;
 }

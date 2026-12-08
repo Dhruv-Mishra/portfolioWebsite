@@ -29,7 +29,7 @@ type MockNode = {
   loop?: boolean;
   onended?: (evt?: Event) => void;
   frequency?: { value: number; setValueAtTime: ReturnType<typeof vi.fn>; exponentialRampToValueAtTime: ReturnType<typeof vi.fn> };
-  gain?: { value: number; setValueAtTime: ReturnType<typeof vi.fn>; exponentialRampToValueAtTime: ReturnType<typeof vi.fn>; cancelScheduledValues: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn> };
+  gain?: { value: number; setValueAtTime: ReturnType<typeof vi.fn>; exponentialRampToValueAtTime: ReturnType<typeof vi.fn>; cancelScheduledValues: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn>; setTargetAtTime: ReturnType<typeof vi.fn> };
   detune?: { value: number };
   Q?: { value: number };
 };
@@ -73,6 +73,7 @@ function makeGainParam(): MockNode['gain'] {
     exponentialRampToValueAtTime: vi.fn(),
     cancelScheduledValues: vi.fn(),
     linearRampToValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
   };
 }
 
@@ -333,14 +334,18 @@ describe('soundManager — setMuted ramps master gain', () => {
     expect(mockCtx!.state).toBe('running');
   });
 
-  it('initial master gain is masterVolume × siteSfxVolume', async () => {
+  it('initial master gain applies perceptual volume curve to masterVolume * siteSfxVolume', async () => {
     const stickers = await import('@/hooks/useStickers');
     vi.spyOn(stickers, 'getMasterVolumeSync').mockReturnValue(0.5);
     vi.spyOn(stickers, 'getAudioCategoryVolumeSync').mockReturnValue(0.4);
     const { soundManager } = await loadSoundManager();
+    const { perceptualGain } = await import('@/lib/audioEngine');
     soundManager.play('page-flip');
     const master = mockCtx!._nodes.find((n) => n.kind === 'gain')!;
-    expect(master.gain?.value).toBeCloseTo(0.2);
+    expect(master.gain?.value).toBeCloseTo(perceptualGain(0.5 * 0.4));
+    expect(perceptualGain(0)).toBe(0);
+    expect(perceptualGain(0.5)).toBeCloseTo(0.25);
+    expect(perceptualGain(1)).toBe(1);
   });
 });
 
@@ -349,7 +354,7 @@ describe('soundManager — every renderer runs without throwing', () => {
     'page-flip', 'chat-send', 'chat-receive', 'terminal-click',
     'sticker-ding', 'superuser-fanfare', 'theme-dark', 'theme-light',
     'button-click', 'feedback-sent', 'guestbook-submit', 'modal-open',
-    'modal-close', 'disco-start',
+    'modal-close', 'fastener-off', 'fastener-on', 'disco-start', 'matrix',
   ];
 
   it.each(ALL)('play("%s") dispatches and never throws', async (id) => {
@@ -729,30 +734,27 @@ describe('soundManager — warmup waves', () => {
       });
   }
 
-  it('critical wave kicks off on first play and fetches the navigation cue, not the theme samples', async () => {
+  it('UI sounds are 0 KB procedural cues and trigger zero MP3 fetches on play or primeOnGesture', async () => {
     const { fetched } = installFetchSpy();
     const { soundManager } = await loadSoundManager();
-    // First gesture — kicks off the AudioContext + critical warmup.
+    soundManager.primeOnGesture();
     soundManager.play('page-flip');
+    soundManager.play('theme-dark');
+    soundManager.play('theme-light');
+    soundManager.play('button-click');
+    soundManager.play('fastener-off');
+    soundManager.play('fastener-on');
     patchDecodeAudioData();
-    // Yield microtasks so the warmup fetches enqueue.
-    await new Promise<void>((r) => setTimeout(r, 0));
-    await new Promise<void>((r) => setTimeout(r, 0));
-    expect(fetched).toContain('/sounds/page-flip.mp3');
-    // Theme samples wait for someone to reach for a theme control (prepareThemeSounds).
-    expect(fetched).not.toContain('/sounds/theme-dark.mp3');
-    expect(fetched).not.toContain('/sounds/theme-light.mp3');
+    await new Promise<void>((r) => setTimeout(r, 20));
+    expect(fetched).toEqual([]);
   });
 
   it('superuser wave does NOT fire before warmupSuperuserSounds() is called', async () => {
     const { fetched } = installFetchSpy();
     const { soundManager } = await loadSoundManager();
     soundManager.play('page-flip');
-    // Settle microtasks — critical + second waves will fire, but NOT superuser.
     await new Promise<void>((r) => setTimeout(r, 50));
-    expect(fetched.some((u) => u.includes('/sounds/disco-start.mp3'))).toBe(false);
-    expect(fetched.some((u) => u.includes('/sounds/disco-loop.mp3'))).toBe(false);
-    expect(fetched.some((u) => u.includes('/sounds/matrix.mp3'))).toBe(false);
+    expect(fetched).toEqual([]);
   });
 
   it('warmupSuperuserSounds() fetches every disco asset and matrix', async () => {
@@ -778,7 +780,6 @@ describe('soundManager — warmup waves', () => {
     soundManager.warmupSuperuserSounds();
     soundManager.warmupSuperuserSounds();
     await new Promise<void>((r) => setTimeout(r, 50));
-    // matrix.mp3 should have been fetched exactly once.
     const matrixFetches = fetched.filter((u) => u === '/sounds/matrix.mp3').length;
     expect(matrixFetches).toBe(1);
   });
@@ -786,22 +787,20 @@ describe('soundManager — warmup waves', () => {
   it('warmupSuperuserSounds() called before first gesture is deferred until ensure()', async () => {
     const { fetched } = installFetchSpy();
     const { soundManager } = await loadSoundManager();
-    // No gesture yet — nothing should fetch.
     soundManager.warmupSuperuserSounds();
     await new Promise<void>((r) => setTimeout(r, 10));
     expect(fetched.some((u) => u.includes('/sounds/matrix.mp3'))).toBe(false);
-    // Now fire a gesture — the deferred superuser wave picks up.
     soundManager.play('page-flip');
     await new Promise<void>((r) => setTimeout(r, 50));
     expect(fetched).toContain('/sounds/matrix.mp3');
   });
 
-  it('__debug reports criticalWaveStarted after first play', async () => {
+  it('__debug reports initialized after first play', async () => {
     installFetchSpy();
     const { soundManager } = await loadSoundManager();
-    expect(soundManager.__debug.criticalWaveStarted).toBe(false);
+    expect(soundManager.__debug.initialized).toBe(false);
     soundManager.play('page-flip');
-    expect(soundManager.__debug.criticalWaveStarted).toBe(true);
+    expect(soundManager.__debug.initialized).toBe(true);
   });
 
   it('__debug reports superuserWaveScheduled only after warmupSuperuserSounds', async () => {
@@ -819,7 +818,6 @@ describe('soundManager — warmup waves', () => {
     expect(ctxCreationCount).toBe(0);
     soundManager.primeOnGesture();
     expect(ctxCreationCount).toBe(1);
-    // Calling again is a no-op.
     soundManager.primeOnGesture();
     expect(ctxCreationCount).toBe(1);
   });
@@ -854,5 +852,84 @@ describe('soundManager — matrix loop', () => {
     soundManager.startLoop('matrix');
     soundManager.stopLoop('matrix');
     expect(soundManager.isLoopPlaying('matrix')).toBe(false);
+  });
+});
+
+describe('audioEngine: master chain and idle suspension', () => {
+  it('wires protective DynamicsCompressorNode and studio room ConvolverNode when supported', async () => {
+    const compressorNode = {
+      threshold: { value: 0 },
+      knee: { value: 0 },
+      ratio: { value: 1 },
+      attack: { value: 0 },
+      release: { value: 0 },
+      connect: vi.fn(),
+    };
+    const convolverNode = {
+      buffer: null as AudioBuffer | null,
+      connect: vi.fn(),
+    };
+    const suspend = vi.fn(async () => {});
+    const BaseCtor = globalThis.AudioContext;
+    class RichAudioContext extends BaseCtor {
+      createDynamicsCompressor = vi.fn(() => compressorNode as unknown as DynamicsCompressorNode);
+      createConvolver = vi.fn(() => convolverNode as unknown as ConvolverNode);
+      suspend = suspend;
+    }
+    vi.stubGlobal('AudioContext', RichAudioContext);
+    (globalThis.window as unknown as Record<string, unknown>).AudioContext = RichAudioContext;
+
+    const { ensureAudioEngine, humanize, resetAudioEngine, ROOM_SEND_GAIN } = await import('@/lib/audioEngine');
+    const eng = ensureAudioEngine();
+    expect(eng).not.toBeNull();
+    expect(eng!.output).toBe(compressorNode);
+    expect(compressorNode.threshold.value).toBe(-14);
+    expect(compressorNode.knee.value).toBe(18);
+    expect(compressorNode.ratio.value).toBe(6);
+    expect(compressorNode.attack.value).toBe(0.003);
+    expect(compressorNode.release.value).toBe(0.08);
+    expect(convolverNode.buffer).not.toBeNull();
+    expect(eng!.roomSend?.gain.value).toBeCloseTo(ROOM_SEND_GAIN);
+
+    const sample = humanize(1000, 0.025);
+    expect(sample).toBeGreaterThanOrEqual(975);
+    expect(sample).toBeLessThanOrEqual(1025);
+
+    resetAudioEngine();
+  });
+
+  it('suspends AudioContext automatically after idle timeout when no loop is active', async () => {
+    vi.useFakeTimers();
+    try {
+      const suspend = vi.fn(async () => {});
+      const BaseCtor = globalThis.AudioContext;
+      class SuspendableContext extends BaseCtor {
+        suspend = suspend;
+      }
+      vi.stubGlobal('AudioContext', SuspendableContext);
+      (globalThis.window as unknown as Record<string, unknown>).AudioContext = SuspendableContext;
+
+      const { soundManager, __test } = await loadSoundManager();
+      soundManager.play('button-click');
+      expect(suspend).not.toHaveBeenCalled();
+
+      // Advance past cue tail + 1500ms idle suspend window.
+      vi.advanceTimersByTime(3000);
+      expect(suspend).toHaveBeenCalledTimes(1);
+
+      // Starting a loop cancels idle suspension while the loop runs.
+      suspend.mockClear();
+      __test.seedBuffer('disco-loop', mockCtx!.createBuffer(2, 44100, 44100));
+      soundManager.startLoop('disco-loop');
+      vi.advanceTimersByTime(10_000);
+      expect(suspend).not.toHaveBeenCalled();
+
+      soundManager.stopLoop('disco-loop');
+      vi.advanceTimersByTime(3000);
+      expect(suspend).toHaveBeenCalledTimes(1);
+      soundManager.__reset();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

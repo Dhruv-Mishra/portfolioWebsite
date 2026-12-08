@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: ProjectCaseStudyPageProps): P
       url: `/projects/${slug}/opengraph-image`,
       width: 1200,
       height: 630,
-      alt: `${project.name} — ${project.summary}`,
+      alt: `${project.name}: ${project.summary}`,
     },
   });
 }

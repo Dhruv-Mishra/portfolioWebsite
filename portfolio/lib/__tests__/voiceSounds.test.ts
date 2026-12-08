@@ -10,6 +10,9 @@ const prefs = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useStickers', () => ({
   getEffectiveAudioCategoryVolumeSync: () => prefs.volume,
+  getAudioCategoryVolumeSync: () => prefs.volume,
+  getMasterVolumeSync: () => 1,
+  setMasterVolumeImperative: (value: number) => value,
   getDiscoActiveSync: () => prefs.disco,
   subscribeAudioCategoryVolume: (_category: string, listener: (volume: number) => void) => {
     prefs.volumeListeners.add(listener);
@@ -196,9 +199,10 @@ describe('voiceSounds', () => {
     sounds.playVoiceConnect();
     sounds.playVoiceAction();
     const ctx = contexts[0]!;
-    expect(ctx.feeding).toEqual(['convolver', 'gain', 'gain']);
+    expect(ctx.nodes.some(node => node.kind === 'convolver' && node.outputs.has(ctx.destination))).toBe(true);
+    expect(ctx.feeding).toEqual(['gain', 'gain']);
     ctx.advance(10);
-    expect(ctx.feeding).toEqual(['convolver']);
+    expect(ctx.feeding).toEqual([]);
   });
 
   it('fades a still-ringing chime out instead of stacking a second one on it', () => {
@@ -267,13 +271,13 @@ describe('voiceSounds', () => {
     const end = ctx.currentTime + T.ambient.fadeOutSec;
     expect(level.gain.at(ctx.currentTime)).toBeGreaterThan(0);
     expect(level.gain.at(end)).toBe(0);
-    const sources = ctx.nodes.filter(node => node.startAt !== null);
+    const sources = ctx.nodes.filter(node => node.kind === 'oscillator' || node.loop);
     expect(sources.every(source => source.stopAt! > end)).toBe(true);
 
     vi.advanceTimersByTime(T.ambient.duckHoldMs);
     expect(level.gain.at(end)).toBe(0);
     ctx.advance(1);
-    expect(ctx.feeding).toEqual(['convolver']);
+    expect(ctx.feeding).toEqual([]);
     expect(ctx.suspend).not.toHaveBeenCalled();
     vi.advanceTimersByTime(T.idleSuspendMs + 1000);
     expect(ctx.suspend).toHaveBeenCalledOnce();
@@ -281,6 +285,13 @@ describe('voiceSounds', () => {
     ctx.resume.mockClear();
     sounds.playVoiceAction();
     expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
+  it('shares a single AudioContext with soundManager', async () => {
+    const { soundManager } = await import('@/lib/soundManager');
+    sounds.playVoiceConnect();
+    expect(soundManager.play('button-click')).toBe(true);
+    expect(contexts).toHaveLength(1);
   });
 
   it('starts a fresh, unducked bed when a call restarts during the fade-out', () => {

@@ -16,6 +16,7 @@ import { Z_INDEX } from '@/lib/designTokens';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, FLIGHT, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
+import { soundManager } from '@/lib/soundManager';
 import { SITE } from '@/lib/links';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
 import {
@@ -104,7 +105,10 @@ function useCardFlight(slug: string) {
     const done = () => {
       if (card) {
         delete card.dataset.away;
-        void secure(shownFastener(card), card);
+        const fastener = shownFastener(card);
+        if (fastener?.dataset.off !== undefined) {
+          void secure(fastener, card).then(() => soundManager.play('fastener-on'));
+        }
       }
       safeToRemove?.();
     };

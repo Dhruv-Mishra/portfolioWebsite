@@ -9,6 +9,7 @@ import { isProjectSlug, type ProjectSlug } from '@/lib/projectSlugs';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useSitePrefs } from '@/hooks/useSitePrefs';
 import { unlockSticker } from '@/hooks/useStickers';
+import { soundManager } from '@/lib/soundManager';
 import { appendUserAction } from '@/lib/userActionJournal';
 import {
   CLOSE_PROJECT_EVENT,
@@ -110,6 +111,7 @@ function ProjectRoute() {
     if (peelingRef.current) return;
     peelingRef.current = true;
     const opensBefore = opensRef.current;
+    soundManager.play('fastener-off');
     void release(tape).then(() => {
       peelingRef.current = false;
       // Left the page, or voice opened another project mid-peel: put the tape back instead of opening this one.

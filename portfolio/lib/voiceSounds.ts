@@ -4,31 +4,41 @@ import {
   subscribeAudioCategoryVolume,
   subscribeDiscoActive,
 } from '@/hooks/useStickers';
+import {
+  type AudioEngine,
+  ROOM_SECONDS,
+  ensureAudioEngine,
+  fadeOutParam,
+  glideParam,
+  holdAudioActive,
+  releaseAudioActive,
+  resetAudioEngine,
+  scheduleIdleSuspend,
+} from '@/lib/audioEngine';
 import { VOICE_SOUND_TOKENS as T } from '@/lib/designTokens';
 
 /**
- * Voice-call cues synthesized with Web Audio: a rising chime on connect, a falling chime on
- * hang-up, a soft tick when the agent acts, and a breathing room tone that ducks under speech
- * and yields to disco. Every sound starts and ends on an envelope, so nothing clicks.
+ * Voice-call cues synthesized with Web Audio on the shared AudioEngine: a rising chime
+ * on connect, a falling chime on hang-up, a soft tick when the agent acts, and a
+ * breathing room tone that ducks under speech and yields to disco.
  */
 
 /** Tones stop this many time constants into their decay (about -78 dB), far below audibility. */
 const TAIL_TAUS = 9;
+const VOICE_BED_HOLD_KEY = 'voice-ambient';
 
 interface Bed {
   level: GainNode;
   sources: AudioScheduledSourceNode[];
 }
 
-interface Engine {
-  ctx: AudioContext;
+interface VoiceChannel {
+  engine: AudioEngine;
   out: GainNode;
-  send: GainNode;
+  wetOut: GainNode | null;
   noise: AudioBuffer | null;
   bed: Bed | null;
   chime: GainNode | null;
-  /** Audio time after which nothing scheduled is still audible. */
-  quietAt: number;
   unsubscribe: () => void;
 }
 
@@ -37,108 +47,54 @@ interface Voice {
   end: number;
 }
 
-let engine: Engine | null = null;
+let channel: VoiceChannel | null = null;
 let ducked = false;
 let duckTimer: ReturnType<typeof setTimeout> | null = null;
-let suspendTimer: ReturnType<typeof setTimeout> | null = null;
 let lastActionAt = -Infinity;
 
 function clampVolume(volume: number): number {
   return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0;
 }
 
-/** Start a new automation segment from wherever the param is now, so a change never steps. */
-function hold(param: AudioParam, at: number): void {
-  param.cancelScheduledValues(at);
-  param.setValueAtTime(param.value, at);
-}
+function ensureChannel(): VoiceChannel | null {
+  const engine = ensureAudioEngine();
+  if (!engine) return null;
+  if (channel && channel.engine === engine) return channel;
 
-function glide(param: AudioParam, value: number, at: number, tau: number): void {
-  hold(param, at);
-  param.setTargetAtTime(value, at, tau);
-}
-
-function fadeOut(param: AudioParam, at: number, seconds: number): void {
-  hold(param, at);
-  param.linearRampToValueAtTime(0, at + seconds);
-}
-
-/** Exponentially decaying, darkened stereo noise: a small room for the cues to ring into. */
-function roomImpulse(ctx: BaseAudioContext): AudioBuffer {
-  const length = Math.round(ctx.sampleRate * T.room.seconds);
-  const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
-  for (let channel = 0; channel < 2; channel++) {
-    const data = impulse.getChannelData(channel);
-    let dark = 0;
-    for (let i = 0; i < length; i++) {
-      dark += (Math.random() * 2 - 1 - dark) * T.room.damping;
-      const taper = Math.min(1, (length - i) / (length * 0.1));
-      data[i] = dark * taper * Math.exp(-i / (ctx.sampleRate * T.room.decayTau));
-    }
-  }
-  return impulse;
-}
-
-function createEngine(): Engine | null {
-  if (typeof window === 'undefined') return null;
-  const Ctor = window.AudioContext
-    ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  let ctx: AudioContext;
-  try {
-    ctx = new Ctor();
-  } catch {
-    return null;
-  }
+  channel?.unsubscribe();
+  const { ctx } = engine;
+  const initialVolume = clampVolume(getEffectiveAudioCategoryVolumeSync('voiceAgent'));
   const out = ctx.createGain();
-  out.gain.value = clampVolume(getEffectiveAudioCategoryVolumeSync('voiceAgent'));
-  out.connect(ctx.destination);
-  const send = ctx.createGain();
-  send.gain.value = T.room.send;
-  const room = ctx.createConvolver();
-  room.buffer = roomImpulse(ctx);
-  send.connect(room).connect(out);
+  out.gain.value = initialVolume;
+  out.connect(engine.output);
+
+  let wetOut: GainNode | null = null;
+  if (engine.roomSend) {
+    wetOut = ctx.createGain();
+    wetOut.gain.value = initialVolume;
+    wetOut.connect(engine.roomSend);
+  }
+
   const offVolume = subscribeAudioCategoryVolume('voiceAgent', (volume) => {
-    glide(out.gain, clampVolume(volume), ctx.currentTime, T.volumeTau);
+    const next = clampVolume(volume);
+    glideParam(out.gain, next, ctx.currentTime, T.volumeTau);
+    if (wetOut) glideParam(wetOut.gain, next, ctx.currentTime, T.volumeTau);
   });
   const offDisco = subscribeDiscoActive(() => setBedLevel(T.ambient.fadeInTau));
-  return {
-    ctx,
+
+  channel = {
+    engine,
     out,
-    send,
+    wetOut,
     noise: null,
     bed: null,
     chime: null,
-    quietAt: 0,
     unsubscribe: () => {
       offVolume();
       offDisco();
     },
   };
-}
-
-function ensureEngine(): Engine | null {
-  engine ??= createEngine();
-  if (!engine) return null;
-  if (suspendTimer) {
-    clearTimeout(suspendTimer);
-    suspendTimer = null;
-  }
-  // Also undoes a suspend that is still in flight; the first call runs inside the user's click.
-  void engine.ctx.resume().catch(() => {});
-  return engine;
-}
-
-/** Suspend the audio thread once every scheduled tail has died away, so an idle page costs no battery. */
-function settle(e: Engine, until: number): void {
-  e.quietAt = Math.max(e.quietAt, until);
-  if (e.bed) return;
-  if (suspendTimer) clearTimeout(suspendTimer);
-  const waitMs = Math.max(0, e.quietAt - e.ctx.currentTime) * 1000 + T.idleSuspendMs;
-  suspendTimer = setTimeout(() => {
-    suspendTimer = null;
-    if (engine === e && !e.bed) void e.ctx.suspend().catch(() => {});
-  }, waitMs);
+  return channel;
 }
 
 /** One sine voice: linear attack from silence, exponential decay, stopped once inaudible. */
@@ -164,23 +120,24 @@ function tone(
   return { osc, end };
 }
 
-/** Play voices on a fresh bus (dry plus room send) that disconnects itself after the last voice. */
-function playCue(e: Engine, voices: (bus: GainNode, at: number) => Voice[]): GainNode {
-  const bus = e.ctx.createGain();
-  bus.connect(e.out);
-  bus.connect(e.send);
-  const last = voices(bus, e.ctx.currentTime + T.leadSec).reduce((a, b) => (b.end > a.end ? b : a));
+/** Play voices on a fresh bus (dry plus shared studio room send) that disconnects after the last voice. */
+function playCue(ch: VoiceChannel, voices: (bus: GainNode, at: number) => Voice[]): GainNode {
+  const { ctx } = ch.engine;
+  const bus = ctx.createGain();
+  bus.connect(ch.out);
+  if (ch.wetOut) bus.connect(ch.wetOut);
+  const last = voices(bus, ctx.currentTime + T.leadSec).reduce((a, b) => (b.end > a.end ? b : a));
   last.osc.onended = () => bus.disconnect();
-  settle(e, last.end + T.room.seconds);
+  scheduleIdleSuspend(last.end + ROOM_SECONDS);
   return bus;
 }
 
 function playChime(notes: readonly number[]): void {
-  const e = ensureEngine();
-  if (!e) return;
-  const { ctx } = e;
-  if (e.chime) fadeOut(e.chime.gain, ctx.currentTime, T.chime.stealSec);
-  e.chime = playCue(e, (bus, at) => notes.flatMap((hz, index) => T.chime.partials.map(([ratio, gain, tau]) => (
+  const ch = ensureChannel();
+  if (!ch) return;
+  const { ctx } = ch.engine;
+  if (ch.chime) fadeOutParam(ch.chime.gain, ctx.currentTime, T.chime.stealSec);
+  ch.chime = playCue(ch, (bus, at) => notes.flatMap((hz, index) => T.chime.partials.map(([ratio, gain, tau]) => (
     tone(ctx, bus, hz * ratio, at + index * T.chime.noteGapSec, T.chime.peak * gain, T.chime.attackSec, tau)
   ))));
 }
@@ -190,15 +147,17 @@ function bedTarget(): number {
 }
 
 function setBedLevel(tau: number): void {
-  if (engine?.bed) glide(engine.bed.level.gain, bedTarget(), engine.ctx.currentTime, tau);
+  if (channel?.bed) {
+    glideParam(channel.bed.level.gain, bedTarget(), channel.engine.ctx.currentTime, tau);
+  }
 }
 
 /** Band-limited noise that breathes slowly: a seamless, barely-there room tone. */
-function startBed(e: Engine): Bed {
-  const { ctx } = e;
-  if (!e.noise) {
-    e.noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * T.ambient.loopSec), ctx.sampleRate);
-    const data = e.noise.getChannelData(0);
+function startBed(ch: VoiceChannel): Bed {
+  const { ctx } = ch.engine;
+  if (!ch.noise) {
+    ch.noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * T.ambient.loopSec), ctx.sampleRate);
+    const data = ch.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
   const highpass = ctx.createBiquadFilter();
@@ -215,11 +174,11 @@ function startBed(e: Engine): Bed {
   lfo.connect(depth).connect(breath.gain);
   const level = ctx.createGain();
   level.gain.value = 0;
-  highpass.connect(lowpass).connect(breath).connect(level).connect(e.out);
+  highpass.connect(lowpass).connect(breath).connect(level).connect(ch.out);
   const sources: AudioScheduledSourceNode[] = [lfo];
   for (const rate of [1, T.ambient.driftRate]) {
     const noise = ctx.createBufferSource();
-    noise.buffer = e.noise;
+    noise.buffer = ch.noise;
     noise.loop = true;
     noise.playbackRate.value = rate;
     noise.connect(highpass);
@@ -229,7 +188,7 @@ function startBed(e: Engine): Bed {
   return { level, sources };
 }
 
-/** Connect chime. Call it from the user's click: it also creates and unlocks the audio context. */
+/** Connect chime. Call it from the user's click: it also creates and unlocks the shared audio context. */
 export function playVoiceConnect(): void {
   playChime(T.chime.connect);
 }
@@ -241,11 +200,11 @@ export function playVoiceHangup(): void {
 export function playVoiceAction(): void {
   const now = performance.now();
   if (now - lastActionAt < T.action.minIntervalMs) return;
-  const e = ensureEngine();
-  if (!e) return;
+  const ch = ensureChannel();
+  if (!ch) return;
   lastActionAt = now;
-  const { ctx } = e;
-  playCue(e, (bus, at) => {
+  const { ctx } = ch.engine;
+  playCue(ch, (bus, at) => {
     const voice = tone(ctx, bus, T.action.fromHz, at, T.action.peak, T.action.attackSec, T.action.tau);
     voice.osc.frequency.setValueAtTime(T.action.fromHz, at);
     voice.osc.frequency.exponentialRampToValueAtTime(T.action.toHz, at + T.action.glideSec);
@@ -255,10 +214,11 @@ export function playVoiceAction(): void {
 
 /** Fade the room tone in for a call; a no-op while it is already playing. */
 export function startVoiceAmbient(): void {
-  const e = ensureEngine();
-  if (!e || e.bed) return;
-  e.bed = startBed(e);
-  glide(e.bed.level.gain, bedTarget(), e.ctx.currentTime + T.ambient.delaySec, T.ambient.fadeInTau);
+  const ch = ensureChannel();
+  if (!ch || ch.bed) return;
+  holdAudioActive(VOICE_BED_HOLD_KEY);
+  ch.bed = startBed(ch);
+  glideParam(ch.bed.level.gain, bedTarget(), ch.engine.ctx.currentTime + T.ambient.delaySec, T.ambient.fadeInTau);
 }
 
 export function duckVoiceAmbient(shouldDuck: boolean): void {
@@ -284,23 +244,22 @@ export function stopVoiceSounds(): void {
   if (duckTimer) clearTimeout(duckTimer);
   duckTimer = null;
   lastActionAt = -Infinity;
-  const e = engine;
-  const bed = e?.bed;
-  if (!e || !bed) return;
-  e.bed = null;
-  const now = e.ctx.currentTime;
-  fadeOut(bed.level.gain, now, T.ambient.fadeOutSec);
+  const ch = channel;
+  const bed = ch?.bed;
+  if (!ch || !bed) return;
+  ch.bed = null;
+  const now = ch.engine.ctx.currentTime;
+  fadeOutParam(bed.level.gain, now, T.ambient.fadeOutSec);
   for (const source of bed.sources) {
     source.onended = () => bed.level.disconnect();
     source.stop(now + T.ambient.fadeOutSec + T.leadSec);
   }
-  settle(e, now + T.ambient.fadeOutSec);
+  releaseAudioActive(VOICE_BED_HOLD_KEY, now + T.ambient.fadeOutSec);
 }
 
 export function resetVoiceSoundsForTests(): void {
   stopVoiceSounds();
-  if (suspendTimer) clearTimeout(suspendTimer);
-  suspendTimer = null;
-  engine?.unsubscribe();
-  engine = null;
+  channel?.unsubscribe();
+  channel = null;
+  resetAudioEngine();
 }

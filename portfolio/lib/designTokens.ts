@@ -118,55 +118,10 @@ export const FONT_STACKS = {
   mono: '"Fira Code", Menlo, monospace',
 } as const;
 
-/** Animation timing tokens — used in WAAPI, CSS transitions, and setTimeout calls */
+/** Animation timing tokens used by Presence exit timers */
 export const ANIMATION_TOKENS = {
   duration: {
-    instant: 0.1,
-    fast: 0.15,
     normal: 0.2,
-    moderate: 0.3,
-    slow: 0.5,
-    slower: 1.2,
-  },
-  delay: {
-    none: 0,
-    short: 0.07,
-    stagger: 0.1,
-    medium: 0.3,
-    long: 0.5,
-  },
-  spring: {
-    snappy: { stiffness: 400, damping: 25 },
-    default: { stiffness: 300, damping: 20 },
-    gentle: { stiffness: 300, damping: 30 },
-    bouncy: { stiffness: 400, damping: 15 },
-  },
-  easing: {
-    easeOut: 'easeOut' as const,
-    smooth: [0.25, 0.1, 0.25, 1] as const,
-    bounce: [0.34, 1.56, 0.64, 1] as const,
-  },
-} as const;
-
-/** Framer presets for paper surfaces (shared Modal card, shortcuts overlay). Exits are short ease-in tweens so closing never lingers. */
-const PAPER_EXIT = { duration: MOTION.durMs.quick / 1000, ease: MOTION.ease.paperIn } as const;
-
-export const INTERACTION_TOKENS = {
-  entrance: {
-    fadeScaleRotate: {
-      initial: { opacity: 0, scale: 0.85, y: 40, rotate: 2 },
-      animate: { opacity: 1, scale: 1, y: 0, rotate: -1 },
-    },
-    /** Shortcuts Overlay entrance — notebook page pinning down */
-    paperPin: {
-      initial: { opacity: 0, scale: 0.92, y: -30, rotate: 2 },
-      animate: { opacity: 1, scale: 1, y: 0, rotate: -0.8 },
-    },
-  },
-  exit: {
-    fadeScaleRotate: { opacity: 0, scale: 0.96, y: 12, rotate: 1, transition: PAPER_EXIT },
-    /** Shortcuts Overlay exit — page unpin */
-    paperUnpin: { opacity: 0, scale: 0.96, y: -12, rotate: 1, transition: PAPER_EXIT },
   },
 } as const;
 
@@ -428,7 +383,7 @@ export const GUESTBOOK_LIMITS = {
 
 /** Guestbook animation tokens */
 export const GUESTBOOK_ANIMATION = {
-  flyToWall: { y: -200, rotate: 8, scale: 0.85, opacity: 0, duration: 0.7 },
+  flyToWall: { duration: 0.7 },
   toastAutoDismissMs: 3500,
 } as const;
 

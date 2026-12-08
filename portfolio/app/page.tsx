@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { FileText, MessageCircle, PenLine, type LucideIcon } from "lucide-react";
+import { BookOpen, FileText, PenLine, type LucideIcon } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
 import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
 import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
@@ -53,7 +53,7 @@ export default function Home() {
             <NoteFace icon={FileText} label="Resume" tone="card" className="rotate-1" />
             <span className="sr-only"> (PDF, opens in a new tab)</span>
           </a>
-          <NoteLink href="/chat" label="Chat" icon={MessageCircle} tone="yellow" tilt="-rotate-2" />
+          <NoteLink href="/notes" label="Engineering notes" icon={BookOpen} tone="yellow" tilt="-rotate-2" />
           <NoteLink href="/guestbook" label="Sign my sketchbook" icon={PenLine} tone="coral" tilt="rotate-2" />
         </nav>
       </section>

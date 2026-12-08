@@ -17,12 +17,16 @@ vi.mock('@/components/DiscoMediaLayer', () => ({
 }));
 
 import { prepareThemeSounds, runDiscoMode, runThemeSelection, runThemeToggle } from '@/lib/themeToggleAction';
-import { getSoundsMutedSync, setDiscoActiveImperative, unlockSticker } from '@/hooks/useStickers';
+import { setDiscoActiveImperative, unlockSticker } from '@/hooks/useStickers';
 import { soundManager } from '@/lib/soundManager';
 
 describe('runThemeToggle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('when discoActive=true, calls setDiscoActiveImperative(false) and does NOT call setTheme', () => {
@@ -31,16 +35,11 @@ describe('runThemeToggle', () => {
     expect(setDiscoActiveImperative).toHaveBeenCalledTimes(1);
     expect(setDiscoActiveImperative).toHaveBeenCalledWith(false);
     expect(setTheme).not.toHaveBeenCalled();
-    // Unlock sticker + sound manager must NOT fire for the disco-exit path —
-    // exiting disco should be silent; the audio teardown happens inside the
-    // DiscoMediaLayer unmount.
     expect(unlockSticker).not.toHaveBeenCalled();
     expect(soundManager.play).not.toHaveBeenCalled();
   });
 
   it('when discoActive=true and isDark=true, STILL exits disco without cycling theme', () => {
-    // Guards against a regression where a future refactor reads `isDark`
-    // before checking `discoActive` — the disco branch must win regardless.
     const setTheme = vi.fn();
     runThemeToggle({ discoActive: true, isDark: true, setTheme });
     expect(setDiscoActiveImperative).toHaveBeenCalledWith(false);
@@ -54,9 +53,7 @@ describe('runThemeToggle', () => {
     expect(setTheme).toHaveBeenCalledWith('dark');
     expect(unlockSticker).toHaveBeenCalledWith('theme-flipper');
     expect(soundManager.play).toHaveBeenCalledWith('theme-dark');
-    // The samples download only once someone switches theme, ready for the next switch.
-    expect(soundManager.prepareSound).toHaveBeenCalledWith('theme-dark');
-    expect(soundManager.prepareSound).toHaveBeenCalledWith('theme-light');
+    expect(soundManager.prepareSound).not.toHaveBeenCalled();
   });
 
   it('when discoActive=false and isDark=true, flips to light + plays theme-light sfx + emits theme-flipper', () => {
@@ -74,8 +71,31 @@ describe('runThemeToggle', () => {
     expect(setTheme).toHaveBeenCalledTimes(1);
   });
 
-  it('downloads no theme samples while sound is muted', () => {
-    vi.mocked(getSoundsMutedSync).mockReturnValueOnce(true);
+  it('uses document.startViewTransition when available and motion is not reduced', () => {
+    const setTheme = vi.fn();
+    const startViewTransition = vi.fn((cb: () => void) => cb());
+    vi.stubGlobal('document', {
+      documentElement: { hasAttribute: () => false },
+      startViewTransition,
+    });
+    runThemeToggle({ discoActive: false, isDark: false, setTheme });
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(setTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('skips document.startViewTransition when data-reduced-motion is set', () => {
+    const setTheme = vi.fn();
+    const startViewTransition = vi.fn((cb: () => void) => cb());
+    vi.stubGlobal('document', {
+      documentElement: { hasAttribute: (attr: string) => attr === 'data-reduced-motion' },
+      startViewTransition,
+    });
+    runThemeToggle({ discoActive: false, isDark: true, setTheme });
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(setTheme).toHaveBeenCalledWith('light');
+  });
+
+  it('prepareThemeSounds is a harmless no-op', () => {
     prepareThemeSounds();
     expect(soundManager.prepareSound).not.toHaveBeenCalled();
   });

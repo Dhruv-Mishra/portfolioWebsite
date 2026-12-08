@@ -1,7 +1,13 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { RoutePendingMarker } from '@/components/Navigation';
+import { NoteReadingProgress } from '@/components/notes/NoteReadingProgress';
 import { AskAiButton } from '@/components/ui/AskAiButton';
+import { NoteTape } from '@/components/ui/NoteTape';
+import { TAPE_CLIP_PATH } from '@/lib/constants';
 import {
   formatLabNoteDate,
   type LabNoteBlock,
@@ -14,6 +20,8 @@ import '../notes.css';
 
 export const dynamic = 'force-static';
 export const dynamicParams = false;
+
+const PAGE_STYLE = { '--tape-clip': TAPE_CLIP_PATH } as CSSProperties;
 
 interface NotePageProps {
   params: Promise<{ slug: string }>;
@@ -138,84 +146,100 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
     : undefined;
 
   return (
-    <div className="notes-shell">
+    <div className="notes-shell" style={PAGE_STYLE}>
+      <NoteReadingProgress />
       <Link href="/notes" className="note-back-link focus-ring">
-        <span aria-hidden="true">←</span> back to engineering notes
+        <ArrowLeft size={16} aria-hidden="true" className="note-back-arrow" />
+        <span>back to engineering notes</span>
+        <RoutePendingMarker />
       </Link>
 
-      <article className="note-sheet">
-        <header className="note-article-header">
-          <div className="notes-card-eyebrow">
-            <time dateTime={note.date}>{formatLabNoteDate(note.date)}</time>
-            <span aria-hidden="true">·</span>
-            <span>{note.readingTime}</span>
-          </div>
-          <h1 className="note-article-title">{note.title}</h1>
-          <p className="note-article-summary">{note.summary}</p>
-          {note.tags.length > 0 ? (
-            <div className="notes-tags" aria-label="Topics">
-              {note.tags.map((tag) => (
-                <span key={tag} className="notes-tag">
-                  #{tag}
-                </span>
-              ))}
+      <div className="note-sheet-wrap">
+        <NoteTape className="note-sheet-tape" />
+        <article className="note-sheet sheet-material">
+          <header className="note-article-header">
+            <div className="notes-card-eyebrow">
+              <time dateTime={note.date}>{formatLabNoteDate(note.date)}</time>
+              <span aria-hidden="true">·</span>
+              <span>{note.readingTime}</span>
             </div>
-          ) : null}
-        </header>
-
-        <div className="note-prose">
-          {note.blocks.map((block, index) => renderBlock(block, index))}
-        </div>
-
-        <footer className="note-footer">
-          <div className="mb-5">
-            <AskAiButton
-              topic="notes"
-              source="generic"
-              focus={{ kind: 'note', id: note.slug }}
-              chatPrompt={`Tell me about your note "${note.title}"`}
-              label="Ask about this note"
-            />
-          </div>
-          {relatedProject ? (
-            <div className="note-related-project">
-              <div>
-                <p className="font-code text-xs text-[var(--c-ink-muted)]">RELATED PROJECT</p>
-                <p className="font-hand text-lg text-[var(--c-heading)]">{relatedProject.summary}</p>
+            <h1 className="note-article-title">{note.title}</h1>
+            <p className="note-article-summary">{note.summary}</p>
+            {note.tags.length > 0 ? (
+              <div className="notes-tags" aria-label="Topics">
+                {note.tags.map((tag) => (
+                  <span key={tag} className="notes-tag">
+                    #{tag}
+                  </span>
+                ))}
               </div>
-              <Link
-                href={`/projects?project=${relatedProject.slug}`}
-                prefetch={false}
-                className="note-inline-link focus-ring font-hand text-lg"
-              >
-                open project card →
-              </Link>
-            </div>
-          ) : null}
+            ) : null}
+          </header>
 
-          {(newerNote || olderNote) ? (
-            <nav aria-label="More engineering notes" className="note-pager">
-              {newerNote ? (
-                <Link href={`/notes/${newerNote.slug}`} className="note-pager-card focus-ring">
-                  <span className="note-pager-dir">← newer note</span>
-                  <span className="note-pager-title">{newerNote.title}</span>
-                </Link>
-              ) : (
-                <div aria-hidden="true" />
-              )}
-              {olderNote ? (
+          <div className="note-prose">
+            {note.blocks.map((block, index) => renderBlock(block, index))}
+          </div>
+
+          <footer className="note-footer">
+            <div className="mb-5">
+              <AskAiButton
+                topic="notes"
+                source="generic"
+                focus={{ kind: 'note', id: note.slug }}
+                chatPrompt={`Tell me about your note "${note.title}"`}
+                label="Ask about this note"
+              />
+            </div>
+            {relatedProject ? (
+              <div className="note-related-project">
+                <div>
+                  <p className="font-code text-xs text-[var(--c-ink-muted)]">RELATED PROJECT</p>
+                  <p className="font-hand text-lg text-[var(--c-heading)]">{relatedProject.summary}</p>
+                </div>
                 <Link
-                  href={`/notes/${olderNote.slug}`}
-                  className="note-pager-card note-pager-card--next focus-ring"
+                  href={`/projects?project=${relatedProject.slug}`}
+                  prefetch={false}
+                  className="note-inline-link note-related-link focus-ring font-hand text-lg"
                 >
-                  <span className="note-pager-dir">older note →</span>
-                  <span className="note-pager-title">{olderNote.title}</span>
+                  <span>open project card</span>
+                  <ArrowRight size={16} aria-hidden="true" className="note-related-arrow" />
+                  <RoutePendingMarker />
                 </Link>
-              ) : null}
-            </nav>
-          ) : null}
-        </footer>
-      </article>
+              </div>
+            ) : null}
+
+            {(newerNote || olderNote) ? (
+              <nav aria-label="More engineering notes" className="note-pager">
+                {newerNote ? (
+                  <Link href={`/notes/${newerNote.slug}`} className="note-pager-card focus-ring">
+                    <span className="note-pager-dir">
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      <span>newer note</span>
+                    </span>
+                    <span className="note-pager-title">{newerNote.title}</span>
+                    <RoutePendingMarker />
+                  </Link>
+                ) : (
+                  <div aria-hidden="true" />
+                )}
+                {olderNote ? (
+                  <Link
+                    href={`/notes/${olderNote.slug}`}
+                    className="note-pager-card note-pager-card--next focus-ring"
+                  >
+                    <span className="note-pager-dir">
+                      <span>older note</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                    <span className="note-pager-title">{olderNote.title}</span>
+                    <RoutePendingMarker />
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
+          </footer>
+        </article>
+      </div>
     </div>
   );
 }

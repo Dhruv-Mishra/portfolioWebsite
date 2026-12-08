@@ -9,7 +9,9 @@ interface TrailPoint { x: number; y: number; t: number }
 
 const MAX_POINTS = LAYOUT_TOKENS.cursorMaxPoints;
 const MAX_TRAIL_DPR = 1;
-const HOVER_SCALE = 1.3;
+const HOVER_SCALE = 1.22;
+const SCALE_LERP_TAU_MS = 45;
+const SCALE_EPSILON = 0.002;
 const subscribeToHydration = () => () => {};
 const getClientHydrationSnapshot = () => true;
 const getServerHydrationSnapshot = () => false;
@@ -37,12 +39,11 @@ export default function SketchbookCursor() {
 
     useEffect(() => {
         let lastMoveTime = performance.now();
+        let lastFrameTime = lastMoveTime;
         if (!mounted) return;
 
         const canUseCustomCursor = window.matchMedia(FINE_POINTER_QUERY).matches;
         if (!canUseCustomCursor || reducedMotion) return;
-
-        document.documentElement.dataset.customCursor = 'ready';
 
         const points: TrailPoint[] = [];
         const cursorEl = cursorRef.current;
@@ -51,7 +52,10 @@ export default function SketchbookCursor() {
         let dpr = getTrailDpr();
         let rafId = 0;
         let isHoveringLink = false;
-        let isVisible = true;
+        let isVisible = false;
+        let hasPointer = false;
+        let cursorReady = false;
+        let currentScale = 1;
         let lastHoverTarget: EventTarget | null = null;
         let pointerX = -100;
         let pointerY = -100;
@@ -60,9 +64,9 @@ export default function SketchbookCursor() {
 
         const applyCursorStyle = () => {
             if (!cursorEl) return;
-            const scale = isHoveringLink ? HOVER_SCALE : 1;
+            const scale = Number(currentScale.toFixed(3));
             cursorEl.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0) scale(${scale})`;
-            cursorEl.style.opacity = isVisible ? '1' : '0';
+            cursorEl.style.opacity = hasPointer && isVisible ? '1' : '0';
         };
 
         const checkHover = (target: EventTarget | null) => {
@@ -97,8 +101,24 @@ export default function SketchbookCursor() {
             if (!canvas || !ctx) return;
 
             const now = performance.now();
+            const dt = Math.min(Math.max(now - lastFrameTime, 0), 64);
+            lastFrameTime = now;
+
             applyPointerMove(now);
+
+            const targetScale = isHoveringLink ? HOVER_SCALE : 1;
+            const alpha = dt > 0 ? 1 - Math.exp(-dt / SCALE_LERP_TAU_MS) : 0.35;
+            currentScale += (targetScale - currentScale) * alpha;
+            if (Math.abs(targetScale - currentScale) < SCALE_EPSILON) {
+                currentScale = targetScale;
+            }
+
             applyCursorStyle();
+
+            if (hasPointer && !cursorReady) {
+                cursorReady = true;
+                document.documentElement.dataset.customCursor = 'ready';
+            }
 
             ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
@@ -127,7 +147,8 @@ export default function SketchbookCursor() {
                 ctx.stroke();
             }
 
-            if (points.length === 0 && !pointerPending && now - lastMoveTime > TIMING_TOKENS.cursorIdleThreshold) {
+            const scaleSettled = currentScale === targetScale;
+            if (scaleSettled && points.length === 0 && !pointerPending && now - lastMoveTime > TIMING_TOKENS.cursorIdleThreshold) {
                 return;
             }
 
@@ -136,6 +157,7 @@ export default function SketchbookCursor() {
 
         const wakeLoop = () => {
             if (rafId === 0) {
+                lastFrameTime = performance.now();
                 rafId = requestAnimationFrame(renderTrail);
             }
         };
@@ -146,7 +168,10 @@ export default function SketchbookCursor() {
             pointerY = event.clientY;
             pointerTarget = event.target;
             pointerPending = true;
-            applyCursorStyle();
+            if (!hasPointer) {
+                hasPointer = true;
+                isVisible = true;
+            }
             wakeLoop();
         };
 
@@ -156,7 +181,9 @@ export default function SketchbookCursor() {
                 isHoveringLink = false;
                 lastHoverTarget = null;
             }
-            applyCursorStyle();
+            if (hasPointer) {
+                wakeLoop();
+            }
         };
         const handleMouseLeave = () => setCursorVisible(false);
         const handleMouseEnter = () => setCursorVisible(true);
@@ -245,7 +272,11 @@ export default function SketchbookCursor() {
             <div
                 ref={cursorRef}
                 className="absolute top-0 left-0"
-                style={{ transform: 'translate3d(-100px, -100px, 0)', opacity: 1 }}
+                style={{
+                    transform: 'translate3d(-100px, -100px, 0)',
+                    opacity: 0,
+                    transition: 'opacity 120ms ease-out',
+                }}
             >
                 <div className="w-[var(--c-cursor-size)] md:w-[var(--c-cursor-size-md)] h-[var(--c-cursor-size)] md:h-[var(--c-cursor-size-md)]">
                     {resolvedTheme === 'dark' ? (

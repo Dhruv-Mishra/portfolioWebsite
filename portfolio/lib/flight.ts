@@ -56,10 +56,11 @@ export const FLIGHT = {
 
 function cloneFace(face: HTMLElement, from: Box, to: Box): HTMLElement {
   const clone = face.cloneNode(true) as HTMLElement;
-  for (const node of [clone, ...clone.querySelectorAll<HTMLElement>('[id], [data-project-slug], [data-away]')]) {
+  for (const node of [clone, ...clone.querySelectorAll<HTMLElement>('[id], [data-project-slug], [data-away], [data-torn-host]')]) {
     node.removeAttribute('id');
     node.removeAttribute('data-project-slug');
     node.removeAttribute('data-away');
+    node.removeAttribute('data-torn-host');
   }
   // Pins and tape stay on the wall.
   for (const fastener of clone.querySelectorAll('[data-fastener]')) fastener.remove();

@@ -133,7 +133,7 @@ const ToastCard = memo(function ToastCard({ id, onTap, onMouseEnter, onMouseLeav
       data-sticker-toast
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="pointer-events-auto relative w-full max-w-[260px] md:max-w-[280px] bg-[var(--note-user)] text-[var(--note-user-ink)] shadow-lg rounded-sm font-hand opacity-95 backdrop-blur-[2px] scale-[0.96] md:scale-100 presence-toast-slide"
+      className="pointer-events-auto relative w-full max-w-[260px] md:max-w-[280px] bg-[var(--note-user)] text-[var(--note-user-ink)] shadow-lg rounded-sm font-hand opacity-95 md:backdrop-blur-[2px] scale-[0.96] md:scale-100 presence-toast-slide"
     >
       <TapeStrip size="sm" />
       <Link

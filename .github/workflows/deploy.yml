@@ -1223,9 +1223,12 @@ jobs:
 
     steps: *production-deploy-steps
 
-  smoke-production:
-    name: Smoke production resources through Cloudflare
-    needs: deploy-production
+  purge-production-cache:
+    name: Purge Cloudflare cache for production
+    needs:
+      - deploy-production-canary
+      - deploy-production
+    if: ${{ !cancelled() && needs.deploy-production-canary.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
@@ -1233,21 +1236,49 @@ jobs:
       CLOUDFLARE_CACHE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_CACHE_PURGE_TOKEN }}
 
     steps:
-      # Edge-cached HTML references the previous build's chunks; purge so visitors get the new release.
+      # Edge-cached HTML references the previous build's chunks; purge so visitors get the new release
+      # even if a secondary VM failed after canary switched traffic.
       - name: Purge Cloudflare cache for production
         if: env.CLOUDFLARE_ZONE_ID != '' && env.CLOUDFLARE_CACHE_PURGE_TOKEN != ''
         run: |
-          response="$(curl -sS --max-time 20 -X POST \
-            "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
-            -H "Authorization: Bearer ${CLOUDFLARE_CACHE_PURGE_TOKEN}" \
-            -H 'Content-Type: application/json' \
-            --data '{"hosts":["${{ env.DOMAIN }}"]}' || true)"
-          if printf '%s' "$response" | grep -q '"success":[[:space:]]*true'; then
-            echo "Purged Cloudflare cache for ${{ env.DOMAIN }}"
-          else
-            echo "::warning::Cloudflare cache purge failed: ${response}"
-          fi
+          set -euo pipefail
+          zone_id="$(printf '%s' "$CLOUDFLARE_ZONE_ID" | tr -d '[:space:]')"
+          token="$(printf '%s' "$CLOUDFLARE_CACHE_PURGE_TOKEN" | tr -d '[:space:]')"
+          response=""
+          for attempt in 1 2 3; do
+            response="$(curl -sS --max-time 20 -X POST \
+              "https://api.cloudflare.com/client/v4/zones/${zone_id}/purge_cache" \
+              -H "Authorization: Bearer ${token}" \
+              -H 'Content-Type: application/json' \
+              --data '{"hosts":["${{ env.DOMAIN }}"]}' || true)"
+            if printf '%s' "$response" | grep -q '"success":[[:space:]]*true'; then
+              echo "Purged Cloudflare cache for ${{ env.DOMAIN }} (attempt ${attempt})"
+              exit 0
+            fi
+            if printf '%s' "$response" | grep -q '"code":[[:space:]]*10000'; then
+              break
+            fi
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 2))
+          done
+          echo "::error::Cloudflare cache purge failed for ${{ env.DOMAIN }}: ${response}"
+          {
+            echo "## Cloudflare cache purge failed (\`${{ env.DOMAIN }}\`)"
+            echo ""
+            echo "\`\`\`json"
+            printf '%s\n' "$response"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
+  smoke-production:
+    name: Smoke production resources through Cloudflare
+    needs:
+      - deploy-production
+      - purge-production-cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
       - name: Verify production HTML and static assets at the edge
         run: |
           set -euo pipefail

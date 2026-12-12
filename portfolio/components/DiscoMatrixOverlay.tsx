@@ -209,14 +209,22 @@ const MatrixCanvas = memo(function MatrixCanvas() {
       drops = new Array(layout.columns).fill(0).map(() => Math.floor(Math.random() * 20));
     }
 
-    /** Size the canvas backing store + seed drops. Call on mount + resize. */
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastDpr = 0;
+
+    /** Size the canvas backing store + seed drops only when dimensions or DPR actually change. */
     function resize(): void {
       if (typeof window === 'undefined') return;
       mobile = isNarrowViewport();
       dpr = effectiveDpr(mobile);
       viewport = readViewportSize();
-      layout = computeLayout(mobile, viewport.width);
       const { width, height } = viewport;
+      if (width === lastWidth && height === lastHeight && dpr === lastDpr) return;
+      lastWidth = width;
+      lastHeight = height;
+      lastDpr = dpr;
+      layout = computeLayout(mobile, width);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -290,35 +298,23 @@ const MatrixCanvas = memo(function MatrixCanvas() {
     }
     rafId = requestAnimationFrame(step);
 
-    // Resize + orientation listeners.
-    const onResize = (): void => {
-      resize();
+    let resizeRafId = 0;
+    const scheduleResize = (): void => {
+      if (resizeRafId) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
+        resize();
+      });
     };
-    window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
-    // iOS Safari: `window.resize` fires only when the layout viewport changes,
-    // not when the URL bar / bottom toolbar collapses. `visualViewport.resize`
-    // fires for those toolbar-driven visible-viewport changes — without this
-    // listener the matrix canvas leaves a black gap where the toolbar used
-    // to be until the user scrolls. Capture + cleanup below.
+    window.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
     const vv = window.visualViewport;
-    const onVisualViewportResize = (): void => {
-      resize();
-    };
     if (vv) {
-      vv.addEventListener('resize', onVisualViewportResize);
-      // Some Safari builds fire scroll instead of resize when the toolbar
-      // collapses during inertial scroll. Both handlers just call resize();
-      // the work there is idempotent and cheap.
-      vv.addEventListener('scroll', onVisualViewportResize);
+      vv.addEventListener('resize', scheduleResize);
+      vv.addEventListener('scroll', scheduleResize);
     }
-    // Visibility changes: rAF loop handles pause/resume via the hidden check;
-    // we also seed drops when the tab comes back so the loop doesn't resume
-    // with the same frozen glyph at the bottom of each column.
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') {
-        // Don't reseed drops — just reset lastFrameTime so the first frame
-        // back is immediate (not waiting out a full interval).
         lastFrameTime = 0;
       }
     };
@@ -327,11 +323,12 @@ const MatrixCanvas = memo(function MatrixCanvas() {
     return () => {
       running = false;
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('orientationchange', onResize);
+      if (resizeRafId) cancelAnimationFrame(resizeRafId);
+      window.removeEventListener('resize', scheduleResize);
+      window.removeEventListener('orientationchange', scheduleResize);
       if (vv) {
-        vv.removeEventListener('resize', onVisualViewportResize);
-        vv.removeEventListener('scroll', onVisualViewportResize);
+        vv.removeEventListener('resize', scheduleResize);
+        vv.removeEventListener('scroll', scheduleResize);
       }
       document.removeEventListener('visibilitychange', onVisibility);
     };

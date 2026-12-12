@@ -169,8 +169,10 @@
   box-shadow: var(--shadow-note);
   transition: translate var(--dur-quick) var(--ease-paper);
 }
-.case-study-pager-link:hover {
-  translate: 0 -.15rem;
+@media (hover: hover) and (pointer: fine) {
+  .case-study-pager-link:hover {
+    translate: 0 -.15rem;
+  }
 }
 .case-study-pager-dir {
   display: inline-flex;

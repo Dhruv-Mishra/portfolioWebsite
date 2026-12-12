@@ -66,22 +66,22 @@ export default function ClickSoundListener(): null {
       return true;
     }
 
-    // Ultra-lightweight first-gesture priming: creates/resumes the shared
-    // AudioContext during an idle slice with zero MP3 fetches.
+    // Synchronous first-gesture unlock on activation events (pointerup/touchend/click/keydown);
+    // heavy noise/reverb buffer synthesis is deferred to idle inside audioEngine.
     let warmed = false;
     const prime = (): void => {
       if (warmed) return;
       warmed = true;
-      const warm = () => soundManager.primeOnGesture();
-      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1500 });
-      else window.setTimeout(warm, 300);
-      document.removeEventListener('pointerdown', prime, { capture: true });
-      document.removeEventListener('touchstart', prime, { capture: true });
+      soundManager.primeOnGesture();
+      document.removeEventListener('pointerup', prime, { capture: true });
+      document.removeEventListener('touchend', prime, { capture: true });
+      document.removeEventListener('click', prime, { capture: true });
       document.removeEventListener('keydown', prime, { capture: true });
     };
     const primeOpts: AddEventListenerOptions = { capture: true, passive: true };
-    document.addEventListener('pointerdown', prime, primeOpts);
-    document.addEventListener('touchstart', prime, primeOpts);
+    document.addEventListener('pointerup', prime, primeOpts);
+    document.addEventListener('touchend', prime, primeOpts);
+    document.addEventListener('click', prime, primeOpts);
     document.addEventListener('keydown', prime, primeOpts);
 
     const handler = (evt: MouseEvent): void => {
@@ -94,8 +94,9 @@ export default function ClickSoundListener(): null {
     document.addEventListener('click', handler, { capture: true, passive: true });
     return () => {
       document.removeEventListener('click', handler, { capture: true });
-      document.removeEventListener('pointerdown', prime, { capture: true });
-      document.removeEventListener('touchstart', prime, { capture: true });
+      document.removeEventListener('pointerup', prime, { capture: true });
+      document.removeEventListener('touchend', prime, { capture: true });
+      document.removeEventListener('click', prime, { capture: true });
       document.removeEventListener('keydown', prime, { capture: true });
     };
   }, []);

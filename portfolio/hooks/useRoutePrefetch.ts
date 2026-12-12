@@ -1,37 +1,51 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { canWarmNoncriticalAssets } from '@/lib/networkHints';
+import { useCallback, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { canWarmCoreRoutes, canWarmNoncriticalAssets } from '@/lib/networkHints';
 
 const IDLE_FALLBACK_MS = 150;
+
+export interface RoutePrefetchOptions {
+  /** Warm lightweight core routes on 3g as well as 4g (still respects Save-Data and 2g). */
+  warmOn3g?: boolean;
+}
 
 /**
  * Prefetch policy for always-visible links:
  * - The active route is never prefetched.
- * - Hover, touch, or focus enables prefetch immediately.
- * - Automatic background prefetching waits until after `window.load` and an idle
- *   slice so it never competes with initial render/hydration, and stays off on
- *   Save-Data or slow connections.
+ * - Pointer-down, hover, or focus calls `router.prefetch(href)` synchronously once
+ *   (avoiding the React state closure race where `<Link prefetch={false}>` aborts on first tap).
+ * - Automatic background warming waits until after `window.load` and an idle slice so it
+ *   never competes with initial render/hydration, and respects Save-Data / slow links.
  * Spread the result onto a next/link `Link`.
  */
-export function useRoutePrefetch(active = false) {
-  const [intent, setIntent] = useState(false);
-  const [warmReady, setWarmReady] = useState(false);
-  const showIntent = () => setIntent(true);
+export function useRoutePrefetch(href: string, active = false, options?: RoutePrefetchOptions) {
+  const router = useRouter();
+  const prefetchedHrefRef = useRef<string | null>(null);
+  const warmOn3g = options?.warmOn3g === true;
+
+  const triggerPrefetch = useCallback(() => {
+    if (active || !href) return;
+    if (prefetchedHrefRef.current === href) return;
+    prefetchedHrefRef.current = href;
+    router.prefetch(href);
+  }, [active, href, router]);
 
   useEffect(() => {
-    if (active || intent || warmReady) return;
-    if (typeof window === 'undefined' || !canWarmNoncriticalAssets()) return;
+    if (active || !href || prefetchedHrefRef.current === href) return;
+    if (typeof window === 'undefined') return;
+    const allowed = warmOn3g ? canWarmCoreRoutes() : canWarmNoncriticalAssets();
+    if (!allowed) return;
 
     let idleId: number | undefined;
     let timerId: number | undefined;
-    const markReady = () => setWarmReady(true);
 
     const scheduleIdle = () => {
       if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(markReady);
+        idleId = window.requestIdleCallback(triggerPrefetch);
       } else {
-        timerId = window.setTimeout(markReady, IDLE_FALLBACK_MS);
+        timerId = window.setTimeout(triggerPrefetch, IDLE_FALLBACK_MS);
       }
     };
 
@@ -46,12 +60,12 @@ export function useRoutePrefetch(active = false) {
       if (idleId !== undefined) window.cancelIdleCallback?.(idleId);
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [active, intent, warmReady]);
+  }, [active, href, triggerPrefetch, warmOn3g]);
 
   return {
-    prefetch: active ? false : intent || warmReady ? null : false,
-    onMouseEnter: showIntent,
-    onTouchStart: showIntent,
-    onFocus: showIntent,
+    prefetch: false as const,
+    onPointerDown: triggerPrefetch,
+    onMouseEnter: triggerPrefetch,
+    onFocus: triggerPrefetch,
   };
 }

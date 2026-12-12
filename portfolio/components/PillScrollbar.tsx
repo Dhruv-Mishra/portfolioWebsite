@@ -22,9 +22,20 @@ export default function PillScrollbar({
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
-  // Position the pill via direct DOM writes (no state, no re-render).
-  // Uses rAF to coalesce rapid scroll events into a single layout read+write per frame.
+  // Position the pill via compositor-only translate3d (no state, no per-frame layout/paint).
   const rafRef = useRef(0);
+  const pillHeightRef = useRef(0);
+
+  const syncSize = useCallback(() => {
+    const pill = pillRef.current;
+    const track = trackRef.current;
+    if (!pill || !track) return;
+    const pillH = Math.max(track.clientHeight * PILL_HEIGHT_RATIO, PILL_MIN_PX);
+    if (pillHeightRef.current !== pillH) {
+      pillHeightRef.current = pillH;
+      pill.style.height = `${pillH}px`;
+    }
+  }, []);
 
   const updatePill = useCallback(() => {
     if (rafRef.current) return; // already scheduled
@@ -39,11 +50,11 @@ export default function PillScrollbar({
       const maxScroll = scrollHeight - clientHeight;
       if (maxScroll < 1) { pill.style.opacity = '0'; return; }
 
-      const pillH = Math.max(track.clientHeight * PILL_HEIGHT_RATIO, PILL_MIN_PX);
+      if (!pillHeightRef.current) syncSize();
+      const pillH = pillHeightRef.current || Math.max(track.clientHeight * PILL_HEIGHT_RATIO, PILL_MIN_PX);
       const top = (scrollTop / maxScroll) * (track.clientHeight - pillH);
 
-      pill.style.height = `${pillH}px`;
-      pill.style.top = `${top}px`;
+      pill.style.transform = `translate3d(0, ${top}px, 0)`;
       pill.style.opacity = '0.5';
 
       if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
@@ -51,15 +62,20 @@ export default function PillScrollbar({
         if (!draggingRef.current && pillRef.current) pillRef.current.style.opacity = '0';
       }, TIMING_TOKENS.scrollbarFadeDelay);
     });
-  }, [scrollRef]);
+  }, [scrollRef, syncSize]);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    const onResize = () => {
+      syncSize();
+      updatePill();
+    };
     el.addEventListener('scroll', updatePill, { passive: true });
-    const ro = new ResizeObserver(updatePill);
+    const ro = new ResizeObserver(onResize);
     ro.observe(el);
-    updatePill();
+    if (trackRef.current) ro.observe(trackRef.current);
+    onResize();
     return () => {
       el.removeEventListener('scroll', updatePill);
       ro.disconnect();
@@ -67,7 +83,7 @@ export default function PillScrollbar({
       if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [scrollRef, updatePill]);
+  }, [scrollRef, syncSize, updatePill]);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
@@ -130,7 +146,7 @@ export default function PillScrollbar({
     >
       <div
         ref={pillRef}
-        className="absolute right-[3px] w-[var(--c-pill-w)] rounded-full opacity-0"
+        className="absolute top-0 right-[3px] w-[var(--c-pill-w)] rounded-full opacity-0"
         style={pillStyle}
       />
     </div>

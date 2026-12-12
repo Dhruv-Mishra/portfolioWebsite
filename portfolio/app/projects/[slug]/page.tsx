@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ArchOutput from '@/components/ArchOutput';
+import { RoutePendingMarker } from '@/components/Navigation';
 import ProjectCaseStudyMedia from '@/components/projects/ProjectCaseStudyMedia';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
@@ -194,6 +195,7 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
             Previous project
           </span>
           <span className="case-study-pager-name font-hand ink-heavy">{prevProject.name}</span>
+          <RoutePendingMarker />
         </Link>
 
         <Link
@@ -207,6 +209,7 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
             <ArrowRight size={14} aria-hidden="true" />
           </span>
           <span className="case-study-pager-name font-hand ink-heavy">{nextProject.name}</span>
+          <RoutePendingMarker />
         </Link>
       </nav>
     </div>

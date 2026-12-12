@@ -3,31 +3,18 @@
 import { memo, type ReactNode } from "react";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart2, BookOpen, Github, Linkedin, Mail, MessageSquare, Pencil, Settings, Trophy, type LucideIcon } from "lucide-react";
+import { BookOpen, MessageSquare, Pencil, Settings, Trophy } from "lucide-react";
+import { RoutePendingMarker } from '@/components/Navigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SoundToggleButton from '@/components/SoundToggleButton';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
-import { unlockSticker } from '@/hooks/useStickers';
 import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';
 import { SOCIAL_COLORS, Z_INDEX } from '@/lib/designTokens';
 import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
 import { PERSONAL_LINKS } from '@/lib/links';
+import { onSocialPress, SOCIALS, type SocialEntry } from '@/lib/socialLinks';
 import { cn } from '@/lib/utils';
-
-export interface SocialEntry {
-    name: string;
-    icon: LucideIcon;
-    url: string;
-    color: string;
-}
-
-export const SOCIALS: readonly SocialEntry[] = [
-    { name: "GitHub", icon: Github, url: PERSONAL_LINKS.github, color: SOCIAL_COLORS.github },
-    { name: "LinkedIn", icon: Linkedin, url: PERSONAL_LINKS.linkedin, color: SOCIAL_COLORS.linkedin },
-    { name: "Email", icon: Mail, url: PERSONAL_LINKS.email, color: SOCIAL_COLORS.email },
-    { name: "Codeforces", icon: BarChart2, url: PERSONAL_LINKS.codeforces, color: SOCIAL_COLORS.codeforces },
-];
 
 const RAIL_SOCIALS: readonly SocialEntry[] = [
     ...SOCIALS,
@@ -35,11 +22,6 @@ const RAIL_SOCIALS: readonly SocialEntry[] = [
 ];
 
 const RAIL_ICON_CLASS = "relative flex size-11 shrink-0 items-center justify-center rounded-full text-gray-600 dark:text-gray-400 transition-[color,transform] duration-[var(--dur-quick)] hover:scale-110 focus-ring";
-
-export function onSocialPress(onPress: () => void) {
-    onPress();
-    unlockSticker('social-butterfly');
-}
 
 /**
  * A rail item with a handwritten label that slides out to its left on hover or keyboard focus. The label follows its
@@ -63,8 +45,8 @@ function RailSlot({ label, children }: { label?: string; children: ReactNode }) 
 function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
     const { externalLink, openPanel } = useAppHaptics();
     const pathname = usePathname();
-    const notesPrefetch = useRoutePrefetch(pathname === '/notes');
-    const settingsPrefetch = useRoutePrefetch(pathname === '/settings');
+    const notesPrefetch = useRoutePrefetch('/notes', pathname === '/notes');
+    const settingsPrefetch = useRoutePrefetch('/settings', pathname === '/settings');
 
     return (
         <aside
@@ -126,6 +108,7 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
                     aria-label="Engineering notes"
                 >
                     <BookOpen size={22} strokeWidth={2.2} aria-hidden="true" />
+                    <RoutePendingMarker />
                 </Link>
             </RailSlot>
             <RailSlot label="Send feedback">
@@ -146,6 +129,7 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
                 <RailSlot label="Settings">
                     <Link href="/settings" {...settingsPrefetch} onClick={openPanel} className={cn(RAIL_ICON_CLASS, "hover:text-emerald-600")} aria-label="Open settings">
                         <Settings size={22} strokeWidth={2.2} aria-hidden="true" />
+                        <RoutePendingMarker />
                     </Link>
                 </RailSlot>
             ) : null}

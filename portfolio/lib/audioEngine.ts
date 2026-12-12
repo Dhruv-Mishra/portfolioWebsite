@@ -52,6 +52,7 @@ let engine: AudioEngine | null = null;
 let quietAt = 0;
 let suspendTimer: ReturnType<typeof setTimeout> | null = null;
 let suspendInFlight = false;
+let warmupCancel: (() => void) | null = null;
 const activeHolders = new Set<string>();
 
 /** Perceptual quadratic volume curve: 0 is silent, 0.5 feels half as loud, 1 is full level. */
@@ -191,6 +192,15 @@ function buildRoomImpulse(ctx: AudioContext): AudioBuffer {
   return impulse;
 }
 
+function scheduleIdleWarmup(task: () => void): () => void {
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(task, { timeout: 1500 });
+    return () => window.cancelIdleCallback?.(id);
+  }
+  const id = setTimeout(task, 0);
+  return () => clearTimeout(id);
+}
+
 function createEngine(): AudioEngine | null {
   if (typeof window === 'undefined') return null;
   const Ctor = window.AudioContext ?? (window as WebkitWindow).webkitAudioContext;
@@ -211,15 +221,8 @@ function createEngine(): AudioEngine | null {
   }
 
   let roomSend: GainNode | null = null;
-  if (typeof ctx.createConvolver === 'function') {
-    roomSend = ctx.createGain();
-    roomSend.gain.value = ROOM_SEND_GAIN;
-    const room = ctx.createConvolver();
-    room.buffer = buildRoomImpulse(ctx);
-    roomSend.connect(room).connect(output);
-  }
+  let noiseBuffer: AudioBuffer | null = null;
 
-  const noise = buildNoiseBuffer(ctx);
   // iOS Safari unlock: synchronous resume + 1-sample silent buffer on first gesture.
   try {
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') void ctx.resume().catch(() => {});
@@ -230,7 +233,35 @@ function createEngine(): AudioEngine | null {
     src.stop(ctx.currentTime + 0.001);
   } catch { /* non-fatal */ }
 
-  return { ctx, output, roomSend, noise };
+  const created: AudioEngine = {
+    ctx,
+    output,
+    get roomSend() {
+      return roomSend;
+    },
+    get noise() {
+      if (!noiseBuffer) noiseBuffer = buildNoiseBuffer(ctx);
+      return noiseBuffer;
+    },
+  };
+
+  // Build the noise buffer and studio room impulse during idle so first-tap INP stays ~0ms.
+  warmupCancel?.();
+  warmupCancel = scheduleIdleWarmup(() => {
+    warmupCancel = null;
+    if (engine !== created) return;
+    if (!noiseBuffer) noiseBuffer = buildNoiseBuffer(ctx);
+    if (!roomSend && typeof ctx.createConvolver === 'function') {
+      const send = ctx.createGain();
+      send.gain.value = ROOM_SEND_GAIN;
+      const room = ctx.createConvolver();
+      room.buffer = buildRoomImpulse(ctx);
+      send.connect(room).connect(output);
+      roomSend = send;
+    }
+  });
+
+  return created;
 }
 
 export function getAudioEngine(): AudioEngine | null { return engine; }
@@ -284,6 +315,8 @@ export function releaseAudioActive(key: string, quietUntilSec?: number): void {
 
 /** Tear down the shared AudioContext and timers. Test-only. */
 export function resetAudioEngine(): void {
+  warmupCancel?.();
+  warmupCancel = null;
   cancelIdleSuspend();
   activeHolders.clear();
   quietAt = 0;

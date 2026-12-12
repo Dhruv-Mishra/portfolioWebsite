@@ -119,18 +119,19 @@ export default function TerminalDecryptBar({
     const start = performance.now();
     let rafId = 0;
     let running = true;
+    let lastPercent = -1;
 
     const tick = (now: number): void => {
       if (!running) return;
       const elapsed = now - start;
       const raw = Math.min(1, elapsed / duration);
-      // Subtle ease-out so the last 10% doesn't feel abrupt. Linear would
-      // also be fine; this just looks a touch more deliberate.
       const eased = 1 - Math.pow(1 - raw, 1.6);
-      setProgress(eased);
+      const nextPercent = Math.round(eased * 100);
+      if (nextPercent !== lastPercent) {
+        lastPercent = nextPercent;
+        setProgress(nextPercent / 100);
+      }
       if (raw >= 1) {
-        // Record completion BEFORE flipping state so a cascaded re-render
-        // that reads the Set during useState initializer sees the mark.
         completedBarIds.add(id);
         setDone(true);
         return;

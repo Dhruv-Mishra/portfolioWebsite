@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useDesktopOnly } from '@/hooks/useMediaQuery';
-import HoverTiltController from '@/components/HoverTiltController';
 import VisitedPagesTrackerMount from '@/components/VisitedPagesTrackerMount';
 import DiscoFlagController from '@/components/DiscoFlagController';
 import SoundRouteListener from '@/components/SoundRouteListener';
@@ -13,6 +12,7 @@ import ExperimentalFeaturesController from '@/components/ExperimentalFeaturesCon
 import VoiceModeController from '@/components/voice/VoiceModeController';
 
 // Controllers that must be live before the first keystroke or click; desktop-only UI loads on demand.
+const HoverTiltController = dynamic(() => import('@/components/HoverTiltController'), { ssr: false });
 const ShortcutsOverlayProvider = dynamic(() => import('@/components/ShortcutsOverlayProvider'), { ssr: false });
 const DesktopContextMenu = dynamic(() => import('@/components/DesktopContextMenu'), { ssr: false });
 
@@ -55,7 +55,7 @@ export default function EagerEnhancements() {
       <DiscoFlagController />
       <SoundRouteListener />
       <ClickSoundListener />
-      <HoverTiltController />
+      {isDesktop ? <HoverTiltController /> : null}
       <AdminPrefsController />
       <ExperimentalFeaturesController />
       <VoiceModeController />

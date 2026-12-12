@@ -26,6 +26,9 @@
     inset 0 -4px 10px rgb(255 255 255 / .05);
 }
 html[data-pinboard="burlap"] .pinboard-surface { background: var(--tex-burlap) 0 0 / 300px, #b59a6c; }
+html[data-lite] .pinboard { background: #7c5130; }
+html[data-lite] .pinboard-surface { background: #b98b5c; }
+html[data-lite][data-pinboard="burlap"] .pinboard-surface { background: #b59a6c; }
 
 /* Old pin holes left across the board. */
 html:not([data-aging="none"]) .pinboard-surface::before {

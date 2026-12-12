@@ -312,6 +312,13 @@ html[data-torn="on"]:not([data-notes="sticky"]) [data-torn-host] {
   filter: var(--shadow-torn);
 }
 
+/* Touch devices: keep the torn silhouette with a single lightweight drop shadow and skip the second mask-border rim. */
+@media (hover: none) and (pointer: coarse) {
+  :root { --shadow-torn: drop-shadow(0 4px 6px rgb(0 0 0 / 0.18)); }
+  .dark { --shadow-torn: drop-shadow(0 5px 7px rgb(0 0 0 / 0.42)); }
+  html[data-torn="on"]:not([data-notes="sticky"]) [data-torn-edge="all"]::before { display: none; }
+}
+
 /* ── Doodles and props (components/SketchbookDecorClient.tsx) ─────────────── */
 
 .decor {
@@ -411,6 +418,11 @@ html:not([data-reduced-motion]) .decor[data-drift] { animation: decor-drift 6.5s
 html:not(.dark):not([data-reduced-motion]) .decor[data-drift] {
   animation: decor-fade-in 180ms ease-out backwards, decor-drift 6.5s ease-in-out infinite alternate;
 }
+/* Let mobile GPUs sleep at 0Hz after the one-shot entrance instead of continuously rasterizing masked SVG drift. */
+@media (hover: none) and (pointer: coarse) {
+  html:not([data-reduced-motion]) .decor[data-drift] { animation: none; }
+  html:not(.dark):not([data-reduced-motion]) .decor[data-drift] { animation: decor-fade-in 180ms ease-out backwards; }
+}
 
 /* ── Real-world touches on site chrome ─────────────────────────────────────── */
 
@@ -467,6 +479,10 @@ html[data-lite] :is(.decor[data-drift], .decor-wipe, .decor-ink, [data-route-scr
 html[data-lite] [data-torn-edge] { -webkit-mask: none !important; mask: none !important; -webkit-mask-box-image: none !important; mask-border: none !important; }
 html[data-lite] [data-torn-edge="all"]::before { display: none; }
 html[data-lite] [data-torn-host] { filter: none !important; box-shadow: var(--shadow-note) !important; }
+html[data-lite] :is(.nav-tab, .note-material, .sheet-material, .paper-texture) {
+  background-image: none !important;
+  background-blend-mode: normal !important;
+}
 
 /* ── Push pins ─────────────────────────────────────────────────────────────── */
 

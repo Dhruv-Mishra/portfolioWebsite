@@ -22,9 +22,20 @@
 .flyout-sheet {
   position: relative;
   width: min(38rem, 100%);
-  box-shadow: 0 34px 60px -22px rgb(0 0 0 / .6), 0 4px 10px rgb(0 0 0 / .2);
+  box-shadow: 0 6px 12px -4px rgb(0 0 0 / .3);
 }
-.flyout[data-state="closing"] .flyout-sheet { box-shadow: 0 6px 12px -4px rgb(0 0 0 / .3); transition: box-shadow 440ms var(--ease-standard); }
+/* Deep lifted shadow lives on a composited pseudo-element so closing fades opacity instead of repainting box-shadow. */
+.flyout-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 34px 60px -22px rgb(0 0 0 / .6), 0 4px 10px rgb(0 0 0 / .2);
+  transition: opacity 440ms var(--ease-standard);
+}
+.flyout[data-state="closing"] .flyout-sheet::before { opacity: 0; }
 
 .flyout-close {
   position: absolute;

@@ -95,12 +95,10 @@ function SuperuserToastOverlay({
       aria-live="assertive"
       aria-atomic="true"
       onClick={onBackdropClick}
-      className="fixed inset-0 flex items-center justify-center presence-backdrop"
+      className="fixed inset-0 flex items-center justify-center presence-backdrop md:backdrop-blur-[6px]"
       style={{
         zIndex: Z_INDEX.toast,
         background: 'var(--superuser-toast-backdrop, rgba(0,0,0,0.4))',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
       }}
     >
       <div

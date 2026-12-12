@@ -53,17 +53,38 @@ export default function ExperienceTimeline() {
   const shown = experienceTimelineEntries.find((entry) => entry.id === openId) ?? null;
 
   // Photos below the fold wait to be hung until the line scrolls in; without script they simply show.
+  // Heavy print textures defer until the line nears the viewport so initial /about loads skip ~40 KB of below-fold rasters.
   useEffect(() => {
     const line = lineRef.current;
-    if (!line || typeof IntersectionObserver === 'undefined' || line.getBoundingClientRect().top < window.innerHeight) return;
+    if (!line || typeof IntersectionObserver === 'undefined') {
+      if (line) line.dataset.polTex = 'ready';
+      return;
+    }
+    const top = line.getBoundingClientRect().top;
+    if (top < window.innerHeight) {
+      line.dataset.polTex = 'ready';
+      return;
+    }
     line.dataset.hang = 'wait';
-    const observer = new IntersectionObserver(([entry]) => {
+    const texObserver = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
+      line.dataset.polTex = 'ready';
+      texObserver.disconnect();
+    }, { rootMargin: '250px 0px' });
+    texObserver.observe(line);
+
+    const hangObserver = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      line.dataset.polTex = 'ready';
       line.dataset.hang = 'go';
-      observer.disconnect();
+      hangObserver.disconnect();
+      texObserver.disconnect();
     }, { threshold: 0.2 });
-    observer.observe(line);
-    return () => observer.disconnect();
+    hangObserver.observe(line);
+    return () => {
+      texObserver.disconnect();
+      hangObserver.disconnect();
+    };
   }, []);
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsDesktopViewport, useIsMobile } from '@/hooks/useMediaQuery';
 import { PAPER_NOISE_SVG } from '@/lib/assets';
 import { GRID_PATTERN, Z_INDEX } from '@/lib/designTokens';
 import { TOGGLE_DOODLE_MODE_EVENT } from '@/lib/doodleModeEvents';
@@ -38,6 +38,7 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
     const [doodleMounted, setDoodleMounted] = useState(false);
     const [doodleOpen, setDoodleOpen] = useState(false);
     const isMobile = useIsMobile();
+    const isDesktopViewport = useIsDesktopViewport();
 
     // Listen for 'open-feedback' custom event (from terminal command)
     const openFeedback = useCallback(() => {
@@ -117,7 +118,7 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
                     {children}
                 </main>
 
-                {!isMobile ? <SocialSidebar onFeedbackClick={openFeedback} /> : null}
+                {isDesktopViewport ? <SocialSidebar onFeedbackClick={openFeedback} /> : null}
                 {isMobile ? <SiteDock onFeedbackClick={openFeedback} /> : null}
                 {feedbackLoaded ? <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} /> : null}
                 {doodleMounted ? <SketchbookDoodleOverlay open={doodleOpen} onClose={closeDoodle} /> : null}

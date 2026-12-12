@@ -132,6 +132,12 @@ const nextConfig: NextConfig = {
   },
   // Enable experimental features for better performance
   experimental: {
+    // Keep static App Router segments warm in the client router cache for 30m and
+    // avoid redundant refetches when revisiting dynamic pages (e.g. /guestbook) within 30s.
+    staleTimes: {
+      dynamic: 30,
+      static: 1800,
+    },
     // `optimizePackageImports` rewrites `import { X } from 'pkg'` into a deep
     // path import so unused exports never land in the bundle. Next already
     // includes lucide-react by default; list the other client barrels here.
@@ -177,7 +183,12 @@ const nextConfig: NextConfig = {
         source: '/((?!api|admin|guestbook|matrix-notes|chat/respond|chat/suggestions|_next/static|_next/image|resources|voice|sounds|llms\\.txt|llms-full\\.txt|.*\\.md).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400, no-transform' },
-          { key: 'CDN-Cache-Control', value: 'max-age=3600, stale-while-revalidate=86400' },
+        ],
+      },
+      {
+        source: '/:file(manifest\\.json|favicon\\.ico|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png)',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800' },
         ],
       },
       // /resources, /voice and /sounds are content-addressed: rename changed files; resume.pdf revalidates below.

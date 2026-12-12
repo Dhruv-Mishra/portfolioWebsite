@@ -33,7 +33,7 @@ const StickerStackGlyph = memo(function StickerStackGlyph({ size = 18 }: { size?
 
 export default function StickerGlanceBadge(): React.ReactElement | null {
   const pathname = usePathname();
-  const prefetchProps = useRoutePrefetch(pathname === '/stickers');
+  const prefetchProps = useRoutePrefetch('/stickers', pathname === '/stickers');
   const { unlocked, total, hasUnseenSticker } = useStickerProgress();
   const { navigate } = useAppHaptics();
   const [entered, setEntered] = useState(false);

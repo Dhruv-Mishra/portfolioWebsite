@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { RoutePendingMarker } from '@/components/Navigation';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { FEATURED_CAROUSEL as F } from '@/lib/designTokens';
 
@@ -214,6 +215,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                     className="rounded-sm after:absolute after:inset-0 focus-ring"
                   >
                     {slide.name}
+                    <RoutePendingMarker />
                   </Link>
                 </h3>
                 <p className="mt-1.5 line-clamp-3 font-body text-[length:var(--t-small)] leading-[var(--lh-body)] text-[var(--c-ink)] md:text-[0.9375rem]">

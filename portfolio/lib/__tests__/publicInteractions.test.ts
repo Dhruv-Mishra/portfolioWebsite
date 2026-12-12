@@ -7,7 +7,7 @@ import FeaturedCarousel, { type FeaturedSlide } from '@/components/home/Featured
 import PinBoard, { type BoardNote } from '@/components/about/PinBoard';
 
 vi.mock('next/image', () => ({ default: 'img' }));
-vi.mock('next/link', () => ({ default: 'a' }));
+vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 vi.mock('@/context/TerminalContext', () => ({ useTerminal: () => ({ outputLines: [], commandHistory: [], addCommand: vi.fn(), addToHistory: vi.fn(), clearOutput: vi.fn() }) }));
 vi.mock('@/lib/haptics', () => ({ lastInputWasKeyboard: () => true, useAppHaptics: () => ({}) }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { Check, ExternalLink, Film, Image as ImageIcon, Link2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
@@ -9,6 +9,7 @@ import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import { Z_INDEX } from '@/lib/designTokens';
 import { useAppHaptics } from '@/lib/haptics';
 import { SITE } from '@/lib/links';
+import { canAutoplayPreviewVideo } from '@/lib/networkHints';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
 import { cn } from '@/lib/utils';
 import {
@@ -25,6 +26,7 @@ interface ProjectCaseStudyMediaProps {
 
 const VIDEO_UNAVAILABLE = 'project-video-unavailable';
 const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
+const EMPTY_SUBSCRIBE = () => () => {};
 
 type MediaView = 'video' | 'image';
 
@@ -52,7 +54,9 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
   const [view, setView] = useState<MediaView>(hasVideo ? 'video' : 'image');
   const [muted, setMutedState] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const allowAutoplay = useSyncExternalStore(EMPTY_SUBSCRIBE, canAutoplayPreviewVideo, () => true);
   const [showPlay, setShowPlay] = useState(reducedMotion);
+  const showPlayButton = showPlay || (!isPlaying && (reducedMotion || !allowAutoplay));
   const [copied, setCopied] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -103,7 +107,8 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
   }, [volume]);
 
   const autoplay = useEffectEvent(() => {
-    if (hasVideo && view === 'video' && !reducedMotion) void play();
+    if (!hasVideo || view !== 'video' || reducedMotion || !allowAutoplay) return;
+    void play();
   });
 
   useEffect(() => {
@@ -114,7 +119,17 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
     }
     autoplay();
     const video = videoRef.current;
+    let observer: IntersectionObserver | undefined;
+    if (video && typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver((entries) => {
+        if (!entries[0]?.isIntersecting && !video.paused) {
+          video.pause();
+        }
+      }, { threshold: 0.1 });
+      observer.observe(video);
+    }
     return () => {
+      observer?.disconnect();
       playGeneration.current += 1;
       video?.pause();
     };
@@ -181,13 +196,13 @@ export default function ProjectCaseStudyMedia({ project }: ProjectCaseStudyMedia
                 playsInline
                 onPlay={() => { setIsPlaying(true); setShowPlay(false); }}
                 onPause={() => { setIsPlaying(false); setShowPlay(true); }}
-                preload="metadata"
+                preload="none"
                 poster={getProjectThumbnail(project)}
                 className={cn('h-full w-full object-cover', view !== 'video' && 'hidden')}
               >
                 {videoSources.map((source) => <source key={source.src} src={source.src} type={source.type} />)}
               </video>
-              {view === 'video' && showPlay ? (
+              {view === 'video' && showPlayButton ? (
                 <button
                   type="button"
                   onClick={() => { tap(); void play(); }}

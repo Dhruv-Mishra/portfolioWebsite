@@ -2,16 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { RouteLoadingIndicator } from '@/components/Loading';
 import PageFlipTransition from '@/components/PageFlipTransition';
 import { useSitePrefs } from '@/hooks/useSitePrefs';
-import { Z_INDEX } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
 
 const ROUTE_SCROLL_CLASSES =
   'min-h-0 min-w-0 max-w-full overflow-y-auto overflow-x-clip px-3 sm:px-5 md:pl-12 md:pr-[var(--c-rail-gutter)] pt-[var(--c-page-header-h)] pb-[var(--c-page-footer-h)] ruler-scrollbar';
-
-const LOADING_BAR_STYLE = { zIndex: Z_INDEX.modal } as const;
 
 /** Room to finish a page: a pencil flourish, then air above the dock. */
 const PAGE_END = (
@@ -48,13 +44,6 @@ export default function RouteScrollSurface({ children }: { children: ReactNode }
       >
         {children}
         {isChatRoute ? null : PAGE_END}
-      </div>
-      <div
-        className="pointer-events-none fixed inset-x-0 top-0"
-        style={LOADING_BAR_STYLE}
-        data-route-loading-placeholder
-      >
-        <RouteLoadingIndicator />
       </div>
     </div>
   );

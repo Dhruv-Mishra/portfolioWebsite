@@ -1,6 +1,6 @@
 import { VALID_NAVIGATION_PATHS, type NavigationPath } from '@/lib/navigationPaths';
 import { isProjectSlug } from '@/lib/projectSlugs';
-import { EXPERIENCE_ENTRY_ID_SET } from '@/lib/experienceTimeline';
+import { EXPERIENCE_ENTRY_ID_SET } from '@/lib/experienceIds';
 import { isValidLabNoteSlug } from '@/lib/labNotes';
 
 export const VOICE_INVOCATION_SOURCES = [

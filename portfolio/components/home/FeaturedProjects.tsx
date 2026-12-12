@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RoutePendingMarker } from '@/components/Navigation';
 import FeaturedCarousel, { type FeaturedSlide } from '@/components/home/FeaturedCarousel';
 import { FEATURED_PROJECT_SLUGS, PROJECTS, getProjectBySlug, getProjectThumbnail } from '@/lib/projects';
 
@@ -29,6 +30,7 @@ export default function FeaturedProjects({ className }: { className?: string }) 
           className="inline-flex min-h-11 items-center font-hand text-lg text-[var(--c-ink-muted)] underline decoration-wavy decoration-[var(--c-ink-faint)] underline-offset-4 transition-colors hover:text-[var(--c-ink)] focus-ring"
         >
           See all {PROJECTS.length} projects
+          <RoutePendingMarker />
         </Link>
       </div>
       {/* The slideshow is a stack of pages under the clip of a hardboard clipboard (home.css). */}

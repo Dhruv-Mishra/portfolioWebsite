@@ -2,28 +2,42 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { BookOpen, Ellipsis, MessageSquare, Moon, Pencil, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
+import { RoutePendingMarker } from '@/components/Navigation';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
-import { onSocialPress, SOCIALS } from '@/components/SocialSidebar';
+import { onSocialPress, SOCIALS } from '@/lib/socialLinks';
 import { useDiscoActive, useMasterVolume, useSoundsMuted, useStickerProgress } from '@/hooks/useStickers';
 import { DOCK_TOKENS, Z_INDEX } from '@/lib/designTokens';
 import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
+import { canWarmCoreRoutes } from '@/lib/networkHints';
 import { commitUserMasterVolume } from '@/lib/soundManager';
 import { prepareThemeSounds, runThemeToggle } from '@/lib/themeToggleAction';
 import { cn } from '@/lib/utils';
 
-const ROUND = "flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--c-grid)] bg-[var(--c-paper)]/85 text-[var(--c-ink-muted)] shadow-sticker transition-[color,transform] duration-[var(--dur-quick)] active:scale-95 focus-ring dark:border-gray-600";
-const ROW = "flex min-h-11 items-center gap-3 rounded-xl px-2 font-hand text-lg text-[var(--c-ink)] transition-colors duration-[var(--dur-micro)] hover:bg-[var(--c-ink)]/5 focus-ring";
+const ROUND = "flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-full border-2 border-dashed border-[var(--c-grid)] bg-[var(--c-paper)]/85 text-[var(--c-ink-muted)] shadow-sticker transition-[color,transform] duration-[var(--dur-quick)] active:scale-95 focus-ring dark:border-gray-600";
+const ROW = "flex min-h-11 touch-manipulation items-center gap-3 rounded-xl px-2 font-hand text-lg text-[var(--c-ink)] transition-colors duration-[var(--dur-micro)] hover:bg-[var(--c-ink)]/5 active:bg-[var(--c-ink)]/10 focus-ring";
 const DOCK_STYLE = { zIndex: Z_INDEX.sidebar } as const;
+const DRAWER_PREFETCH_ROUTES = ['/notes', '/stickers', '/settings'] as const;
 
-function DrawerRow({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) {
+function DrawerRow({
+  href,
+  icon,
+  onSelect,
+  children,
+}: {
+  href: string;
+  icon: ReactNode;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
   return (
-    <Link href={href} prefetch={false} className={ROW}>
+    <Link href={href} prefetch={false} onClick={onSelect} className={ROW}>
       <span className="flex size-6 items-center justify-center text-[var(--c-ink-muted)]">{icon}</span>
       {children}
+      <RoutePendingMarker />
     </Link>
   );
 }
@@ -31,9 +45,11 @@ function DrawerRow({ href, icon, children }: { href: string; icon: ReactNode; ch
 /** Mobile chrome in one corner: Talk to AI Dhruv + More. Tucks away while reading down a page. */
 export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => void }) {
   const pathname = usePathname();
+  const router = useRouter();
   const drawerId = useId();
   const dockRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerWarmedRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
   // Keyed by route so a new page always starts with the dock visible.
@@ -125,8 +141,17 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
         onToggle={(event) => {
           const isOpen = event.newState === 'open';
           setOpen(isOpen);
-          if (isOpen) prepareThemeSounds();
-          else setVolumeOpen(false);
+          if (isOpen) {
+            prepareThemeSounds();
+            if (!drawerWarmedRef.current && canWarmCoreRoutes()) {
+              drawerWarmedRef.current = true;
+              for (const route of DRAWER_PREFETCH_ROUTES) {
+                if (pathname !== route) router.prefetch(route);
+              }
+            }
+          } else {
+            setVolumeOpen(false);
+          }
         }}
         aria-label="Links and settings"
         className="site-drawer w-[min(15.5rem,calc(100vw-2rem))] rounded-3xl border-2 border-dashed border-[var(--c-grid)]/60 bg-[var(--c-paper)] p-2 text-[var(--c-ink)] shadow-md md:hidden"
@@ -194,8 +219,18 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
             <MessageSquare size={16} strokeWidth={2.4} aria-hidden="true" />
           </button>
           {pathname !== '/settings' ? (
-            <Link href="/settings" onClick={openPanel} className={cn(ROUND, "hover:text-emerald-600")} aria-label="Open settings">
+            <Link
+              href="/settings"
+              prefetch={false}
+              onClick={() => {
+                openPanel();
+                drawerRef.current?.hidePopover();
+              }}
+              className={cn(ROUND, "hover:text-emerald-600")}
+              aria-label="Open settings"
+            >
               <Settings size={16} strokeWidth={2.4} aria-hidden="true" />
+              <RoutePendingMarker />
             </Link>
           ) : null}
         </div>
@@ -231,11 +266,27 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
             </span>
             Doodle on page
           </button>
-          <DrawerRow href="/notes" icon={<BookOpen size={18} aria-hidden="true" />}>Engineering notes</DrawerRow>
-          <DrawerRow href="/stickers" icon={<Sticker size={18} aria-hidden="true" />}>
+          <DrawerRow
+            href="/notes"
+            icon={<BookOpen size={18} aria-hidden="true" />}
+            onSelect={() => drawerRef.current?.hidePopover()}
+          >
+            Engineering notes
+          </DrawerRow>
+          <DrawerRow
+            href="/stickers"
+            icon={<Sticker size={18} aria-hidden="true" />}
+            onSelect={() => drawerRef.current?.hidePopover()}
+          >
             Sticker album <span className="ml-auto font-code text-sm text-[var(--c-ink-muted)]">{unlocked}/{total}</span>
           </DrawerRow>
-          <DrawerRow href="/guestbook" icon={<PenLine size={18} aria-hidden="true" />}>Sign the guestbook</DrawerRow>
+          <DrawerRow
+            href="/guestbook"
+            icon={<PenLine size={18} aria-hidden="true" />}
+            onSelect={() => drawerRef.current?.hidePopover()}
+          >
+            Sign the guestbook
+          </DrawerRow>
         </div>
       </div>
     </>

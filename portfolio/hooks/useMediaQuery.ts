@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { LAYOUT_TOKENS } from '@/lib/designTokens';
 
 export const MOBILE_QUERY = `(max-width: ${LAYOUT_TOKENS.mobileBreakpoint - 1}px)`;
+export const DESKTOP_QUERY = `(min-width: ${LAYOUT_TOKENS.mobileBreakpoint}px)`;
 /** Hover-capable fine pointer: excludes phones, tablets, and touch-first hybrids. */
 export const FINE_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
 
@@ -30,4 +31,5 @@ export function useMediaQuery(query: string): boolean {
 }
 
 export const useIsMobile = (): boolean => useMediaQuery(MOBILE_QUERY);
+export const useIsDesktopViewport = (): boolean => useMediaQuery(DESKTOP_QUERY);
 export const useDesktopOnly = (): boolean => useMediaQuery(FINE_POINTER_QUERY);

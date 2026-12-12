@@ -101,7 +101,6 @@ html[data-disco="on"] body::before {
   background-size: 200% 200%;
   animation: disco-overlay 18s ease-in-out infinite;
   transform: translateZ(0);
-  will-change: background-position;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -168,7 +167,6 @@ html[data-disco="on"] body::before {
   top: -10vmax;
   left: -10vmax;
   border-radius: 50%;
-  filter: blur(0.5px);
   will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
 }
@@ -550,7 +548,7 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="wiggle"] {
     disco-spin-prop 1200ms ease-in-out infinite;
   animation-delay: 0ms, var(--disco-motion-delay, 0ms);
   transform-origin: center;
-  will-change: color, rotate;
+  will-change: rotate;
 }
 
 html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="shimmy"] {
@@ -558,7 +556,7 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="shimmy"] {
     disco-heading-color 6s linear infinite,
     disco-shimmy 800ms ease-in-out infinite;
   animation-delay: 0ms, var(--disco-motion-delay, 0ms);
-  will-change: color, transform;
+  will-change: transform;
 }
 
 html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="breath"] {
@@ -566,7 +564,7 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="breath"] {
     disco-heading-color 6s linear infinite,
     disco-breath 2000ms ease-in-out infinite;
   animation-delay: 0ms, var(--disco-motion-delay, 0ms);
-  will-change: color, transform;
+  will-change: transform;
 }
 
 html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="bob"] {
@@ -574,7 +572,7 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="bob"] {
     disco-heading-color 6s linear infinite,
     disco-bob 1100ms ease-in-out infinite;
   animation-delay: 0ms, var(--disco-motion-delay, 0ms);
-  will-change: color, transform;
+  will-change: transform;
 }
 
 @supports not (rotate: 1deg) {
@@ -583,7 +581,7 @@ html[data-disco="on"] :is(h1, h2, h3)[data-disco-motion="bob"] {
       disco-heading-color 6s linear infinite,
       disco-wiggle 1200ms ease-in-out infinite;
     animation-delay: 0ms, var(--disco-motion-delay, 0ms);
-    will-change: color, transform;
+    will-change: transform;
   }
 }
 

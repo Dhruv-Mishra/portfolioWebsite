@@ -277,6 +277,7 @@ html[data-notes="cardboard"] :is(.chat-note[data-from="user"], .chat-dock > .cha
 
 /* The text box eases its height while the reply is written (useSmoothHeight). */
 .chat-note-grow { transition: height var(--dur-quick) var(--ease-paper); }
+html[data-lite] .chat-note-grow { transition: none; }
 .chat-note-text { min-height: 1lh; white-space: pre-wrap; overflow-wrap: break-word; }
 .chat-note-text[data-filler] { font-style: italic; opacity: .55; }
 

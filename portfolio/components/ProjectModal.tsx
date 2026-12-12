@@ -1,6 +1,6 @@
 "use client";
 import { ArrowUpRight, Check, Link2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -16,6 +16,7 @@ import { Z_INDEX } from '@/lib/designTokens';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, FLIGHT, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
+import { canAutoplayPreviewVideo } from '@/lib/networkHints';
 import { soundManager } from '@/lib/soundManager';
 import { SITE } from '@/lib/links';
 import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
@@ -36,6 +37,7 @@ interface ProjectModalProps {
 
 const VIDEO_UNAVAILABLE = 'project-video-unavailable';
 const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
+const EMPTY_SUBSCRIBE = () => () => {};
 
 /** The wall card this sheet opened from, when it is on screen to fly from and back to. */
 function visibleCard(slug: string): HTMLElement | null {
@@ -61,6 +63,7 @@ function useCardFlight(slug: string) {
   const [isPresent, safeToRemove] = usePresence();
   const flownRef = useRef<HTMLElement | null>(null);
   const flightRef = useRef<Flight | null>(null);
+  const takeoffFinishedRef = useRef<Promise<void> | null>(null);
   const presentRef = useRef(isPresent);
   const enabled = !reducedMotion && noteFlight !== 'fade';
 
@@ -90,6 +93,7 @@ function useCardFlight(slug: string) {
     if (noteFlight === 'pin') void release(shownFastener(card));
     const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content: sheetContent(sheet) });
     flightRef.current = flight;
+    takeoffFinishedRef.current = flight.finished.then(() => undefined, () => undefined);
     card.dataset.away = '';
     void flight.finished.then(() => {
       if (flightRef.current === flight) ground();
@@ -155,7 +159,7 @@ function useCardFlight(slug: string) {
     };
   }, []);
 
-  return sheetRef;
+  return { sheetRef, takeoffFinishedRef };
 }
 
 export default function ProjectModal({ project, onClose }: ProjectModalProps) {
@@ -177,7 +181,7 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
 
 function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; titleId: string; onClose: () => void }) {
   const highlightsId = useId();
-  const sheetRef = useCardFlight(project.slug);
+  const { sheetRef, takeoffFinishedRef } = useCardFlight(project.slug);
   const { externalLink, selection, tap } = useAppHaptics();
   const reducedMotion = useEffectiveReducedMotion();
   const masterVolume = useMasterVolume();
@@ -195,8 +199,10 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
   const playGeneration = useRef(0);
   const [muted, setMutedState] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
-  // Reduced motion never autoplays: the poster waits behind a play button.
-  const [showPlay, setShowPlay] = useState(reducedMotion);
+  const allowAutoplay = useSyncExternalStore(EMPTY_SUBSCRIBE, canAutoplayPreviewVideo, () => true);
+  // Reduced motion or Save-Data/lite never autoplays: the poster waits behind a play button.
+  const [showPlay, setShowPlay] = useState(() => reducedMotion || !allowAutoplay);
+  const showPlayButton = showPlay || (!isPlaying && (reducedMotion || !allowAutoplay));
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -266,14 +272,36 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
   }, []);
 
   const autoplay = useEffectEvent(() => {
-    if (!reducedMotion) void play();
+    if (reducedMotion || !allowAutoplay) return;
+    const takeoff = takeoffFinishedRef.current;
+    if (!takeoff) {
+      void play();
+      return;
+    }
+    const generation = playGeneration.current;
+    void takeoff.then(() => {
+      if (generation === playGeneration.current && videoRef.current?.isConnected) {
+        void play();
+      }
+    });
   });
 
-  // The video is slide 0: it plays on open and whenever it is swiped back into view.
+  // The video is slide 0: it plays once takeoff finishes (so decode never competes with card flight)
+  // and pauses automatically when scrolled out of view.
   useEffect(() => {
     autoplay();
     const video = videoRef.current;
+    let observer: IntersectionObserver | undefined;
+    if (video && typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver((entries) => {
+        if (!entries[0]?.isIntersecting && !video.paused) {
+          video.pause();
+        }
+      }, { threshold: 0.1 });
+      observer.observe(video);
+    }
     return () => {
+      observer?.disconnect();
       playGeneration.current += 1;
       video?.pause();
     };
@@ -281,7 +309,8 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
 
   const handleSlideChange = useCallback((index: number) => {
     if (index === 0) {
-      if (!reducedMotion) void play();
+      if (!reducedMotion && canAutoplayPreviewVideo()) void play();
+      else setShowPlay(true);
       return;
     }
     pause(false);
@@ -336,13 +365,13 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
             playsInline
             onPlay={() => { setIsPlaying(true); setShowPlay(false); }}
             onPause={() => { setIsPlaying(false); setShowPlay(true); }}
-            preload="metadata"
+            preload="none"
             poster={getProjectThumbnail(project)}
             className="h-full w-full object-cover"
           >
             {videoSources.map((source) => <source key={source.src} src={source.src} type={source.type} />)}
           </video>
-          {showPlay ? (
+          {showPlayButton ? (
             <button
               type="button"
               onClick={() => { tap(); void play(); }}

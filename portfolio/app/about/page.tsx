@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import ExperienceTimeline from '@/components/ExperienceTimeline';
+import { RoutePendingMarker } from '@/components/Navigation';
 import AboutVoiceLink from '@/components/about/AboutVoiceLink';
 import PinBoard, { type BoardNote } from '@/components/about/PinBoard';
 import { ABOUT_PHOTO } from '@/lib/assets';
@@ -38,7 +39,7 @@ const NOTES: readonly BoardNote[] = [
           I&apos;m Dhruv, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on. My incident-triage agents cut manual on-call triage by 40%, and I trimmed $240K a year off the Azure bill of a backend serving 7 billion requests a day.
         </p>
         <p>
-          After hours I build voice agents like <Link className="board-link focus-ring" href="/projects?project=invoke" prefetch={false}>Invoke</Link> and <Link className="board-link focus-ring" href="/projects?project=jarvis-voice-agent" prefetch={false}>Jarvis</Link>. I studied CS and Applied Math (Honors) at IIIT Delhi, compete as a Codeforces Expert, and spend the rest of my time lifting, playing chess and overclocking PCs.
+          After hours I build voice agents like <Link className="board-link focus-ring" href="/projects?project=invoke" prefetch={false}>Invoke<RoutePendingMarker /></Link> and <Link className="board-link focus-ring" href="/projects?project=jarvis-voice-agent" prefetch={false}>Jarvis<RoutePendingMarker /></Link>. I studied CS and Applied Math (Honors) at IIIT Delhi, compete as a Codeforces Expert, and spend the rest of my time lifting, playing chess and overclocking PCs.
         </p>
       </>
     ),
@@ -116,7 +117,7 @@ const NOTES: readonly BoardNote[] = [
     body: <p>Shipping AI agents for on-call engineers at Microsoft, and voice agents after hours.</p>,
     more: (
       <p>
-        The triage agents use MCP servers for Kusto, service health and config, with fallbacks and a human hand-off. Read the deeper teardowns in <Link className="board-link focus-ring" href="/notes" prefetch={false}>engineering notes</Link>, or see the <a className="board-link focus-ring" href="#experience">timeline below</a> for the rest.
+        The triage agents use MCP servers for Kusto, service health and config, with fallbacks and a human hand-off. Read the deeper teardowns in <Link className="board-link focus-ring" href="/notes" prefetch={false}>engineering notes<RoutePendingMarker /></Link>, or see the <a className="board-link focus-ring" href="#experience">timeline below</a> for the rest.
       </p>
     ),
   },

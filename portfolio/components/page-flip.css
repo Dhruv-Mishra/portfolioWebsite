@@ -20,14 +20,12 @@
     opacity: 1;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(0deg) translateX(0);
-    box-shadow: 0 0 0 transparent;
   }
 
   to {
     opacity: 0;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(-3.5deg) translateX(-18px);
-    box-shadow: -14px 0 28px -12px rgb(0 0 0 / 0.14);
   }
 }
 
@@ -36,14 +34,12 @@
     opacity: 0;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(3.5deg) translateX(18px);
-    box-shadow: -12px 0 24px -12px rgb(0 0 0 / 0.12);
   }
 
   to {
     opacity: 1;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(0deg) translateX(0);
-    box-shadow: 0 0 0 transparent;
   }
 }
 
@@ -52,14 +48,12 @@
     opacity: 1;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(0deg) translateX(0);
-    box-shadow: 0 0 0 transparent;
   }
 
   to {
     opacity: 0;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(3.5deg) translateX(18px);
-    box-shadow: -12px 0 24px -12px rgb(0 0 0 / 0.12);
   }
 }
 
@@ -68,14 +62,12 @@
     opacity: 0;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(-3.5deg) translateX(-18px);
-    box-shadow: -14px 0 28px -12px rgb(0 0 0 / 0.14);
   }
 
   to {
     opacity: 1;
     transform-origin: left center;
     transform: perspective(1800px) rotateY(0deg) translateX(0);
-    box-shadow: 0 0 0 transparent;
   }
 }
 

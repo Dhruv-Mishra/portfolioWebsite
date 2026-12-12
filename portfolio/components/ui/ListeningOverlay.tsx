@@ -32,7 +32,7 @@ function useElapsedSeconds(): number {
   useEffect(() => {
     const id = window.setInterval(() => {
       setSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 250);
+    }, 1000);
     return () => window.clearInterval(id);
   }, [startedAt]);
 
@@ -60,20 +60,6 @@ function Waveform({ analyser, active }: WaveformProps) {
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return;
 
-    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    const resize = () => {
-      const { clientWidth, clientHeight } = canvas;
-      const w = Math.max(1, Math.floor(clientWidth * dpr));
-      const h = Math.max(1, Math.floor(clientHeight * dpr));
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-    };
-    resize();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
-    ro?.observe(canvas);
-
-    const buf = new Uint8Array(analyser.frequencyBinCount);
-
     const computeColor = () => {
       try {
         const v = getComputedStyle(canvas).getPropertyValue('color').trim();
@@ -82,13 +68,29 @@ function Waveform({ analyser, active }: WaveformProps) {
         return '#222';
       }
     };
+    let fillColor = computeColor();
+
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const resize = () => {
+      const { clientWidth, clientHeight } = canvas;
+      const w = Math.max(1, Math.floor(clientWidth * dpr));
+      const h = Math.max(1, Math.floor(clientHeight * dpr));
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      fillColor = computeColor();
+    };
+    resize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
+
+    const buf = new Uint8Array(analyser.frequencyBinCount);
 
     const draw = () => {
       analyser.getByteFrequencyData(buf);
       const W = canvas.width;
       const H = canvas.height;
       ctx2d.clearRect(0, 0, W, H);
-      ctx2d.fillStyle = computeColor();
+      ctx2d.fillStyle = fillColor;
       const bars = NUM_BARS;
       const gap = Math.max(2, Math.floor(W / (bars * 5)));
       const barW = Math.max(2, Math.floor((W - gap * (bars + 1)) / bars));

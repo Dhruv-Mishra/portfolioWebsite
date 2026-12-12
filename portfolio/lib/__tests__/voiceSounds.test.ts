@@ -197,6 +197,8 @@ describe('voiceSounds', () => {
 
   it('disconnects each cue once its last voice ends', () => {
     sounds.playVoiceConnect();
+    // Flush deferred idle room-convolver warmup before asserting the convolver bus.
+    vi.advanceTimersByTime(10);
     sounds.playVoiceAction();
     const ctx = contexts[0]!;
     expect(ctx.nodes.some(node => node.kind === 'convolver' && node.outputs.has(ctx.destination))).toBe(true);

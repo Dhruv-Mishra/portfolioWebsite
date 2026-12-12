@@ -888,6 +888,8 @@ describe('audioEngine: master chain and idle suspension', () => {
     expect(compressorNode.ratio.value).toBe(6);
     expect(compressorNode.attack.value).toBe(0.003);
     expect(compressorNode.release.value).toBe(0.08);
+    // Room convolver builds asynchronously in idle so first-tap INP stays ~0ms.
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(convolverNode.buffer).not.toBeNull();
     expect(eng!.roomSend?.gain.value).toBeCloseTo(ROOM_SEND_GAIN);
 

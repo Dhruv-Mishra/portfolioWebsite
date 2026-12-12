@@ -14,7 +14,7 @@
     "ipv6": "on",
     "ech": "on",
     "pq_keyex": "on",
-    "speed_brain": "on",
+    "speed_brain": "off",
     "email_obfuscation": "off",
     "rocket_loader": "off",
     "browser_cache_ttl": 0,
@@ -28,7 +28,7 @@
       "ref": "portfolio_edge_html_cache",
       "description": "Edge-cache static HTML, case studies, notes, Markdown, and llms.txt on prod + staging",
       "enabled": true,
-      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (len(http.request.uri.query) eq 0) and (not (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0)) and (not http.cookie contains \"dhruv_admin_unlock\") and (not http.cookie contains \"dhruv_matrix_notes_access\") and (http.request.uri.path in {\"/\" \"/projects\" \"/about\" \"/chat\" \"/settings\" \"/stickers\" \"/notes\" \"/index.md\" \"/about.md\" \"/projects.md\" \"/notes.md\" \"/resume.md\" \"/llms.txt\" \"/llms-full.txt\" \"/sitemap.xml\" \"/robots.txt\"} or starts_with(http.request.uri.path, \"/projects/\") or starts_with(http.request.uri.path, \"/notes/\"))",
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (len(http.request.uri.query) eq 0 or (http.request.uri.path eq \"/projects\" and starts_with(http.request.uri.query, \"project=\") and not http.request.uri.query contains \"&\")) and (not (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0)) and (not http.cookie contains \"dhruv_admin_unlock\") and (not http.cookie contains \"dhruv_matrix_notes_access\") and (http.request.uri.path in {\"/\" \"/projects\" \"/about\" \"/chat\" \"/settings\" \"/stickers\" \"/notes\" \"/index.md\" \"/about.md\" \"/projects.md\" \"/notes.md\" \"/resume.md\" \"/llms.txt\" \"/llms-full.txt\" \"/sitemap.xml\" \"/robots.txt\"} or starts_with(http.request.uri.path, \"/projects/\") or starts_with(http.request.uri.path, \"/notes/\"))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
@@ -45,9 +45,9 @@
     },
     {
       "ref": "portfolio_edge_static_assets",
-      "description": "Edge-cache immutable static assets on prod + staging (respect origin TTL)",
+      "description": "Edge-cache immutable static assets and root web manifest/icons on prod + staging (respect origin TTL)",
       "enabled": true,
-      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (starts_with(http.request.uri.path, \"/_next/static/\") or starts_with(http.request.uri.path, \"/voice/\") or starts_with(http.request.uri.path, \"/sounds/\") or (starts_with(http.request.uri.path, \"/resources/\") and http.request.uri.path ne \"/resources/resume.pdf\"))",
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and (http.request.method in {\"GET\" \"HEAD\"}) and (starts_with(http.request.uri.path, \"/_next/static/\") or starts_with(http.request.uri.path, \"/voice/\") or starts_with(http.request.uri.path, \"/sounds/\") or (starts_with(http.request.uri.path, \"/resources/\") and http.request.uri.path ne \"/resources/resume.pdf\") or http.request.uri.path in {\"/manifest.json\" \"/favicon.ico\" \"/icon-192.png\" \"/icon-512.png\" \"/apple-touch-icon.png\"})",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
@@ -63,7 +63,7 @@
       "ref": "portfolio_edge_bypass_dynamic",
       "description": "Always bypass cache for RSC payloads, dynamic routes, and auth cookies on prod + staging",
       "enabled": true,
-      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and ((http.request.uri.query contains \"_rsc\") or (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0) or (http.cookie contains \"dhruv_admin_unlock\") or (http.cookie contains \"dhruv_matrix_notes_access\") or (starts_with(http.request.uri.path, \"/api/\")) or (http.request.uri.path in {\"/chat/respond\" \"/chat/suggestions\" \"/admin\" \"/matrix-notes\" \"/guestbook\"}))",
+      "expression": "(http.host in {\"whoisdhruv.com\" \"staging.whoisdhruv.com\"}) and ((http.request.uri.query contains \"_rsc\") or (len(http.request.headers[\"rsc\"]) > 0 or len(http.request.headers[\"next-router-state-tree\"]) > 0 or len(http.request.headers[\"next-router-prefetch\"]) > 0 or len(http.request.headers[\"next-router-segment-prefetch\"]) > 0 or len(http.request.headers[\"next-url\"]) > 0) or (http.cookie contains \"dhruv_admin_unlock\") or (http.cookie contains \"dhruv_matrix_notes_access\") or (starts_with(http.request.uri.path, \"/api/\")) or (starts_with(http.request.uri.path, \"/admin\")) or (starts_with(http.request.uri.path, \"/matrix-notes\")) or (starts_with(http.request.uri.path, \"/guestbook\")) or (http.request.uri.path in {\"/chat/respond\" \"/chat/suggestions\"}))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": false

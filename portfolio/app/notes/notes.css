@@ -162,9 +162,11 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   display: none;
 }
 
-.notes-card:hover {
-  border-color: color-mix(in srgb, var(--c-ink) 34%, transparent);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .notes-card:hover {
+    border-color: color-mix(in srgb, var(--c-ink) 34%, transparent);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.24);
+  }
 }
 
 .notes-card:active {
@@ -509,10 +511,12 @@ html:not([data-pref-tape="on"]) .notes-card::before {
     box-shadow var(--dur-quick) var(--ease-paper);
 }
 
-.note-pager-card:hover {
-  border-color: color-mix(in srgb, var(--c-ink) 36%, transparent);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.22);
+@media (hover: hover) and (pointer: fine) {
+  .note-pager-card:hover {
+    border-color: color-mix(in srgb, var(--c-ink) 36%, transparent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.22);
+  }
 }
 
 .note-pager-card:active {

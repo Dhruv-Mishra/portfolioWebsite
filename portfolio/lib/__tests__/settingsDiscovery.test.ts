@@ -9,15 +9,12 @@ describe('settings discovery', () => {
   });
 
   it('registers a terminal settings command with a clean route target', () => {
-    vi.useFakeTimers();
     const push = vi.fn();
     const result = createCommandRegistry({ push } as never).settings([]);
 
     expect(result).toMatchObject({ output: 'Opening site settings...' });
     if ('action' in result) result.action?.();
-    vi.runAllTimers();
     expect(push).toHaveBeenCalledWith('/settings');
-    vi.useRealTimers();
   });
 
   it('publishes the settings route in the sitemap', () => {

@@ -1,11 +1,12 @@
 "use client";
-import { useState, useEffect, useCallback } from 'react';
+import { lazy, useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
+import { DeferredDialog } from '@/components/ui/DeferredDialog';
 import { useIsDesktopViewport, useIsMobile } from '@/hooks/useMediaQuery';
 import { PAPER_NOISE_SVG } from '@/lib/assets';
 import { GRID_PATTERN, Z_INDEX } from '@/lib/designTokens';
 import { TOGGLE_DOODLE_MODE_EVENT } from '@/lib/doodleModeEvents';
-const FeedbackNote = dynamic(() => import('./FeedbackNote'), { ssr: false });
+const FeedbackNote = lazy(() => import('./FeedbackNote'));
 // Desktop-only right rail; mobile renders SiteDock instead so phones never download SocialSidebar.
 const SocialSidebar = dynamic(() => import('./SocialSidebar'), { ssr: false });
 // Mobile-only chrome; desktop visitors never download it.
@@ -34,17 +35,13 @@ const BASE_STYLE = { zIndex: Z_INDEX.base } as const;
 
 export default function SketchbookLayout({ children }: { children: React.ReactNode }) {
     const [feedbackOpen, setFeedbackOpen] = useState(false);
-    const [feedbackLoaded, setFeedbackLoaded] = useState(false);
     const [doodleMounted, setDoodleMounted] = useState(false);
     const [doodleOpen, setDoodleOpen] = useState(false);
     const isMobile = useIsMobile();
     const isDesktopViewport = useIsDesktopViewport();
 
     // Listen for 'open-feedback' custom event (from terminal command)
-    const openFeedback = useCallback(() => {
-        setFeedbackLoaded(true);
-        setFeedbackOpen(true);
-    }, []);
+    const openFeedback = useCallback(() => setFeedbackOpen(true), []);
     const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
     const toggleDoodle = useCallback(() => {
         setDoodleMounted(true);
@@ -120,7 +117,9 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
 
                 {isDesktopViewport ? <SocialSidebar onFeedbackClick={openFeedback} /> : null}
                 {isMobile ? <SiteDock onFeedbackClick={openFeedback} /> : null}
-                {feedbackLoaded ? <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} /> : null}
+                <DeferredDialog open={feedbackOpen} label="the feedback form" onCancel={closeFeedback}>
+                    <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} />
+                </DeferredDialog>
                 {doodleMounted ? <SketchbookDoodleOverlay open={doodleOpen} onClose={closeDoodle} /> : null}
             </div>
         </div>

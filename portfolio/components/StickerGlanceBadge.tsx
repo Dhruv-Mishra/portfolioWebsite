@@ -6,7 +6,7 @@
  * earned at least one sticker. Gently fades and slides in and auto-tucks.
  */
 import { memo, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { usePathname } from 'next/navigation';
 import { useStickerProgress } from '@/hooks/useStickers';
 import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';

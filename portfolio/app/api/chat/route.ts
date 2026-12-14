@@ -685,7 +685,7 @@ function createStreamingResponse(
   return new Response(stream, {
     headers: {
       'Content-Type': `${CHAT_STREAM_CONTENT_TYPE}; charset=utf-8`,
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'no-store, no-transform',
       'X-Accel-Buffering': 'no',
     },
   });

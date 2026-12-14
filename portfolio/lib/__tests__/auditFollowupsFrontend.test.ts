@@ -18,8 +18,8 @@ const state = vi.hoisted(() => ({
   closePanel: vi.fn(),
   useStickyChat: vi.fn(),
 }));
-vi.mock('next/link', () => ({ default: 'a' }));
-vi.mock('next/dynamic', () => ({ default: () => (props: { projectSlug: string | null }) => React.createElement('div', { 'data-test-project-modal': '', ...props }) }));
+vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
+vi.mock('@/components/ChatProjectModal', () => ({ default: (props: { projectSlug: string | null }) => React.createElement('div', { 'data-test-project-modal': '', ...props }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }) }));
 vi.mock('@/hooks/useEffectiveReducedMotion', () => ({ useEffectiveReducedMotion: () => state.reducedMotion }));
@@ -270,12 +270,31 @@ describe('chat project-close event ownership', () => {
     expect(node.textContent).toBe('Thinking...');
   });
 
+  it('replaces filler immediately with streamed text but does not run an action until the final reply', async () => {
+    const chat = () => React.createElement<StickyNoteChatProps>(StickyNoteChat, { variant: 'home' });
+    const reply: ChatMessage = { id: 'stream', role: 'assistant', content: 'Thinking...', isFiller: true, timestamp: 0 };
+    state.messages = [reply];
+    state.isLoading = true;
+    const view = await render(chat());
+    const note = () => view.root.findByProps({ className: 'chat-note-text' });
+    expect(note().findByType('span').children).toEqual(['Thinking...']);
+    const partial = { ...reply, content: 'Opening', isFiller: false, projectSlug: PROJECT_SLUG_LIST[0], isStreaming: true };
+    state.messages = [partial];
+    await act(async () => view.update(chat()));
+    expect(note().findByType('span').children).toEqual(['Opening']);
+    expect(view.root.findAllByProps({ 'data-test-project-modal': '' })).toHaveLength(0);
+    state.isLoading = false;
+    state.messages = [{ ...partial, content: 'Opening.', isStreaming: false }];
+    await act(async () => view.update(chat()));
+    expect(note().findByType('span').children).toEqual(['Opening.']);
+    expect(view.root.findByProps({ 'data-test-project-modal': '' }).props.projectSlug).toBe(PROJECT_SLUG_LIST[0]);
+  });
+
   it('claims close only while its project modal is open, including after reopening', async () => {
     const view = await render(React.createElement<StickyNoteChatProps>(StickyNoteChat, { variant: 'home' }));
     for (const id of ['project-one', 'project-two']) {
       state.messages = [{ id, role: 'assistant', content: 'Opening.', timestamp: 0, projectSlug: PROJECT_SLUG_LIST[0] }];
       await act(async () => view.update(React.createElement<StickyNoteChatProps>(StickyNoteChat, { variant: 'home' })));
-      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
       expect(view.root.findByProps({ 'data-test-project-modal': '' }).props.projectSlug).toBe(PROJECT_SLUG_LIST[0]);
       await act(async () => {
         expect(requestCloseProject()).toEqual({ handled: true, result: { ok: true, spokenText: 'Closing that project.' } });

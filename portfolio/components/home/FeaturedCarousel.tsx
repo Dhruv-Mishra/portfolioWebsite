@@ -1,10 +1,10 @@
 "use client";
 
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { RoutePendingMarker } from '@/components/Navigation';
+import { canWarmNoncriticalAssets } from '@/lib/networkHints';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { FEATURED_CAROUSEL as F } from '@/lib/designTokens';
 
@@ -63,9 +63,10 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
   }, [count]);
 
   useEffect(() => {
+    if (!running || warmNext || !canWarmNoncriticalAssets()) return;
     const timer = setTimeout(() => setWarmNext(true), 1200);
     return () => clearTimeout(timer);
-  }, []);
+  }, [running, warmNext]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -173,8 +174,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
       >
         {slides.map((slide, i) => {
           const state = stateOf(i);
-          // Avoid fetching slide 1 during initial LCP paint; warm it shortly after mount or on first navigation.
-          const showImage = state === 'active' || state === 'leaving' || (state === 'next' && (warmNext || cycle > 0));
+          const showImage = state === 'active' || state === 'leaving' || (state === 'next' && warmNext);
           return (
             <article
               key={slide.slug}
@@ -196,8 +196,8 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                       alt={`${slide.name} preview`}
                       fill
                       sizes="(max-width: 639px) calc(100vw - 5.25rem), (min-width: 1800px) 290px, 240px"
-                      loading={i === 0 ? 'eager' : 'lazy'}
-                      fetchPriority={i === 0 ? 'high' : 'low'}
+                      loading="lazy"
+                      fetchPriority={state === 'active' ? 'auto' : 'low'}
                       placeholder="blur"
                       blurDataURL={slide.blurDataURL}
                       className="object-cover"
@@ -215,7 +215,6 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                     className="rounded-sm after:absolute after:inset-0 focus-ring"
                   >
                     {slide.name}
-                    <RoutePendingMarker />
                   </Link>
                 </h3>
                 <p className="mt-1.5 line-clamp-3 font-body text-[length:var(--t-small)] leading-[var(--lh-body)] text-[var(--c-ink)] md:text-[0.9375rem]">

@@ -5,13 +5,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useSitePrefs } from '@/hooks/useSitePrefs';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
-import { boxOf, fly, rotationOf } from '@/lib/flight';
+import { boxOf, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
 import { moveFocus } from '@/lib/quietFocus';
 import { soundManager } from '@/lib/soundManager';
 import './flyout.css';
 
-type Phase = 'idle' | 'releasing' | 'opening' | 'open' | 'closing';
+type Phase = 'idle' | 'opening' | 'open' | 'closing';
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
@@ -26,6 +26,7 @@ const noteIn = (slot: HTMLElement | undefined) => slot?.querySelector<HTMLElemen
 export function useFlyout() {
   const [openId, setOpenId] = useState<string | null>(null);
   const phaseRef = useRef<Phase>('idle');
+  const flightRef = useRef<Flight | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -42,17 +43,16 @@ export function useFlyout() {
     else slots.current.delete(id);
   }, []);
 
-  const open = useCallback(async (id: string) => {
+  const open = useCallback((id: string) => {
     if (phaseRef.current !== 'idle') return;
-    phaseRef.current = 'releasing';
+    phaseRef.current = 'opening';
     tap();
     setMode(preferred);
     if (preferred === 'pin') {
       const fastener = shownFastener(slots.current.get(id));
       if (fastener) soundManager.play('fastener-off');
-      await release(fastener);
+      release(fastener);
     }
-    phaseRef.current = 'opening';
     setOpenId(id);
   }, [preferred, tap]);
 
@@ -70,16 +70,15 @@ export function useFlyout() {
     dialog.dataset.state = 'open';
     soundManager.play('modal-open');
     openPanel();
-    if (mode === 'fade') {
-      phaseRef.current = 'open';
-      return;
-    }
+    phaseRef.current = 'open';
+    if (mode === 'fade') return;
     const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content: [content] });
+    flightRef.current = flight;
     note.dataset.away = '';
     void flight.finished.then(() => {
+      if (flightRef.current !== flight) return;
       flight.cleanup();
-      // A forced close during the flight has already reset the wall.
-      if (phaseRef.current === 'opening') phaseRef.current = 'open';
+      flightRef.current = null;
     });
   }, [openId, mode, openPanel]);
 
@@ -91,11 +90,13 @@ export function useFlyout() {
     const note = noteIn(slot);
     if (!dialog || !sheet || !content || !slot || !note || phaseRef.current !== 'open') return;
     phaseRef.current = 'closing';
+    flightRef.current?.cleanup();
+    flightRef.current = null;
     dialog.dataset.state = 'closing';
     soundManager.play('modal-close');
     closePanel();
     if (mode === 'fade') {
-      await wait(160);
+      if (!reducedMotion) await wait(160);
       dialog.close();
     } else {
       const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content: [content], back: true });
@@ -106,18 +107,20 @@ export function useFlyout() {
     delete note.dataset.away;
     moveFocus(slot.querySelector<HTMLElement>('[data-flyout-open]'));
     setOpenId(null);
+    phaseRef.current = 'idle';
     const fastener = shownFastener(slot);
     if (fastener?.dataset.off !== undefined) {
       await secure(fastener, note);
       soundManager.play('fastener-on');
       tap();
     }
-    phaseRef.current = 'idle';
-  }, [openId, mode, closePanel, tap]);
+  }, [openId, mode, reducedMotion, closePanel, tap]);
 
   // A forced close (a second Escape, a same-page link, navigation) skips the flight; put the wall back as it was.
   const onClose = useCallback(() => {
-    if (phaseRef.current === 'closing' || !openId) return;
+    if (dialogRef.current?.open || phaseRef.current === 'closing' || !openId) return;
+    flightRef.current?.cleanup();
+    flightRef.current = null;
     const slot = slots.current.get(openId);
     const note = noteIn(slot);
     if (note) delete note.dataset.away;

@@ -326,7 +326,7 @@ describe('look preferences', () => {
   });
 
   it.each([
-    ['the default board, which the HTML already preloads', null, { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' }, []],
+    ['a lite device', null, { prefPaper: 'on', chalkboard: 'green', surface: 'canvas', lite: '' }, []],
     ['a light canvas', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' }, ['canvas-weave']],
     ['light drawing paper', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'paper' }, ['paper-grain']],
     ['the flat slate', 'dark', { prefPaper: 'on', chalkboard: 'slate', surface: 'canvas' }, []],
@@ -339,24 +339,16 @@ describe('look preferences', () => {
     new Function('e', 'document', 'localStorage', 'matchMedia', TEXTURE_PRELOAD_SNIPPET)({ dataset }, doc, local, () => ({ matches: true }));
 
     expect(links.map((link) => link.href)).toEqual(textures.map((name) => `/resources/textures/${name}.webp`));
-    expect(links.every((link) => link.rel === 'preload' && link.as === 'image' && link.fetchPriority === 'auto')).toBe(true);
+    expect(links.every((link) => link.rel === 'preload' && link.as === 'image' && link.fetchPriority === 'high')).toBe(true);
     expect(links.every((link) => link.type === undefined)).toBe(true);
   });
 
-  it('preloads AVIF textures with image/avif and WebP textures without a type override at auto priority', async () => {
-    const { DEFAULT_SURFACE_TEXTURES, TEXTURE_PRELOAD_SNIPPET, texturePreloadHref } = await import('@/lib/lookBoot');
-    expect(texturePreloadHref('chalk-smudge-2')).toBe('/resources/textures/chalk-smudge-2.avif');
-    expect(texturePreloadHref('slate-grain')).toBe('/resources/textures/slate-grain.webp');
-
-    // Run the generated snippet with an empty already-preloaded set so both default dark textures (one WebP, one AVIF) execute.
-    const snippetWithoutDefaultSkip = TEXTURE_PRELOAD_SNIPPET.replace(
-      `S=${JSON.stringify(DEFAULT_SURFACE_TEXTURES)}`,
-      'S=[]',
-    );
+  it('preloads the default board with AVIF type detection on first visit', async () => {
+    const { TEXTURE_PRELOAD_SNIPPET } = await import('@/lib/lookBoot');
     const links: Array<Record<string, string>> = [];
     const doc = { createElement: () => ({}), head: { append: (link: Record<string, string>) => links.push(link) } };
-    const local = { getItem: () => 'dark' };
-    new Function('e', 'document', 'localStorage', 'matchMedia', snippetWithoutDefaultSkip)(
+    const local = { getItem: () => null };
+    new Function('e', 'document', 'localStorage', 'matchMedia', TEXTURE_PRELOAD_SNIPPET)(
       { dataset: { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' } },
       doc,
       local,
@@ -364,8 +356,8 @@ describe('look preferences', () => {
     );
 
     expect(links).toEqual([
-      { rel: 'preload', as: 'image', fetchPriority: 'auto', href: '/resources/textures/slate-grain.webp' },
-      { rel: 'preload', as: 'image', fetchPriority: 'auto', type: 'image/avif', href: '/resources/textures/chalk-smudge-2.avif' },
+      { rel: 'preload', as: 'image', fetchPriority: 'high', href: '/resources/textures/slate-grain.webp' },
+      { rel: 'preload', as: 'image', fetchPriority: 'high', type: 'image/avif', href: '/resources/textures/chalk-smudge-2.avif' },
     ]);
   });
 

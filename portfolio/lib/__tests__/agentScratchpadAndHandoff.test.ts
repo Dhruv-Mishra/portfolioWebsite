@@ -14,6 +14,7 @@ const voiceSounds = vi.hoisted(() => ({
 const executeSiteToolMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/link', () => ({
+  useLinkStatus: () => ({ pending: false }),
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
     React.createElement('a', props, children),
 }));
@@ -488,9 +489,10 @@ describe('AskAiButton onBeforeAction', () => {
 
     const chatLink = renderer.root.findByType('a');
     await act(async () => {
-      chatLink.props.onClick();
+      chatLink.props.onNavigate();
     });
     expect(onBeforeAction).toHaveBeenCalledTimes(2);
+    expect(onBeforeAction.mock.calls).toEqual([['voice'], ['chat']]);
     expect(consumeChatHandoff()).toBe('Tell me about Invoke');
 
     await act(async () => renderer.unmount());

@@ -2,41 +2,26 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { canWarmCoreRoutes, canWarmNoncriticalAssets } from '@/lib/networkHints';
+import { canWarmRoutes } from '@/lib/networkHints';
 
 const IDLE_FALLBACK_MS = 150;
 
-export interface RoutePrefetchOptions {
-  /** Warm lightweight core routes on 3g as well as 4g (still respects Save-Data and 2g). */
-  warmOn3g?: boolean;
-}
+// Prefetching /chat would also load the offscreen home chat's entire dependency graph.
+const IDLE_ROUTES = new Set(['/', '/projects', '/about']);
 
-/**
- * Prefetch policy for always-visible links:
- * - The active route is never prefetched.
- * - Pointer-down, hover, or focus calls `router.prefetch(href)` synchronously once
- *   (avoiding the React state closure race where `<Link prefetch={false}>` aborts on first tap).
- * - Automatic background warming waits until after `window.load` and an idle slice so it
- *   never competes with initial render/hydration, and respects Save-Data / slow links.
- * Spread the result onto a next/link `Link`.
- */
-export function useRoutePrefetch(href: string, active = false, options?: RoutePrefetchOptions) {
+/** Warm primary pages after load on fast networks. Other links wait for intent. */
+export function useRoutePrefetch(href: string, active = false) {
   const router = useRouter();
   const prefetchedHrefRef = useRef<string | null>(null);
-  const warmOn3g = options?.warmOn3g === true;
 
   const triggerPrefetch = useCallback(() => {
-    if (active || !href) return;
-    if (prefetchedHrefRef.current === href) return;
+    if (active || !href || prefetchedHrefRef.current === href || !canWarmRoutes()) return;
     prefetchedHrefRef.current = href;
     router.prefetch(href);
   }, [active, href, router]);
 
   useEffect(() => {
-    if (active || !href || prefetchedHrefRef.current === href) return;
-    if (typeof window === 'undefined') return;
-    const allowed = warmOn3g ? canWarmCoreRoutes() : canWarmNoncriticalAssets();
-    if (!allowed) return;
+    if (active || !IDLE_ROUTES.has(href) || !canWarmRoutes()) return;
 
     let idleId: number | undefined;
     let timerId: number | undefined;
@@ -60,12 +45,16 @@ export function useRoutePrefetch(href: string, active = false, options?: RoutePr
       if (idleId !== undefined) window.cancelIdleCallback?.(idleId);
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [active, href, triggerPrefetch, warmOn3g]);
+  }, [active, href, triggerPrefetch]);
 
   return {
     prefetch: false as const,
-    onPointerDown: triggerPrefetch,
-    onMouseEnter: triggerPrefetch,
-    onFocus: triggerPrefetch,
+    // Touch and click-focus arrive too late: prefetch would race the actual navigation.
+    onPointerEnter: (event: Pick<PointerEvent, 'pointerType'>) => {
+      if (event.pointerType === 'mouse') triggerPrefetch();
+    },
+    onFocus: (event: { currentTarget: { matches(selector: string): boolean } }) => {
+      if (event.currentTarget.matches(':focus-visible')) triggerPrefetch();
+    },
   };
 }

@@ -23,7 +23,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import type { GuestbookEntry } from '@/lib/guestbook';
 import { formatRelativeOrShort } from '@/lib/guestbook';
 import MatrixNotesForm from './MatrixNotesForm';

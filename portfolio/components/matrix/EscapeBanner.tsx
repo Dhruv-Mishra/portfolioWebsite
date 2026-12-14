@@ -21,7 +21,7 @@
  */
 
 import { memo } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { Terminal } from 'lucide-react';
 import { FONT_STACKS, MATRIX_COLORS } from '@/lib/designTokens';
 

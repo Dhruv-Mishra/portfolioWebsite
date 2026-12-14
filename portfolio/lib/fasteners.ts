@@ -1,6 +1,6 @@
 /**
  * What holds a note up: a push pin, a strip of tape or a clothes peg, marked `data-fastener="pin|tape|clip"`.
- * `release` lets go before the note flies off; `secure` takes hold again once it is back. Only transform and
+ * `release` lets go as the note flies off; `secure` takes hold again once it is back. Only transform and
  * opacity animate, so every motion stays on the compositor.
  */
 
@@ -11,8 +11,6 @@ interface Motion {
   on: Keyframe[];
   offMs: number;
   onMs: number;
-  /** How far through letting go the note is free to move: the needle is out, the tape's end is up. */
-  lead: number;
   /** When, through taking hold, the fastener presses the note against the wall. */
   press: number;
   /** Extra keyframes for parts of the fastener, keyed by class name. */
@@ -67,7 +65,6 @@ const MOTIONS: Record<Kind, Motion> = {
     ],
     offMs: 340,
     onMs: 340,
-    lead: 0.48,
     press: 0.76,
     parts: {
       // The needle slides out of the cork as the pin is pulled, and back in as it is pushed.
@@ -84,7 +81,7 @@ const MOTIONS: Record<Kind, Motion> = {
   },
   tape: {
     off: [], on: [],
-    offMs: 260, onMs: 280, lead: .81, press: .87,
+    offMs: 260, onMs: 280, press: .87,
     parts: {
       'tape-tail': travel(tail),
       'tape-track': travel(edge),
@@ -99,7 +96,6 @@ const MOTIONS: Record<Kind, Motion> = {
     on: [{ ...PEG_LOOSE, easing: SETTLE }, { ...PEG_OPEN, offset: 0.4, easing: DROP }, { ...PEG_HOME, translate: '0 .1rem', offset: 0.74, easing: SETTLE }, PEG_HOME],
     offMs: 240,
     onMs: 280,
-    lead: 0.5,
     press: 0.74,
   },
 };
@@ -138,10 +134,9 @@ export function shownFastener(slot: Element | null | undefined): HTMLElement | n
   return null;
 }
 
-/** Lets go; resolves when the note is free to move, while the fastener is still being set aside. */
-export function release(fastener: HTMLElement | null): Promise<void> {
+export function release(fastener: HTMLElement | null): void {
   const kind = fastener ? kindOf(fastener) : null;
-  if (!fastener || !kind || fastener.dataset.off !== undefined) return Promise.resolve();
+  if (!fastener || !kind || fastener.dataset.off !== undefined) return;
   const motion = MOTIONS[kind];
   fastener.dataset.off = '';
   settle(fastener);
@@ -154,7 +149,6 @@ export function release(fastener: HTMLElement | null): Promise<void> {
       animation.cancel();
     }).catch(() => undefined);
   }
-  return new Promise((resolve) => window.setTimeout(resolve, motion.offMs * motion.lead));
 }
 
 /** Takes hold again. A pinned or taped note gives a little as it is pressed home; a pegged photo swings. */

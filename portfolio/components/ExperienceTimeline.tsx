@@ -149,7 +149,6 @@ export default function ExperienceTimeline() {
                     chatPrompt={`Tell me more about your experience as ${shown.title} at ${shown.organization}.`}
                     label="Ask AI Dhruv about this"
                     compact
-                    onBeforeAction={() => void close()}
                   />
                 </div>
               </div>

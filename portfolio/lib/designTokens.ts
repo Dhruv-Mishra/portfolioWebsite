@@ -137,7 +137,6 @@ export const OVERLAY_TOKENS = {
 /** Timing tokens for setTimeout / setInterval (milliseconds) */
 export const TIMING_TOKENS = {
   typeSpeed: 18,
-  eraseSpeed: 8,
   ctaTypeSpeed: 40,
   ctaEraseSpeed: 25,
   placeholderTypeSpeed: 35,
@@ -149,7 +148,6 @@ export const TIMING_TOKENS = {
   initialDelay: 600,
   ctaInitialDelay: 1000,
   focusDelay: 300,
-  navigationDelay: 500,
   refocusDelay: 100,
   draftSaveDebounce: 400,
   storageSaveDebounce: 300,

@@ -387,7 +387,7 @@ function normalizeActionLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
-export function toActionExecution(action: ActionDef): ActionExecution {
+export function toActionExecution(action: ActionDef | ActionExecution): ActionExecution {
   return {
     navigateTo: action.navigateTo,
     themeAction: action.themeAction,

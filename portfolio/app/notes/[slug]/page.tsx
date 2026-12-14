@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { RoutePendingMarker } from '@/components/Navigation';
 import { NoteReadingProgress } from '@/components/notes/NoteReadingProgress';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { NoteTape } from '@/components/ui/NoteTape';
@@ -151,7 +150,6 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
       <Link href="/notes" className="note-back-link focus-ring">
         <ArrowLeft size={16} aria-hidden="true" className="note-back-arrow" />
         <span>back to engineering notes</span>
-        <RoutePendingMarker />
       </Link>
 
       <div className="note-sheet-wrap">
@@ -203,7 +201,6 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
                 >
                   <span>open project card</span>
                   <ArrowRight size={16} aria-hidden="true" className="note-related-arrow" />
-                  <RoutePendingMarker />
                 </Link>
               </div>
             ) : null}
@@ -217,7 +214,6 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
                       <span>newer note</span>
                     </span>
                     <span className="note-pager-title">{newerNote.title}</span>
-                    <RoutePendingMarker />
                   </Link>
                 ) : (
                   <div aria-hidden="true" />
@@ -232,7 +228,6 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
                       <ArrowRight size={14} aria-hidden="true" />
                     </span>
                     <span className="note-pager-title">{olderNote.title}</span>
-                    <RoutePendingMarker />
                   </Link>
                 ) : null}
               </nav>

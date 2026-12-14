@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { useTheme } from 'next-themes';
 import {
   AudioLines,

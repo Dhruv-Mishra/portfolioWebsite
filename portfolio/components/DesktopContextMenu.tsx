@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ComponentType } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -84,6 +84,7 @@ function getKeyboardMenuPosition(target: EventTarget | null): MenuPosition {
 export default function DesktopContextMenu() {
   const pathname = usePathname();
   const router = useRouter();
+  const [navigating, startNavigation] = useTransition();
   const { paperStock } = useSitePrefs();
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -166,7 +167,7 @@ export default function DesktopContextMenu() {
       id: 'home',
       label: 'Home',
       icon: Home,
-      run: () => router.push('/'),
+      run: () => startNavigation(() => router.push('/')),
       separatorBefore: true,
     },
     {
@@ -179,7 +180,7 @@ export default function DesktopContextMenu() {
       id: 'settings',
       label: 'Settings',
       icon: Settings,
-      run: () => router.push('/settings'),
+      run: () => startNavigation(() => router.push('/settings')),
     },
     {
       id: 'copy-page-link',
@@ -264,7 +265,7 @@ export default function DesktopContextMenu() {
     itemRefs.current[nextIndex]?.focus();
   };
 
-  if (!activeMenu && !copiedTag) return null;
+  if (!activeMenu && !copiedTag) return navigating ? <span hidden data-route-pending /> : null;
 
   return (
     <>

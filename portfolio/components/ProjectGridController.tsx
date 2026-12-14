@@ -1,15 +1,11 @@
 "use client";
-import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
+import ChatProjectModal from '@/components/ChatProjectModal';
 import { useAppHaptics } from '@/lib/haptics';
-import { release, reset, shownFastener } from '@/lib/fasteners';
 import { moveFocus } from '@/lib/quietFocus';
 import { isProjectSlug, type ProjectSlug } from '@/lib/projectSlugs';
-import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
-import { useSitePrefs } from '@/hooks/useSitePrefs';
 import { unlockSticker } from '@/hooks/useStickers';
-import { soundManager } from '@/lib/soundManager';
 import { appendUserAction } from '@/lib/userActionJournal';
 import {
   CLOSE_PROJECT_EVENT,
@@ -18,10 +14,6 @@ import {
   readProjectSlugFromSearch,
   type OpenProjectEventDetail,
 } from '@/lib/siteActionEvents';
-
-// Project details stay out of the initial client bundle; hovering or focusing a note warms the chunk.
-const loadModal = () => import('@/components/ChatProjectModal');
-const ChatProjectModal = dynamic(loadModal, { ssr: false });
 
 const NOTE_SELECTOR = 'a[data-project-slug]';
 const PROJECT_HISTORY_KEY = 'portfolioProjectEntry';
@@ -48,14 +40,6 @@ function ProjectRoute() {
   const raw = readProjectSlugFromSearch(useSearchParams().toString());
   const slug = raw && isProjectSlug(raw) ? raw : null;
   const { closePanel, openPanel } = useAppHaptics();
-  const { noteFlight } = useSitePrefs();
-  const reducedMotion = useEffectiveReducedMotion();
-  const [hasOpened, setHasOpened] = useState(false);
-  const peelingRef = useRef(false);
-  const opensRef = useRef(0);
-  const mountedRef = useRef(false);
-
-  if (slug && !hasOpened) setHasOpened(true);
 
   const close = useCallback(() => {
     closePanel();
@@ -69,7 +53,6 @@ function ProjectRoute() {
   }, [closePanel]);
 
   const show = useEffectEvent((next: ProjectSlug, fromClick: boolean) => {
-    opensRef.current += 1;
     // Gives the dialog an opener to return focus to: Safari does not focus clicked links, and voice opens have none.
     if (fromClick || (!slug && document.activeElement === document.body)) focusNote(next);
     const url = new URL(window.location.href);
@@ -87,9 +70,14 @@ function ProjectRoute() {
     appendUserAction({ kind: 'project.open', slug: opened });
   });
 
-  // Layout effects run before the dialog's own effects, so it records the note (not <body>) as the place to return focus.
+  // On direct links, focus can still be inside the inert, exiting sheet until the next paint.
+  const previousSlug = useRef(slug);
   useLayoutEffect(() => {
-    if (slug && document.activeElement === document.body) focusNote(slug);
+    const active = document.activeElement;
+    if (!slug && previousSlug.current && (active === document.body || active?.closest('[inert]'))) {
+      focusNote(previousSlug.current);
+    }
+    previousSlug.current = slug;
   }, [slug]);
 
   useEffect(() => {
@@ -102,25 +90,7 @@ function ProjectRoute() {
     const next = link?.dataset.projectSlug;
     if (!next || !isProjectSlug(next)) return;
     event.preventDefault();
-    // The tape peels off first, then the card flies; ProjectModal rolls it back on after the card lands.
-    const tape = noteFlight === 'pin' && !reducedMotion ? shownFastener(link?.closest('[data-project-card]')) : null;
-    if (!tape) {
-      show(next, true);
-      return;
-    }
-    if (peelingRef.current) return;
-    peelingRef.current = true;
-    const opensBefore = opensRef.current;
-    soundManager.play('fastener-off');
-    void release(tape).then(() => {
-      peelingRef.current = false;
-      // Left the page, or voice opened another project mid-peel: put the tape back instead of opening this one.
-      if (!mountedRef.current || opensRef.current !== opensBefore) {
-        reset(tape);
-        return;
-      }
-      show(next, true);
-    });
+    show(next, true);
   });
 
   const onVoiceOpen = useEffectEvent((event: Event) => {
@@ -142,32 +112,20 @@ function ProjectRoute() {
   });
 
   useEffect(() => {
-    const warm = (event: Event) => {
-      if (!(event.target instanceof Element) || !event.target.closest(NOTE_SELECTOR)) return;
-      void loadModal();
-      document.removeEventListener('pointerover', warm);
-      document.removeEventListener('focusin', warm);
-    };
     const handleClick = (event: MouseEvent) => onClick(event);
     const handleOpen = (event: Event) => onVoiceOpen(event);
     const handleClose = (event: Event) => onVoiceClose(event);
-    document.addEventListener('pointerover', warm, { passive: true });
-    document.addEventListener('focusin', warm);
     document.addEventListener('click', handleClick);
     window.addEventListener(OPEN_PROJECT_EVENT, handleOpen);
     window.addEventListener(CLOSE_PROJECT_EVENT, handleClose);
-    mountedRef.current = true;
     return () => {
-      mountedRef.current = false;
-      document.removeEventListener('pointerover', warm);
-      document.removeEventListener('focusin', warm);
       document.removeEventListener('click', handleClick);
       window.removeEventListener(OPEN_PROJECT_EVENT, handleOpen);
       window.removeEventListener(CLOSE_PROJECT_EVENT, handleClose);
     };
   }, []);
 
-  return hasOpened ? <ChatProjectModal projectSlug={slug} onClose={close} /> : null;
+  return <ChatProjectModal projectSlug={slug} onClose={close} />;
 }
 
 export default function ProjectGridController() {

@@ -1,12 +1,12 @@
 "use client";
 
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { useState, useRef, useEffect, useEffectEvent, useCallback, useLayoutEffect, useSyncExternalStore, memo, useMemo, type CSSProperties, type RefObject } from 'react';
+import Link from '@/components/RouteLink';
+import { lazy, useState, useRef, useEffect, useEffectEvent, useCallback, useLayoutEffect, useSyncExternalStore, useTransition, memo, useMemo, type CSSProperties, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { AudioLines, ImagePlus, Loader2, Maximize2, Pause, Play, RotateCcw, Send, Trash2, Volume2, X, Zap } from 'lucide-react';
 import { useStickyChat, ChatMessage } from '@/hooks/useStickyChat';
+import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { readChatQueryPrefill } from '@/lib/chatHandoff';
 import {
   MatrixDeniedNote,
@@ -25,6 +25,7 @@ import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { MicButton } from '@/components/ui/MicButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { Modal } from '@/components/ui/Modal';
+import { DeferredDialog } from '@/components/ui/DeferredDialog';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
 import { useCyclingPlaceholder } from '@/hooks/useTerminalPlaceholder';
 import {
@@ -77,182 +78,29 @@ import {
 } from '@/lib/chatModelPref';
 import '@/components/chat/chat.css';
 
-const ChatProjectModal = dynamic(() => import('@/components/ChatProjectModal'), { ssr: false });
+const ChatProjectModal = lazy(() => import('@/components/ChatProjectModal'));
 
-/** Delay (ms) before executing page navigation after action confirmation */
-const NAVIGATION_DELAY_MS = TIMING_TOKENS.pauseMedium;
 function getNextTtsPlaybackSpeed(current: TtsPlaybackSpeed): TtsPlaybackSpeed {
   const currentIndex = TTS_PLAYBACK_SPEEDS.indexOf(current);
   return TTS_PLAYBACK_SPEEDS[(currentIndex + 1) % TTS_PLAYBACK_SPEEDS.length];
 }
 
-// ─── Typewriter hook: reveals text gradually (only for new AI messages) ───
-// Erases only back to the prefix shared with the next text, so streamed replies keep typing
-// forward and a final correction rewrites just its tail. Start/complete callbacks fire only for
-// final text (not filler, not provisional streamed text).
-type TypewriterPhase = 'idle' | 'typing' | 'erasing';
-
-function getSharedPrefixLength(a: string, b: string): number {
-  const max = Math.min(a.length, b.length);
-  let index = 0;
-  while (index < max && a.charCodeAt(index) === b.charCodeAt(index)) index += 1;
-  return index;
-}
-
-// Types several characters per tick when far behind so the note never trails a fast stream.
-function getTypeStep(backlog: number): number {
-  if (backlog > 160) return Math.ceil(backlog / 40);
-  if (backlog > 48) return 2;
-  return 1;
-}
-
-function useTypewriter(
-  text: string,
-  isFiller: boolean,
-  skip: boolean,
-  speed = TIMING_TOKENS.typeSpeed,
-  onStart?: () => void,
-  onComplete?: () => void,
-  isStreaming = false,
-) {
-  const [phase, setPhase] = useState<TypewriterPhase>('idle');
-  const [displayedText, setDisplayedText] = useState(skip ? text : '');
-  const displayedTextRef = useRef(skip ? text : '');
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const runIdRef = useRef(0);
-  const startedTextRef = useRef<string | null>(null);
-  const completedTextRef = useRef<string | null>(null);
-  const displayedIsFillerRef = useRef(false);
-  const eraseSpeed = Math.max(speed * 0.6, 8); // base: TIMING_TOKENS.eraseSpeed
-  const notifyStart = useEffectEvent(() => onStart?.());
-  const notifyComplete = useEffectEvent(() => onComplete?.());
-  const phaseRef = useRef<TypewriterPhase>('idle');
-
-  const isTyping = phase === 'typing' || phase === 'erasing';
-  const clearActiveTimer = useCallback(() => {
-    runIdRef.current += 1;
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
+// Provider deltas are already batched per frame. Only the scripted oracle has a typing cadence.
+function useNoteText(text: string, animate: boolean) {
+  const [length, setLength] = useState(0);
+  const typing = animate && length < text.length;
   useEffect(() => {
-    if (skip) return;
-    const activeRunId = ++runIdRef.current;
-    const isFinalText = !isFiller && !isStreaming;
+    if (!typing) return;
+    const timer = setInterval(() => setLength(n => n + 1), TIMING_TOKENS.typeSpeed);
+    return () => clearInterval(timer);
+  }, [typing]);
+  return typing ? text.slice(0, length) : text;
+}
 
-    const schedule = (callback: () => void, delay: number) => {
-      timerRef.current = setTimeout(() => {
-        if (runIdRef.current !== activeRunId) return;
-        callback();
-      }, delay);
-    };
-
-    const updateDisplayedText = (nextText: string) => {
-      displayedTextRef.current = nextText;
-      setDisplayedText(nextText);
-    };
-
-    const announceStart = (targetText: string) => {
-      if (!isFinalText || startedTextRef.current === targetText) return;
-      startedTextRef.current = targetText;
-      notifyStart();
-    };
-
-    const finish = (finalText: string) => {
-      updateDisplayedText(finalText);
-      setPhase('idle');
-      phaseRef.current = 'idle';
-      timerRef.current = null;
-      if (!isFinalText || completedTextRef.current === finalText) return;
-      announceStart(finalText);
-      completedTextRef.current = finalText;
-      notifyComplete();
-    };
-
-    const startTyping = (targetText: string, startIndex = 0) => {
-      setPhase('typing');
-      phaseRef.current = 'typing';
-      displayedIsFillerRef.current = isFiller;
-      announceStart(targetText);
-
-      const tick = (index: number) => {
-        if (runIdRef.current !== activeRunId) return;
-
-        const nextIndex = Math.min(targetText.length, index + getTypeStep(targetText.length - index));
-        updateDisplayedText(targetText.slice(0, nextIndex));
-
-        if (nextIndex >= targetText.length) {
-          finish(targetText);
-          return;
-        }
-
-        schedule(() => tick(nextIndex), speed);
-      };
-
-      if (startIndex >= targetText.length) {
-        finish(targetText);
-        return;
-      }
-
-      schedule(() => tick(startIndex), speed);
-    };
-
-    const startErasing = (fromText: string, toText: string, keepLength: number) => {
-      setPhase('erasing');
-      phaseRef.current = 'erasing';
-
-      const tick = (remainingLength: number) => {
-        if (runIdRef.current !== activeRunId) return;
-
-        const nextLength = Math.max(keepLength, remainingLength - 1);
-        updateDisplayedText(fromText.slice(0, nextLength));
-
-        if (nextLength <= keepLength) {
-          startTyping(toText, keepLength);
-          return;
-        }
-
-        schedule(() => tick(nextLength), eraseSpeed);
-      };
-
-      schedule(() => tick(fromText.length), eraseSpeed);
-    };
-
-    const currentText = displayedTextRef.current;
-
-    if (text === '' && !currentText) {
-      setPhase('idle');
-      phaseRef.current = 'idle';
-      return;
-    }
-
-    if (text === currentText) {
-      finish(text);
-      return;
-    }
-
-    // Filler is never a draft of the reply, so it is always fully erased.
-    const keepLength = isFiller || displayedIsFillerRef.current || phaseRef.current === 'erasing'
-      ? 0
-      : getSharedPrefixLength(currentText, text);
-    if (keepLength === currentText.length) {
-      startTyping(text, keepLength);
-    } else {
-      startErasing(currentText, text, keepLength);
-    }
-
-    return () => {
-      clearActiveTimer();
-    };
-  }, [text, skip, speed, eraseSpeed, isFiller, isStreaming, clearActiveTimer]);
-
-  return {
-    displayedText: skip ? text : displayedText,
-    isTyping: skip ? false : isTyping,
-    isFiller: skip ? isFiller : phase === 'erasing' || isFiller,
-  };
+function hasChatAction(message: ChatMessage) {
+  return Boolean(message.navigateTo || message.themeAction || message.openUrls?.length ||
+    message.feedbackAction || message.projectSlug || message.voiceSessionAction ||
+    message.fieldFill || message.preferenceAction || message.guestbookSubmit);
 }
 
 // ─── Typing Ellipsis — bouncing dots with staggered scale wave ───
@@ -546,6 +394,7 @@ function canSpeakAssistantMessage(message: ChatMessage): boolean {
   return message.role === 'assistant' &&
     message.id !== 'welcome' &&
     !message.isFiller &&
+    !message.isStreaming &&
     !message.oracleEmitted &&
     !message.matrixInterceptKind &&
     message.content !== 'Only root should know that.' &&
@@ -692,8 +541,8 @@ const StickyNote = memo(function StickyNote({
   onRetry,
   onTtsRestart,
   onTtsSpeedChange,
-  onTypewriterStart,
-  onTypewriterDone,
+  animateOracle,
+  onReplyReady,
   showTtsControls = false,
   ttsPlaybackSpeed = 1,
   ttsPlaybackError = null,
@@ -706,8 +555,8 @@ const StickyNote = memo(function StickyNote({
   onRetry?: (message: ChatMessage) => void;
   onTtsRestart?: (message: ChatMessage) => void;
   onTtsSpeedChange?: (message: ChatMessage) => void;
-  onTypewriterStart?: (message: ChatMessage) => void;
-  onTypewriterDone?: (messageId: string) => void;
+  animateOracle: boolean;
+  onReplyReady: (message: ChatMessage) => void;
   showTtsControls?: boolean;
   ttsPlaybackSpeed?: TtsPlaybackSpeed;
   ttsPlaybackError?: string | null;
@@ -715,24 +564,26 @@ const StickyNote = memo(function StickyNote({
 }) {
   const isUser = message.role === 'user';
   const from = isUser ? 'user' : 'ai';
-  const hasAction = !!(message.navigateTo || message.themeAction || (message.openUrls && message.openUrls.length > 0) || message.feedbackAction || message.projectSlug || message.voiceSessionAction || message.fieldFill || message.preferenceAction || message.guestbookSubmit);
+  const hasAction = hasChatAction(message);
   const noteStyle = useMemo(() => getNoteStyle(message.id, isUser), [message.id, isUser]);
   const isWelcome = message.id === 'welcome';
   const [traceOpen, setTraceOpen] = useState(false);
 
-  // Typewriter effect for AI notes (skip for user msgs and old/restored messages)
-  const { displayedText, isFiller: isDisplayingFiller, isTyping } = useTypewriter(
-    message.content,
-    !!message.isFiller,
-    isUser || !!message.isOld,
-    TIMING_TOKENS.typeSpeed,
-    onTypewriterStart ? () => onTypewriterStart(message) : undefined,
-    onTypewriterDone ? () => onTypewriterDone(message.id) : undefined,
-    !!message.isStreaming,
-  );
+  const displayedText = useNoteText(message.content, animateOracle);
+  const isTyping = displayedText !== message.content;
+  const isDisplayingFiller = message.isFiller;
+  const ready = !isUser && !isWelcome && !message.isOld && !message.isStreaming &&
+    !isDisplayingFiller && !isTyping && message.content.length > 0;
+  const delivered = useRef(false);
+  const notifyReady = useEffectEvent(() => onReplyReady(message));
+  useEffect(() => {
+    if (!ready || delivered.current) return;
+    delivered.current = true;
+    notifyReady();
+  }, [ready]);
   const { outerRef: textHeightRef, innerRef: textRef } = useSmoothHeight(!isUser && (isTyping || !!message.isStreaming));
   const showPencil = !isUser && isLoading;
-  const canSpeak = canSpeakAssistantMessage(message) && !isDisplayingFiller && !message.isStreaming;
+  const canSpeak = canSpeakAssistantMessage(message);
   const traceSteps = !isUser && !isDisplayingFiller && !isLoading && message.trace && message.trace.length > 0
     ? message.trace
     : null;
@@ -1440,7 +1291,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
   useLayoutEffect(() => {
     selectedProjectSlugRef.current = selectedProjectSlug;
   }, [selectedProjectSlug]);
-  const [projectModalLoaded, setProjectModalLoaded] = useState(false);
   const [ttsControlsMessageId, setTtsControlsMessageId] = useState<string | null>(null);
 
   const followupActions = useMemo(() => getFollowupActions(), []);
@@ -1451,17 +1301,13 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
   const threadRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const followNewNote = useStickToBottom(messagesScrollRef, threadRef);
-  const navigationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handledActionsRef = useRef<Set<string>>(new Set());
-  const pendingActionsRef = useRef<Map<string, ChatMessage>>(new Map());
+  const [navigating, startNavigation] = useTransition();
+  const reducedMotion = useEffectiveReducedMotion();
   const hasFetchedSuggestionsRef = useRef<string | null>(null);
   const committedExtrasForIdRef = useRef<string | null>(null);
   const [hasHadInteraction, setHasHadInteraction] = useState(false);
   const hasInitializedSuggestionsRef = useRef(false);
   const completedAssistantHapticRef = useRef<string | null>(null);
-  const announcedAssistantReplyRef = useRef<string | null>(null);
-  const autoSpokenAssistantRef = useRef<string | null>(null);
   const composerFocusRequestSequenceRef = useRef(0);
   const restoreComposerFocusAfterRemoteSendRef = useRef<number | null>(null);
   const remoteSendLoadingStartedForFocusRef = useRef<number | null>(null);
@@ -1481,25 +1327,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
     const observer = new ResizeObserver(measureComposer);
     observer.observe(composer);
     return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    for (const message of messages) {
-      if (message.isOld || message.role !== 'assistant') continue;
-      if (handledActionsRef.current.has(message.id)) continue;
-
-      const hasAction = message.navigateTo || message.themeAction || (message.openUrls && message.openUrls.length > 0) || message.feedbackAction || message.projectSlug || message.voiceSessionAction || message.fieldFill || message.preferenceAction || message.guestbookSubmit;
-      if (!hasAction) continue;
-
-      handledActionsRef.current.add(message.id);
-      pendingActionsRef.current.set(message.id, message);
-    }
-  }, [messages]);
-
-  useEffect(() => () => {
-    if (navigationTimeoutRef.current !== null) {
-      clearTimeout(navigationTimeoutRef.current);
-    }
   }, []);
 
   // One-time suggestion initialization after hydration — prevents flash on page return
@@ -1622,30 +1449,8 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
     return () => clearTimeout(timer);
   }, [discoActive]);
 
-  // Gate suggestion visibility: hide during loading, show when typewriter signals completion.
-  // Also executes any pending actions (navigation, theme, URLs) once the note is fully typed.
   const executeAction = useCallback((action: ChatMessage) => {
-    if (navigationTimeoutRef.current !== null) {
-      clearTimeout(navigationTimeoutRef.current);
-      navigationTimeoutRef.current = null;
-    }
-
-    // Chat-driven UI action fires → chat-conductor sticker. We check if ANY
-    // real side-effect is about to run (not just the reply text). Idempotent
-    // via the store — repeated chat actions won't re-toast.
-    if (
-      action.themeAction ||
-      action.feedbackAction ||
-      action.projectSlug ||
-      action.voiceSessionAction ||
-      action.fieldFill ||
-      action.preferenceAction ||
-      action.guestbookSubmit ||
-      (action.openUrls && action.openUrls.length > 0) ||
-      action.navigateTo
-    ) {
-      unlockSticker('chat-conductor');
-    }
+    unlockSticker('chat-conductor');
 
     // Theme switching
     if (action.themeAction) {
@@ -1677,11 +1482,9 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
 
     if (action.projectSlug) {
       openPanel();
-      setProjectModalLoaded(true);
       setSelectedProjectSlug(action.projectSlug);
       appendUserAction({ kind: 'project.open', slug: action.projectSlug });
     }
-
 
     if (action.voiceSessionAction) {
       requestVoiceMode({ source: 'chat', topic: 'chat' });
@@ -1721,67 +1524,29 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
       }
     }
 
-    // Page navigation — slight delay so the user can read the confirmation
     if (action.navigateTo) {
       navigate();
       const dest = action.navigateTo;
-      navigationTimeoutRef.current = setTimeout(() => {
-        navigationTimeoutRef.current = null;
-        router.push(dest);
-      }, NAVIGATION_DELAY_MS);
+      startNavigation(() => router.push(dest));
     }
   }, [discoActive, externalLink, markOpenUrlsFailed, navigate, openPanel, resolvedTheme, router, selection, setTheme]);
 
-  const handleTypewriterStart = useCallback((message: ChatMessage) => {
-    if (
-      !speakByDefault ||
-      !canSpeakAssistantMessage(message) ||
-      ttsActiveMessageId === message.id ||
-      autoSpokenAssistantRef.current === message.id
-    ) {
-      return;
-    }
-
-    autoSpokenAssistantRef.current = message.id;
-    setTtsControlsMessageId(message.id);
-    void toggleTtsPlayback(message.id, message.content, {
-      preferClientSpeech: voiceOutput === 'device',
-    });
-  }, [speakByDefault, toggleTtsPlayback, ttsActiveMessageId, voiceOutput]);
-
-  const handleTypewriterDone = useCallback((messageId: string) => {
-    setReadyForAssistantId(messageId);
-
-    const completedMessage = messages.find(message => message.id === messageId);
-    if (
-      completedMessage &&
-      messageId !== 'welcome' &&
-      !completedMessage.isOld &&
-      !completedMessage.isFiller &&
-      completedMessage.matrixInterceptKind !== 'denied' &&
-      announcedAssistantReplyRef.current !== messageId
-    ) {
-      announcedAssistantReplyRef.current = messageId;
+  const handleReplyReady = useCallback((message: ChatMessage) => {
+    setReadyForAssistantId(message.id);
+    if (message.matrixInterceptKind !== 'denied') {
       setAssistantReplyAnnouncement({
-        id: messageId,
-        text: `Assistant reply: ${completedMessage.content}`,
+        id: message.id,
+        text: `Assistant reply: ${message.content}`,
       });
     }
-
-    const action = pendingActionsRef.current.get(messageId);
-    if (!action) return;
-
-    pendingActionsRef.current.delete(messageId);
-    executeAction(action);
-  }, [executeAction, messages]);
-
-  // Stable identities let memoized StickyNotes skip re-rendering while replies stream in.
-  const typewriterHandlersRef = useRef({ start: handleTypewriterStart, done: handleTypewriterDone });
-  useLayoutEffect(() => {
-    typewriterHandlersRef.current = { start: handleTypewriterStart, done: handleTypewriterDone };
-  }, [handleTypewriterStart, handleTypewriterDone]);
-  const notifyNoteTypewriterStart = useCallback((message: ChatMessage) => typewriterHandlersRef.current.start(message), []);
-  const notifyNoteTypewriterDone = useCallback((messageId: string) => typewriterHandlersRef.current.done(messageId), []);
+    if (speakByDefault && canSpeakAssistantMessage(message) && ttsActiveMessageId !== message.id) {
+      setTtsControlsMessageId(message.id);
+      void toggleTtsPlayback(message.id, message.content, {
+        preferClientSpeech: voiceOutput === 'device',
+      });
+    }
+    if (hasChatAction(message)) executeAction(message);
+  }, [executeAction, speakByDefault, toggleTtsPlayback, ttsActiveMessageId, voiceOutput]);
 
   useEffect(() => {
     const lastAssistant = messages.findLast((message) => message.role === 'assistant' && message.id !== 'welcome');
@@ -1950,7 +1715,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
   }, [followNewNote, retryMessage, selection, stopTtsPlayback]);
 
   const handleSpeakMessage = useCallback((message: ChatMessage) => {
-    autoSpokenAssistantRef.current = message.id;
     setTtsControlsMessageId(message.id);
     void toggleTtsPlayback(message.id, message.content, { preferClientSpeech: voiceOutput === 'device' });
   }, [toggleTtsPlayback, voiceOutput]);
@@ -1976,7 +1740,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
     if (ttsPlaybackStatus !== 'playing' && ttsPlaybackStatus !== 'loading') {
       const latestSpeakable = messages.findLast(canSpeakAssistantMessage);
       if (latestSpeakable) {
-        autoSpokenAssistantRef.current = latestSpeakable.id;
         setTtsControlsMessageId(latestSpeakable.id);
         void toggleTtsPlayback(latestSpeakable.id, latestSpeakable.content, {
           preferClientSpeech: voiceOutput === 'device',
@@ -1986,10 +1749,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
   }, [messages, selection, setSpeakByDefault, speakByDefault, stopTtsPlayback, toggleTtsPlayback, ttsPlaybackStatus, voiceOutput]);
 
   const handleClearDesk = useCallback(() => {
-    if (navigationTimeoutRef.current !== null) {
-      clearTimeout(navigationTimeoutRef.current);
-      navigationTimeoutRef.current = null;
-    }
     clear();
     stopTtsPlayback();
     clearMessages();
@@ -1999,8 +1758,6 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
     setReadyForAssistantId('welcome');
     hasFetchedSuggestionsRef.current = null;
     hasInitializedSuggestionsRef.current = false;
-    pendingActionsRef.current.clear();
-    handledActionsRef.current.clear();
     setSelectedProjectSlug(null);
   }, [clear, clearMessages, discoActive, stopTtsPlayback]);
 
@@ -2026,11 +1783,11 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
     selection();
     soundManager.play('chat-send');
     navigate();
-    router.push('/matrix-notes');
+    startNavigation(() => router.push('/matrix-notes'));
   }, [navigate, router, selection]);
 
   const hasMessages = messages.length > 1; // >1 because welcome message is always present
-  const hasOldMessages = messages.some(m => m.isOld && m.id !== 'welcome');
+  const firstOldMessage = messages.findIndex(m => m.isOld && m.id !== 'welcome');
   const lastAssistantId = messages.findLast(m => m.role === 'assistant')?.id;
   const showSuggestions = !isLoading
     && !!lastAssistantId
@@ -2054,7 +1811,10 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
       data-disco-motion={isHome ? undefined : 'breath'}
       style={isHome ? undefined : SHELL_DISCO_STYLE}
     >
-      {projectModalLoaded ? <ChatProjectModal projectSlug={selectedProjectSlug} onClose={handleCloseProjectModal} /> : null}
+      {navigating ? <span hidden data-route-pending /> : null}
+      <DeferredDialog open={selectedProjectSlug !== null} label="the project" onCancel={handleCloseProjectModal}>
+        <ChatProjectModal projectSlug={selectedProjectSlug} onClose={handleCloseProjectModal} />
+      </DeferredDialog>
       <div className="sr-only" aria-live="polite">
         {ttsPlaybackStatus === 'loading' ? 'Loading spoken response.' : null}
         {ttsPlaybackStatus === 'playing' ? 'Playing assistant response.' : null}
@@ -2121,13 +1881,9 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
           <div ref={threadRef} className="chat-thread">
             {/* Messages (welcome note is always first) */}
             {messages.map((msg, idx) => {
-              // Show "old notes" divider before the first non-welcome old message
-              const showDivider = hasOldMessages && msg.isOld && msg.id !== 'welcome' &&
-                !messages.slice(0, idx).some(m => m.isOld && m.id !== 'welcome');
-
               return (
                 <div key={msg.id}>
-                  {showDivider && <div className="chat-divider">old notes</div>}
+                  {idx === firstOldMessage && <div className="chat-divider">old notes</div>}
                   <StickyNote
                     message={msg}
                     isLoading={isLoading && msg.role === 'assistant' && idx === messages.length - 1}
@@ -2136,8 +1892,8 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
                     onRetry={msg.retryPrompt && !isLoading && idx === messages.length - 1 ? handleRetryMessage : undefined}
                     onTtsRestart={handleTtsRestart}
                     onTtsSpeedChange={handleTtsSpeedChange}
-                    onTypewriterStart={msg.role === 'assistant' && !msg.isOld && msg.id !== 'welcome' ? notifyNoteTypewriterStart : undefined}
-                    onTypewriterDone={msg.role === 'assistant' && !msg.isOld && msg.id !== 'welcome' ? notifyNoteTypewriterDone : undefined}
+                    animateOracle={!!msg.oracleEmitted && !msg.isOld && !reducedMotion}
+                    onReplyReady={handleReplyReady}
                     showTtsControls={ttsControlsMessageId === msg.id && ttsActiveMessageId === msg.id && ttsPlaybackStatus !== 'idle'}
                     ttsPlaybackSpeed={ttsPlaybackSpeed}
                     ttsPlaybackError={ttsPlaybackError}
@@ -2147,7 +1903,7 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
               );
             })}
 
-            {/* Suggestions appear once the latest reply has finished typing; contextual extras join the
+            {/* Suggestions appear once the latest reply is final; contextual extras join the
               hardcoded ones when they arrive, without re-mounting them. */}
             {showSuggestions ? (
               <div className="chat-chips">

@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import GuestbookForm from '@/components/GuestbookForm';
 import GuestbookPendingEmptyGate from '@/components/GuestbookPendingEmptyGate';

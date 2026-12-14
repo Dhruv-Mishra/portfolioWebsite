@@ -1,19 +1,12 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRoutePrefetch, type RoutePrefetchOptions } from '@/hooks/useRoutePrefetch';
+import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';
 
-const canWarmMock = vi.fn(() => true);
-const canWarmCoreMock = vi.fn(() => true);
 const prefetchMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ prefetch: prefetchMock }),
-}));
-
-vi.mock('@/lib/networkHints', () => ({
-  canWarmNoncriticalAssets: () => canWarmMock(),
-  canWarmCoreRoutes: () => canWarmCoreMock(),
 }));
 
 describe('useRoutePrefetch', () => {
@@ -25,20 +18,17 @@ describe('useRoutePrefetch', () => {
   function Harness({
     href = '/projects',
     active = false,
-    options,
   }: {
     href?: string;
     active?: boolean;
-    options?: RoutePrefetchOptions;
   }) {
-    latest = useRoutePrefetch(href, active, options);
+    latest = useRoutePrefetch(href, active);
     return null;
   }
 
   beforeEach(() => {
     vi.clearAllMocks();
-    canWarmMock.mockReturnValue(true);
-    canWarmCoreMock.mockReturnValue(true);
+    vi.stubGlobal('navigator', { connection: { effectiveType: '4g', downlink: 10 } });
     loadListeners = [];
     idleCallbacks = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -89,51 +79,60 @@ describe('useRoutePrefetch', () => {
     expect(prefetchMock).toHaveBeenCalledWith('/projects');
 
     // Subsequent pointer/hover events do not duplicate prefetch calls.
-    latest.onPointerDown();
-    latest.onMouseEnter();
+    latest.onPointerEnter({ pointerType: 'mouse' });
     expect(prefetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('prefetches synchronously on pointerdown, hover, or focus before load', async () => {
+  it('warms on hover but does not race navigation on touch', async () => {
     await act(async () => {
       renderer = TestRenderer.create(React.createElement(Harness, { href: '/about' }));
     });
 
+    latest.onPointerEnter({ pointerType: 'touch' });
     expect(prefetchMock).not.toHaveBeenCalled();
-    latest.onPointerDown();
+    latest.onPointerEnter({ pointerType: 'mouse' });
     expect(prefetchMock).toHaveBeenCalledTimes(1);
     expect(prefetchMock).toHaveBeenCalledWith('/about');
   });
 
-  it('never prefetches the active route and respects network gates for background warmup', async () => {
-    canWarmMock.mockReturnValue(false);
-    canWarmCoreMock.mockReturnValue(false);
+  it('waits for intent on chat even on fast connections', async () => {
     await act(async () => {
       renderer = TestRenderer.create(React.createElement(Harness, { href: '/chat' }));
     });
     expect(latest.prefetch).toBe(false);
     expect(loadListeners).toHaveLength(0);
-    latest.onFocus();
+    const focus = (keyboard: boolean) => latest.onFocus({
+      currentTarget: { matches: (selector) => selector === ':focus-visible' && keyboard },
+    });
+    focus(false);
+    expect(prefetchMock).not.toHaveBeenCalled();
+    focus(true);
     expect(prefetchMock).toHaveBeenCalledTimes(1);
     expect(prefetchMock).toHaveBeenCalledWith('/chat');
+  });
 
-    await act(async () => renderer?.unmount());
-    prefetchMock.mockClear();
-    canWarmCoreMock.mockReturnValue(true);
+  it.each([
+    { effectiveType: '3g' },
+    { effectiveType: '4g', downlink: 1.6 },
+    { effectiveType: '4g', saveData: true },
+  ])('does not warm pages on a constrained connection: %j', async (connection) => {
+    vi.stubGlobal('navigator', { connection });
     await act(async () => {
-      renderer = TestRenderer.create(React.createElement(Harness, { href: '/projects', options: { warmOn3g: true } }));
+      renderer = TestRenderer.create(React.createElement(Harness, { href: '/projects' }));
     });
-    expect(loadListeners).toHaveLength(1);
+    expect(loadListeners).toHaveLength(0);
+    latest.onPointerEnter({ pointerType: 'mouse' });
+    expect(prefetchMock).not.toHaveBeenCalled();
 
-    await act(async () => renderer?.unmount());
-    prefetchMock.mockClear();
-    canWarmMock.mockReturnValue(true);
+  });
+
+  it('does not prefetch the current page', async () => {
     await act(async () => {
       renderer = TestRenderer.create(React.createElement(Harness, { href: '/about', active: true }));
     });
     expect(latest.prefetch).toBe(false);
     expect(loadListeners).toHaveLength(0);
-    latest.onPointerDown();
+    latest.onPointerEnter({ pointerType: 'mouse' });
     expect(prefetchMock).not.toHaveBeenCalled();
   });
 });

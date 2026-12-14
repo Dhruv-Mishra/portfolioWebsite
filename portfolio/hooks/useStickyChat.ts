@@ -4,11 +4,10 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { CHAT_CONFIG, WELCOME_MESSAGE, getContextualFallback } from '@/lib/chatContext';
 import { clearTtsAudioCache, pruneTtsAudioCache } from '@/lib/ttsAudioCache';
-import { getActionFallbackReply, hasActionExecution, resolveExactActionLabel, type ActionExecution } from '@/lib/actions';
+import { getActionFallbackReply, hasActionExecution, resolveExactActionLabel, toActionExecution, type ActionExecution } from '@/lib/actions';
 import { sanitizeAssistantReplyText } from '@/lib/chatSanitization';
 import { CHAT_RESPONSE_ENDPOINT, CHAT_SUGGESTIONS_ENDPOINT } from '@/lib/chatEndpoints';
 import { rateLimiter, RATE_LIMITS } from '@/lib/rateLimit';
-import type { ProjectSlug } from '@/lib/projectCatalog';
 import { pickRandom } from '@/lib/utils';
 import { TIMING_TOKENS } from '@/lib/designTokens';
 import { FILLER_DELAYS } from '@/lib/llmConfig';
@@ -38,7 +37,7 @@ import {
   type MatrixInterceptKind,
 } from '@/lib/matrixChatIntercept';
 
-export interface ChatMessage {
+export interface ChatMessage extends ActionExecution {
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -47,16 +46,7 @@ export interface ChatMessage {
   isFiller?: boolean; // True when showing thinking/filler text (not final response)
   isStreaming?: boolean; // True while a streamed reply is still arriving (provisional text)
   clientOnly?: boolean; // True when emitted by a deterministic frontend-only path
-  navigateTo?: string; // Page path to navigate to
-  themeAction?: 'dark' | 'light' | 'toggle' | 'disco' | 'disco-off'; // Theme switch action
-  openUrls?: string[]; // External URLs to open in new tabs
   openUrlsFailed?: boolean; // True if any popup was blocked — show fallback links
-  feedbackAction?: boolean; // True when the feedback modal should open
-  projectSlug?: ProjectSlug; // Open a specific project modal on the current page
-  voiceSessionAction?: boolean;
-  fieldFill?: ActionExecution['fieldFill'];
-  preferenceAction?: ActionExecution['preferenceAction'];
-  guestbookSubmit?: ActionExecution['guestbookSubmit'];
   signature?: string; // Server signature for trusted assistant history replay
   /**
    * Matrix puzzle reply kind — set by the client-side regex intercept for
@@ -795,7 +785,6 @@ export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}
       } : {}),
     };
 
-    // Add assistant placeholder (empty content — typewriter will reveal it)
     const assistantId = generateId();
     const pendingAssistant: ChatMessage = {
       id: assistantId,
@@ -887,17 +876,7 @@ export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}
       const contextWindow = recentMessages.slice(-8);
       const conversationMessages = [
         ...contextWindow.map(m => {
-          const action: ActionExecution = {
-            navigateTo: m.navigateTo,
-            themeAction: m.themeAction,
-            openUrls: m.openUrls,
-            feedbackAction: m.feedbackAction,
-            projectSlug: m.projectSlug,
-            voiceSessionAction: m.voiceSessionAction,
-            fieldFill: m.fieldFill,
-            preferenceAction: m.preferenceAction,
-            guestbookSubmit: m.guestbookSubmit,
-          };
+          const action = toActionExecution(m);
 
           return {
             role: m.role as 'user' | 'assistant',
@@ -1001,16 +980,13 @@ export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}
       if (abortControllerRef.current !== controller) return;
       const rawReply = typeof data.reply === 'string' ? data.reply : '';
       const safeReply = sanitizeAssistantReplyText(rawReply);
-      const serverAction = hasActionExecution(data.action as ActionExecution | null | undefined)
-        ? data.action as ActionExecution
-        : null;
+      const serverAction = hasActionExecution(data.action) ? data.action : null;
       const responseTrace = Array.isArray(data.trace)
         ? (data.trace as ChatTraceStep[])
         : (streamedTrace.length > 0 ? streamedTrace : undefined);
 
       if (safeReply || serverAction) {
-        const hasAction = hasActionExecution(serverAction);
-        const displayContent = safeReply || (hasAction ? 'On it ~' : getContextualFallback(trimmed));
+        const displayContent = safeReply || 'On it ~';
 
         completeTurn(prev =>
           prev.map(m =>
@@ -1020,17 +996,9 @@ export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}
                   content: displayContent,
                   isFiller: false,
                   isStreaming: undefined,
-                  navigateTo: serverAction?.navigateTo,
-                  themeAction: serverAction?.themeAction,
-                  openUrls: serverAction?.openUrls,
-                  feedbackAction: serverAction?.feedbackAction,
-                  projectSlug: serverAction?.projectSlug,
-                  voiceSessionAction: serverAction?.voiceSessionAction,
-                  fieldFill: serverAction?.fieldFill,
-                  preferenceAction: serverAction?.preferenceAction,
-                  guestbookSubmit: serverAction?.guestbookSubmit,
+                  ...serverAction,
                   signature: typeof data.signature === 'string' ? data.signature : undefined,
-                  retryPrompt: data.degraded === true && !hasAction ? retryPrompt : undefined,
+                  retryPrompt: data.degraded === true && !serverAction ? retryPrompt : undefined,
                   trace: responseTrace,
                 }
               : m
@@ -1166,15 +1134,7 @@ export function useStickyChat({ allowHandoff = true }: UseStickyChatOptions = {}
       content: response,
       timestamp: now + 1,
       clientOnly: true,
-      navigateTo: action?.navigateTo,
-      themeAction: action?.themeAction,
-      openUrls: action?.openUrls,
-      feedbackAction: action?.feedbackAction,
-      projectSlug: action?.projectSlug,
-      voiceSessionAction: action?.voiceSessionAction,
-      fieldFill: action?.fieldFill,
-      preferenceAction: action?.preferenceAction,
-      guestbookSubmit: action?.guestbookSubmit,
+      ...action,
     };
     const next = [...messagesRef.current, userMsg, assistantMsg];
     setMessages(next);

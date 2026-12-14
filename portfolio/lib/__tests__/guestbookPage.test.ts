@@ -10,7 +10,7 @@ import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 
 const { load } = vi.hoisted(() => ({ load: vi.fn<() => Promise<GuestbookEntry[]>>() }));
 vi.mock('@/lib/guestbook.server', () => ({ getApprovedEntries: load }));
-vi.mock('next/link', () => ({ default: 'a' }));
+vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
 vi.mock('@/components/ui/WavyUnderline', () => ({ WavyUnderline: () => null }));
 vi.mock('@/components/GuestbookForm', () => ({ default: () => null }));
 vi.mock('@/components/GuestbookPendingNotes', () => ({ default: () => null }));

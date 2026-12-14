@@ -1,10 +1,9 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { usePathname } from 'next/navigation';
 import { BookOpen, MessageSquare, Pencil, Settings, Trophy } from "lucide-react";
-import { RoutePendingMarker } from '@/components/Navigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SoundToggleButton from '@/components/SoundToggleButton';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
@@ -108,7 +107,6 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
                     aria-label="Engineering notes"
                 >
                     <BookOpen size={22} strokeWidth={2.2} aria-hidden="true" />
-                    <RoutePendingMarker />
                 </Link>
             </RailSlot>
             <RailSlot label="Send feedback">
@@ -129,7 +127,6 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
                 <RailSlot label="Settings">
                     <Link href="/settings" {...settingsPrefetch} onClick={openPanel} className={cn(RAIL_ICON_CLASS, "hover:text-emerald-600")} aria-label="Open settings">
                         <Settings size={22} strokeWidth={2.2} aria-hidden="true" />
-                        <RoutePendingMarker />
                     </Link>
                 </RailSlot>
             ) : null}

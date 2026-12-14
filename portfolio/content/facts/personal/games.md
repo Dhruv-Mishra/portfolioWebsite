@@ -1,6 +1,6 @@
 ---
 id: personal-games
-tags: [games, gaming, witcher, witcher 3, metal gear, metal gear solid, mgs, mgsv, horizon, zero dawn, valorant, immortal, minecraft, modded minecraft, azure server]
+tags: [games, gaming, competitive gaming, shooter, witcher, witcher 3, metal gear, metal gear solid, mgs, mgsv, horizon, zero dawn, valorant, immortal, minecraft, modded minecraft, azure server]
 priority: 4
 category: personal
 ---

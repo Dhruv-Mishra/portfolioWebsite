@@ -68,8 +68,21 @@ const FACTS_BY_ID: ReadonlyMap<string, EmbeddedFact> = new Map(
   LOADED.facts.map((fact) => [fact.id, fact]),
 );
 const FACTS_BY_SLUG: ReadonlyMap<ProjectSlug, EmbeddedFact> = new Map(
-  LOADED.facts.flatMap((fact) => (fact.slug ? [[fact.slug as ProjectSlug, fact]] : [])),
+  LOADED.facts.flatMap((fact) => (fact.category === 'projects' && fact.slug ? [[fact.slug, fact]] : [])),
 );
+const NOTES_BY_TITLE = new Map<string, EmbeddedFact>();
+for (const fact of LOADED.facts) {
+  if (fact.category !== 'notes') continue;
+  const title = /^# (.+)/.exec(fact.text)?.[1];
+  if (title) NOTES_BY_TITLE.set(title.toLowerCase(), fact);
+}
+
+/** The note reader quotes its title; a linked project's slug isn't the article's identity. */
+export function getNamedNote(query: string): Fact | undefined {
+  const title = /\bnote\s+["“]([^"”]+)["”]/i.exec(query)?.[1];
+  return title ? NOTES_BY_TITLE.get(title.toLowerCase()) : undefined;
+}
+
 const SORTED_ANCHORS: readonly EmbeddedFact[] = LOADED.facts
   .filter((fact) => fact.anchor)
   .sort((left, right) => right.priority - left.priority || left.id.localeCompare(right.id));
@@ -286,6 +299,8 @@ const STRONG_MATCH_SCORE = 2;
 
 /** Non-anchor facts the query is about, best first, and whether any of them is a strong match. */
 function findTopicalFacts(query: string) {
+  const note = getNamedNote(query);
+  if (note) return { query, forced: note, scored: [], strong: true };
   const forced = findForcedFact(query);
   // The puzzle fact shares generic tags (terminal, stickers, sudo); it only helps once the visitor asks about the puzzle.
   const puzzleAllowed = MATRIX_PUZZLE_QUERY_PATTERN.test(query);
@@ -293,7 +308,8 @@ function findTopicalFacts(query: string) {
     !fact.anchor
     && fact.id !== forced?.id
     && (puzzleAllowed || fact.id !== MATRIX_PUZZLE_FACT_ID)
-    && (!forced || score >= STRONG_MATCH_SCORE)
+    // One incidental word such as "change" shouldn't pull a full article into a short reply.
+    && ((!forced && fact.category !== 'notes') || score >= STRONG_MATCH_SCORE)
   ));
   return {
     query, forced, scored,

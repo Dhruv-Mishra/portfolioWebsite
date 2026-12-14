@@ -217,7 +217,7 @@ export interface PublicFactSummary {
 const SECRET_FACT_ID_PATTERN = /matrix|secret|password|admin|puzzle/i;
 
 function formatPublicFactTitle(fact: Pick<Fact, 'id' | 'slug'>): string {
-  const raw = (fact.slug ?? fact.id)
+  const raw = (fact.id.startsWith('note-') ? fact.id : fact.slug ?? fact.id)
     .replace(/^(?:core|project|projects|resume|site|personal|note|notes)-/i, '')
     .trim();
   if (!raw) return 'Fact';

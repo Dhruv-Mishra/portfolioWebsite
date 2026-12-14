@@ -1,7 +1,7 @@
 {
   "model": "local-hashed-ngram-v1",
   "dimension": 256,
-  "generatedAt": "2026-12-01T11:48:41.627Z",
+  "generatedAt": "2026-12-14T08:09:45.250Z",
   "factCount": 40,
   "facts": [
     {
@@ -1689,6 +1689,7 @@
       "tags": [
         "voice-ai",
         "gemini-live",
+        "barge-in",
         "audioworklet",
         "websockets",
         "tool-calling",
@@ -2241,6 +2242,8 @@
       "tags": [
         "games",
         "gaming",
+        "competitive gaming",
+        "shooter",
         "witcher",
         "witcher 3",
         "metal gear",

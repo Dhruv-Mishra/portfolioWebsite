@@ -1,5 +1,5 @@
 import { getActionFallbackReply, resolveExactActionLabel as resolveExactActionExecution, type ActionExecution } from '@/lib/actions';
-import { getFactBySlug } from '@/lib/factRetrieval.server';
+import { getFactBySlug, getNamedNote } from '@/lib/factRetrieval.server';
 import { PERSONAL_LINKS, PROJECT_LINKS } from '@/lib/links';
 import { RESUME_NOTE_PATH, type NavigationTarget } from '@/lib/navigationPaths';
 import { PROJECT_ACTIONS, type ProjectSlug } from '@/lib/projectCatalog';
@@ -584,7 +584,7 @@ function resolveActionChain(input: string): ActionResolution | null | undefined 
 
 export function resolveChatIntent(input: string): ChatIntentResolution | null {
   const normalized = normalizeInput(input);
-  if (!normalized || includesNegation(normalized)) {
+  if (!normalized || includesNegation(normalized) || getNamedNote(input)) {
     return null;
   }
 

@@ -328,7 +328,7 @@ describe('look preferences', () => {
   it.each([
     ['a lite device', null, { prefPaper: 'on', chalkboard: 'green', surface: 'canvas', lite: '' }, []],
     ['a light canvas', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' }, ['canvas-weave']],
-    ['light drawing paper', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'paper' }, ['paper-grain']],
+    ['light drawing paper', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'paper' }, ['surface-grain']],
     ['the flat slate', 'dark', { prefPaper: 'on', chalkboard: 'slate', surface: 'canvas' }, []],
     ['paper grain off', 'light', { chalkboard: 'green', surface: 'canvas' }, []],
   ])('preloads only the textures the visible surface paints: %s', async (_case, theme, dataset, textures) => {
@@ -356,7 +356,7 @@ describe('look preferences', () => {
     );
 
     expect(links).toEqual([
-      { rel: 'preload', as: 'image', fetchPriority: 'high', href: '/resources/textures/slate-grain.webp' },
+      { rel: 'preload', as: 'image', fetchPriority: 'high', href: '/resources/textures/surface-grain.webp' },
       { rel: 'preload', as: 'image', fetchPriority: 'high', type: 'image/avif', href: '/resources/textures/chalk-smudge-2.avif' },
     ]);
   });

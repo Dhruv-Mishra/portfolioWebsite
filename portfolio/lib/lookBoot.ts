@@ -5,9 +5,10 @@ import { LOOK_ATTRS, LOOK_KEYS, LOOK_OPTIONS, type LookPrefs } from '@/lib/lookP
 export const LOOK_BOOT_SNIPPET = `const L=${JSON.stringify(Object.fromEntries(LOOK_KEYS.map((key) => [key, [LOOK_ATTRS[key], LOOK_OPTIONS[key]]])))};for(const k in L){const[a,v]=L[k];e.dataset[a]=v.includes(o[k])?o[k]:v[0]}`;
 
 /** The textures each page surface paints at first sight (app/look.css), by theme. */
-const board = ['slate-grain.webp', 'chalk-smudge-2.avif'];
+const grain = 'surface-grain.webp';
+const board = [grain, 'chalk-smudge-2.avif'];
 const FIRST_PAINT_TEXTURES = {
-  light: { canvas: ['canvas-weave.webp'], paper: ['paper-grain.webp'], graph: [] },
+  light: { canvas: ['canvas-weave.webp'], paper: [grain], graph: [] },
   dark: { green: board, black: board, slate: [] },
 } as const satisfies { light: Record<LookPrefs['surface'], readonly string[]>; dark: Record<LookPrefs['chalkboard'], readonly string[]> };
 

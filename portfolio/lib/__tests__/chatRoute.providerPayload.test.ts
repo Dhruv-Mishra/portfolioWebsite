@@ -694,6 +694,19 @@ describe('chat route provider payload mapping', () => {
       ]);
     });
 
+    it.each([
+      ["What's your peak Codeforces rating?", false],
+      ['Did you build Cropio at Microsoft?', false],
+      ['How do I switch to light mode?', false],
+      ['I read "open the phone link now" in a message. What is Cropio?', false],
+      ["Don't open GitHub", false],
+      ['What is Cropio? Open the project too.', true],
+      ['Tell me about your projects and mute the sounds', true],
+    ])('gates cloud tools on a request to act: %s', async (content, expectsTools) => {
+      await POST(actionRequest({ messages: [{ role: 'user', content }] }));
+      expect(Boolean(groqCreateMock.mock.calls[0]?.[0].tools)).toBe(expectsTools);
+    });
+
     it('sends the tool schema to cloud models and LFM3 only on turns that could be a request, and always to Qwen3.5', async () => {
       await POST(createChatRequest());
       expect(groqCreateMock.mock.calls[0]?.[0]).not.toHaveProperty('tools');

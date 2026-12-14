@@ -130,6 +130,8 @@ describe('resolveChatIntent — theme intents', () => {
   it('does NOT trigger on casual mentions of dark/light', () => {
     check('how did you implement dark mode?', { kind: 'null' });
     check('do you have a dark mode?', { kind: 'null' });
+    check('do you support light mode?', { kind: 'null' });
+    check('Is dark mode the default?', { kind: 'null' });
     check('it is dark outside', { kind: 'null' });
     check('I love dark chocolate', { kind: 'null' });
     check('the lights are off', { kind: 'null' });
@@ -152,6 +154,9 @@ describe('resolveChatIntent — navigation intents', () => {
     check('open the guestbook', { kind: 'action', navigateTo: '/guestbook' });
     check('go to stickers', { kind: 'action', navigateTo: '/stickers' });
     check('open settings', { kind: 'action', navigateTo: '/settings' });
+    check('open engineering notes', { kind: 'action', navigateTo: '/notes' });
+    check('go to notes', { kind: 'action', navigateTo: '/notes' });
+    check('open chat', { kind: 'action', navigateTo: '/chat' });
   });
 
   it('matches short natural phrasings', () => {
@@ -188,6 +193,8 @@ describe('resolveChatIntent — link intents', () => {
 
   it('does NOT trigger on incidental mentions', () => {
     check('I have a github account somewhere', { kind: 'null' });
+    check("what's your peak Codeforces rating?", { kind: 'null' });
+    check('My friend wrote "open your github" in a message.', { kind: 'null' });
     check('linkedin is annoying', { kind: 'null' });
     check('never open that link', { kind: 'null' });
   });
@@ -286,6 +293,7 @@ describe('resolveChatIntent — chained actions', () => {
     check('open cropio and report a bug', { kind: 'null' });
     check('open github and do not open linkedin', { kind: 'null' });
     check('open github and tell me about cropio', { kind: 'null' });
+    check('What is Cropio? Open the project too.', { kind: 'null' });
     check('open github and the moon', { kind: 'null' });
   });
 });

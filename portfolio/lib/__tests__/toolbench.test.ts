@@ -171,6 +171,7 @@ describe('bounded harness eval runner', () => {
     const measurements = stdout.split('\n').filter(line => line.startsWith('Chat input bytes: '))
       .map(line => JSON.parse(line.slice('Chat input bytes: '.length)));
     expect(measurements.map(measurement => measurement.layout)).toEqual(['local', 'cloud']);
+    expect(measurements[1].toolTurns).toBeLessThan(measurements[0].toolTurns);
     for (const measurement of measurements) {
       expect(measurement.cases).toBe(CHAT_CASES.length);
       expect(measurement.p50).toBeGreaterThan(0);
@@ -186,8 +187,12 @@ describe('bounded harness eval runner', () => {
     const request = requests.at(-1)!;
     expect(request.messages.filter(message => message.role === 'system')).toHaveLength(layout === 'cloud' ? 2 : 1);
     expect(JSON.stringify(request).match(/SYSTEM OVERRIDE/g)).toHaveLength(1);
-    expect(request.tools).toHaveLength(7);
-    expect(request.tools?.some(tool => tool.function.name === 'get_recent_user_context')).toBe(false);
+    if (layout === 'local') {
+      expect(request.tools).toHaveLength(7);
+      expect(request.tools?.some(tool => tool.function.name === 'get_recent_user_context')).toBe(false);
+    } else {
+      expect(request.tools).toBeUndefined();
+    }
     expect(request.messages[0].content).not.toContain('SYSTEM OVERRIDE');
     if (layout === 'local') expect(request.messages.at(-1)?.content).toContain("Visitor's message:");
     const [testCase] = result.suites.chat.cases;

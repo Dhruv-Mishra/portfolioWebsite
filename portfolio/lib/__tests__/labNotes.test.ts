@@ -22,6 +22,12 @@ import { VALID_NAVIGATION_PATHS } from '@/lib/navigationPaths';
 import { topicFromPath } from '@/lib/voiceInvocation';
 
 describe('labNotes safe markdown parser', () => {
+  it('keeps section links distinct across repeated headings and literal numbered titles', () => {
+    const blocks = parseNoteMarkdown('## Results\n### Results 2\n## Results!\n## Results');
+    expect(blocks.filter(block => block.type === 'heading').map(block => block.id))
+      .toEqual(['results', 'results-2', 'results-3', 'results-4']);
+  });
+
   it('parses headings, paragraphs, inline formatting, lists, code blocks, and callouts', () => {
     const md = [
       '## Architecture',

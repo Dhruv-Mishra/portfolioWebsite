@@ -119,6 +119,7 @@ export function parseInlineSegments(input: string): LabNoteInlineSegment[] {
 export function parseNoteMarkdown(body: string): LabNoteBlock[] {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   const blocks: LabNoteBlock[] = [];
+  const headingIds = new Set<string>();
   let i = 0;
 
   while (i < lines.length) {
@@ -149,7 +150,11 @@ export function parseNoteMarkdown(body: string): LabNoteBlock[] {
     if (headingMatch) {
       const level = headingMatch[1].length as 2 | 3;
       const text = headingMatch[2].trim();
-      blocks.push({ type: 'heading', level, id: slugifyHeading(text), text });
+      const base = slugifyHeading(text);
+      let id = base;
+      for (let suffix = 2; headingIds.has(id); suffix++) id = `${base}-${suffix}`;
+      headingIds.add(id);
+      blocks.push({ type: 'heading', level, id, text });
       i += 1;
       continue;
     }

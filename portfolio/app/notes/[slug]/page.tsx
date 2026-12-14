@@ -91,7 +91,7 @@ function renderBlock(block: LabNoteBlock, index: number) {
   switch (block.type) {
     case 'heading':
       return block.level === 2 ? (
-        <h2 key={index} id={block.id}>
+        <h2 key={index} id={block.id} tabIndex={-1}>
           {block.text}
         </h2>
       ) : (
@@ -138,6 +138,7 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
   }
 
   const note = notes[currentIndex];
+  const sections = note.blocks.filter(block => block.type === 'heading').filter(block => block.level === 2);
   const newerNote = currentIndex > 0 ? notes[currentIndex - 1] : null;
   const olderNote = currentIndex < notes.length - 1 ? notes[currentIndex + 1] : null;
   const relatedProject = note.project
@@ -163,20 +164,29 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
             </div>
             <h1 className="note-article-title">{note.title}</h1>
             <p className="note-article-summary">{note.summary}</p>
-            {note.tags.length > 0 ? (
-              <div className="notes-tags" aria-label="Topics">
-                {note.tags.map((tag) => (
-                  <span key={tag} className="notes-tag">
-                    #{tag}
-                  </span>
-                ))}
-              </div>
+            {sections.length > 1 ? (
+              <details className="note-contents">
+                <summary className="focus-ring">Jump to a section</summary>
+                <nav aria-label="In this note">
+                  {sections.map(section => (
+                    <a key={section.id} href={`#${section.id}`} className="note-inline-link focus-ring">
+                      {section.text}
+                    </a>
+                  ))}
+                </nav>
+              </details>
             ) : null}
           </header>
 
           <div className="note-prose">
             {note.blocks.map((block, index) => renderBlock(block, index))}
           </div>
+
+          {note.tags.length > 0 ? (
+            <div className="notes-tags" aria-label="Topics">
+              {note.tags.map(tag => <span key={tag} className="notes-tag">#{tag}</span>)}
+            </div>
+          ) : null}
 
           <footer className="note-footer">
             <div className="mb-5">

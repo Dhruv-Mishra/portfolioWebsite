@@ -41,9 +41,9 @@ export default function Home() {
           I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
         </p>
 
-        <div className="flex flex-col items-center gap-2 lg:items-start">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">
           <HomeVoiceNote context={{ source: 'home', topic: 'home' }} />
-          <p className="font-hand text-[length:var(--t-hand-sm)] text-[var(--c-ink-muted)]">Hmm... I wonder what this does</p>
+          <Link href="/chat" prefetch={false} className={TEXT_LINK_CLASS}>Type a question</Link>
         </div>
 
         <nav aria-label="Quick links" className="flex flex-wrap justify-center gap-x-5 gap-y-4 pt-1 lg:justify-start">

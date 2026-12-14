@@ -131,13 +131,13 @@ const NOTES: readonly BoardNote[] = [
   },
   {
     id: 'voice',
-    title: 'Talk to Dhruv',
+    title: 'Talk to AI Dhruv',
     paper: 'blue',
     pin: 'amber',
     tilt: 1.4,
     cta: 'Give it a ring',
     action: 'voice',
-    body: <p>Hmm... I wonder what this does</p>,
+    body: <p>Ask about my work or projects by voice.</p>,
   },
 ];
 

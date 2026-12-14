@@ -343,6 +343,43 @@ html:not([data-pref-tape="on"]) .notes-card::before {
   max-width: var(--measure);
 }
 
+.note-contents {
+  margin-top: 0.75rem;
+  font-family: var(--font-body);
+  max-width: var(--measure);
+}
+
+.note-contents summary {
+  width: fit-content;
+  cursor: pointer;
+  font-family: var(--font-hand);
+  font-size: var(--t-lead);
+  line-height: 2.75rem;
+  color: var(--c-heading);
+}
+
+.note-contents nav {
+  display: grid;
+  border-inline-start: 2px solid color-mix(in srgb, var(--c-focus) 45%, transparent);
+  padding-inline-start: 1rem;
+}
+
+.note-contents a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
+}
+
+.note-prose :is(h2, h3) {
+  scroll-margin-top: calc(var(--c-page-header-h) + 1.5rem);
+}
+
+.note-prose :target {
+  text-decoration: underline wavy color-mix(in srgb, var(--c-focus) 55%, transparent) 1px;
+  text-underline-offset: 0.18em;
+}
+
 .note-prose {
   max-width: var(--measure);
   font-family: var(--font-body);

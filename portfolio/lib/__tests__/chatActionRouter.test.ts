@@ -187,6 +187,7 @@ describe('resolveChatIntent — link intents', () => {
     check('pull up your linkedin', { kind: 'action', openUrlContains: 'linkedin.com' });
     check('show me your codeforces', { kind: 'action', openUrlContains: 'codeforces.com' });
     check("what's your github?", { kind: 'action', openUrlContains: 'github.com/Dhruv-Mishra' });
+    check('How do I email you? Just open it.', { kind: 'action', openUrlContains: 'mailto:' });
     check('can I see your linkedin', { kind: 'action', openUrlContains: 'linkedin.com' });
     check('show me your resume pdf', { kind: 'action', openUrlContains: 'resume.pdf' });
   });

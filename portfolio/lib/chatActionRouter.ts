@@ -140,9 +140,10 @@ export function isReadOnlyChatTurn(input: string): boolean {
   const unquoted = input.replace(/"[^"]*"|“[^”]*”|`[^`]*`|(?:^|\s)['‘][^'’]*['’](?=\s|[.,!?]|$)/g, ' ');
   const text = normalizeInput(unquoted);
   if (DIRECT_LINK_QUESTION.test(text)) return false;
-  if (/^(?:how (?:do|can|would) i|what (?:did you just|happens if))\b/.test(text) && !ACTION_CHAIN_SEPARATOR_PATTERN.test(text)) return true;
+  const singleClause = !ACTION_CHAIN_SEPARATOR_PATTERN.test(text) && !/[.!?;]\s+\w/.test(unquoted);
+  if (singleClause && /^(?:how (?:do|can|would) i|what (?:did you just|happens if))\b/.test(text)) return true;
   if (ACTION_VERB_PATTERN.test(text) || /\b(enable|disable|mute|unmute|launch|stop|exit|change|sign|call|play)\b/.test(text)) {
-    return includesNegation(text) && !ACTION_CHAIN_SEPARATOR_PATTERN.test(text);
+    return includesNegation(text) && singleClause;
   }
   return INFORMATION_REQUEST.test(text) || unquoted !== input || includesNegation(text);
 }

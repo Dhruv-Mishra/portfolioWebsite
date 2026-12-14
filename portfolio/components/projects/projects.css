@@ -66,9 +66,10 @@
 }
 .project-card:has(.project-card-link:focus-visible:not([data-quiet-focus])) { outline: 2px solid var(--c-focus); outline-offset: 5px; }
 .project-card:active { scale: .985; }
-/* Lifted off the wall while its expanded note is open; its tape stays behind, rolled up. */
-.project-card[data-away] { visibility: hidden; }
-.project-card[data-away] [data-fastener] { visibility: visible; }
+/* Keep the opener focusable during the return flight. Only the paper leaves the wall. */
+.project-card[data-away] { box-shadow: none; }
+.project-card[data-away]::after,
+.project-card[data-away] .project-card-paper { opacity: 0; }
 
 /* Torn cards and a dog-eared corner do not mix. */
 html[data-torn="on"]:not([data-notes="sticky"]) .project-card { --fold: 0px; }

@@ -1,18 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { preload } from "react-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import localFont from "next/font/local";
 import SketchbookLayout from "@/components/SketchbookLayout";
 import Navigation from "@/components/Navigation";
 import RouteScrollSurface from "@/components/RouteScrollSurface";
-import { RouteLoadingIndicator } from "@/components/Loading";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Analytics } from "@/components/Analytics";
 import DeferredEnhancements from "@/components/DeferredEnhancements";
 import EagerEnhancements from "@/components/EagerEnhancements";
 import { Z_INDEX } from "@/lib/designTokens";
 import { PERSONAL_LINKS, SITE } from "@/lib/links";
-import { AVIF_TEXTURES, DEFAULT_SURFACE_TEXTURES, LOOK_BOOT_SNIPPET, TEXTURE_PRELOAD_SNIPPET, texturePreloadHref } from "@/lib/lookBoot";
+import { LOOK_BOOT_SNIPPET, TEXTURE_PRELOAD_SNIPPET } from "@/lib/lookBoot";
 import { OG_IMAGE, SITE_DESCRIPTION } from "@/lib/pageMetadata";
 import "./globals.css";
 import "./look.css";
@@ -82,8 +80,6 @@ const STRUCTURED_DATA_LD = JSON.stringify({
 
 const SITE_PREFS_BOOTSTRAP = `(()=>{try{const r=localStorage.getItem('dhruv-admin-prefs');const p=r?JSON.parse(r):{};const o=p&&typeof p==='object'&&!Array.isArray(p)?p:{};const e=document.documentElement;${LOOK_BOOT_SNIPPET};const n=navigator,c=n.connection;(n.deviceMemory||8)<=2||(n.hardwareConcurrency||8)<=2||c&&c.saveData||matchMedia('(prefers-reduced-data: reduce)').matches?e.dataset.lite='':delete e.dataset.lite;const s=o.paperStock;(s==='blueprint'||s==='kraft'||s==='sage')?e.dataset.paperStock=s:delete e.dataset.paperStock;const b=(k,d)=>typeof o[k]==='boolean'?o[k]:d;b('paperGrain',true)?e.dataset.prefPaper='on':delete e.dataset.prefPaper;${TEXTURE_PRELOAD_SNIPPET};b('tapeEffects',true)?e.dataset.prefTape='on':delete e.dataset.prefTape;b('sketchOutlines',true)?e.dataset.prefSketch='on':delete e.dataset.prefSketch;o.readingFont==='clean'?e.dataset.readingFont='clean':delete e.dataset.readingFont;o.motionPreference==='system'?delete e.dataset.motion:o.motionPreference==='reduced'||o.motionPreference==='full'?e.dataset.motion=o.motionPreference:e.dataset.motion='full';const m=e.dataset.motion;m==='reduced'||(m!=='full'&&matchMedia('(prefers-reduced-motion: reduce)').matches)?e.dataset.reducedMotion='':delete e.dataset.reducedMotion;}catch{const e=document.documentElement,o={};${LOOK_BOOT_SNIPPET};delete e.dataset.paperStock;e.dataset.prefPaper='on';e.dataset.prefTape='on';e.dataset.prefSketch='on';e.dataset.motion='full';}})();`;
 
-const LOADING_BAR_STYLE = { zIndex: Z_INDEX.modal } as const;
-
 // viewport-fit=cover lets fixed disco layers reach the safe area; zoom stays enabled for accessibility.
 export const viewport: Viewport = {
   width: 'device-width',
@@ -147,10 +143,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  for (const name of DEFAULT_SURFACE_TEXTURES) {
-    const isAvif = AVIF_TEXTURES.has(name);
-    preload(texturePreloadHref(name), { as: "image", fetchPriority: "high", ...(isAvif ? { type: "image/avif" } : {}) });
-  }
   return (
     <html lang="en" className={`${patrickHand.variable} ${firaCode.variable} ${atkinson.variable}`} suppressHydrationWarning>
       <head>
@@ -170,12 +162,9 @@ export default function RootLayout({
         <Analytics />
         <ErrorBoundary>
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-            <div
-              className="pointer-events-none fixed inset-x-0 top-0"
-              style={LOADING_BAR_STYLE}
-              data-route-loading-placeholder
-            >
-              <RouteLoadingIndicator />
+            <div role="status" className="route-loading pointer-events-none fixed font-hand text-lg shadow-sticker" style={{ zIndex: Z_INDEX.toast }}>
+              Loading page…
+              <span className="route-loading-bar__stroke" aria-hidden="true" />
             </div>
             <SketchbookLayout>
               <Navigation />

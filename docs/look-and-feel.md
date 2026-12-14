@@ -12,13 +12,13 @@ Every visual choice below is a site preference in the **Settings > Customization
 | About page | `data-about` | Pin board, On the page |
 | Pin board | `data-pinboard` | Cork, Burlap |
 | Experience photos | `data-timeline` | Wire mesh (binder clips), On a line (twine and pegs) |
-| Opening a note | `data-flight` | Unfasten (pull the pin, peel the tape, open the peg, then fly), Zoom, Fade |
+| Opening a note | `data-flight` | Unfasten (release the pin, tape or peg as the note lifts), Zoom, Fade |
 | Doodles and props | `data-decor` | Lots, Some, None |
 | Wear and tear | `data-aging` | Lived-in, Well-worn, Brand new |
 
 The theme itself defaults to dark (the green chalkboard); light mode opens on the canvas. Visitors can still pick light or system in Settings.
 
-Project tiles open over the wall via `?project=<slug>` modals, and every project also has a shareable `/projects/[slug]` case-study page with a static Polaroid Open Graph card. In Unfasten mode the tape winds from its free edge before the paper lifts; after the note lands it unrolls along the same seam. Reduced motion skips both the peel and the flight.
+Project tiles open over the wall via `?project=<slug>` modals, and every project also has a shareable `/projects/[slug]` case-study page with a static Polaroid Open Graph card. In Unfasten mode the tape winds from its free edge as the paper lifts; after the note lands it unrolls along the same seam. Reduced motion skips both the peel and the flight.
 
 ## Changing a default
 

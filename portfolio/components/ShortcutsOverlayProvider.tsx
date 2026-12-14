@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { Fragment, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { DeferredDialog } from '@/components/ui/DeferredDialog';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useGlobalHotkeys } from '@/hooks/useGlobalHotkeys';
@@ -10,14 +10,7 @@ import { Z_INDEX } from '@/lib/designTokens';
 import { KEYBINDINGS } from '@/lib/keybindings';
 import { runThemeToggle } from '@/lib/themeToggleAction';
 
-/**
- * Lazy-loaded overlay UI. The overlay is only pulled the first time the
- * user requests it via `?` or a site action.
- */
-const ShortcutsOverlay = dynamic(() => import('@/components/ShortcutsOverlay'), {
-  ssr: false,
-  loading: () => null,
-});
+const ShortcutsOverlay = lazy(() => import('@/components/ShortcutsOverlay'));
 
 const CHORD_HINTS = KEYBINDINGS
   .filter((binding) => binding.group === 'Navigate' && binding.keys[0] === 'g' && binding.keys[1])
@@ -45,27 +38,14 @@ export default function ShortcutsOverlayProvider({
   initialKey = null,
   allowTouchShortcuts = false,
 }: ShortcutsOverlayProviderProps) {
-  const [overlay, setOverlay] = useState(() => (
-    initialKey === '?' ? { isOpen: true, hasOpened: true } : { isOpen: false, hasOpened: false }
-  ));
-  const { isOpen, hasOpened } = overlay;
+  const [isOpen, setOpen] = useState(initialKey === '?');
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const discoActive = useDiscoActive();
   const consumedInitialThemeRef = useRef(false);
 
-  const handleOpen = useCallback(() => {
-    setOverlay((current) => (
-      current.isOpen && current.hasOpened
-        ? current
-        : { isOpen: true, hasOpened: true }
-    ));
-  }, []);
-  const handleClose = useCallback(() => {
-    setOverlay((current) => (
-      current.isOpen ? { ...current, isOpen: false } : current
-    ));
-  }, []);
+  const handleOpen = useCallback(() => setOpen(true), []);
+  const handleClose = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -82,7 +62,7 @@ export default function ShortcutsOverlayProvider({
     });
   }, [discoActive, resolvedTheme, setTheme]);
 
-  const { chordActive } = useGlobalHotkeys({
+  const { chordActive, navigating } = useGlobalHotkeys({
     router,
     openShortcuts: handleOpen,
     toggleTheme,
@@ -100,6 +80,7 @@ export default function ShortcutsOverlayProvider({
 
   return (
     <>
+      {navigating ? <span hidden data-route-pending /> : null}
       {chordActive ? (
         <div
           role="status"
@@ -117,7 +98,9 @@ export default function ShortcutsOverlayProvider({
           ))}
         </div>
       ) : null}
-      {hasOpened ? <ShortcutsOverlay isOpen={isOpen} onClose={handleClose} /> : null}
+      <DeferredDialog open={isOpen} label="keyboard shortcuts" onCancel={handleClose}>
+        <ShortcutsOverlay isOpen={isOpen} onClose={handleClose} />
+      </DeferredDialog>
     </>
   );
 }

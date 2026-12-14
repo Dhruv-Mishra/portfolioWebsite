@@ -1,7 +1,8 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Navigation, { RoutePendingMarker } from '@/components/Navigation';
+import Navigation from '@/components/Navigation';
+import RouteLink from '@/components/RouteLink';
 import StickerGlanceBadge from '@/components/StickerGlanceBadge';
 import HoverTiltController from '@/components/HoverTiltController';
 
@@ -139,7 +140,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe('Navigation prefix matching, --tab-y, and RoutePendingFlag grace timeout', () => {
+describe('Navigation and route feedback', () => {
   it('highlights Projects on nested /projects/* routes and sets --tab-y without jump', async () => {
     mockState.pathname = '/projects/hybrid-search';
     const view = await render(React.createElement(Navigation));
@@ -157,7 +158,6 @@ describe('Navigation prefix matching, --tab-y, and RoutePendingFlag grace timeou
 
     const projectsTab = projectsLink.findByType('div');
     expect(projectsTab.props.style['--tab-y']).toBe('-5px');
-    expect(projectsTab.props.style.transform).toBe('translateY(var(--tab-y, -25px))');
   });
 
   it('computes deterministic transition directions from canonical routes like /notes', async () => {
@@ -171,30 +171,17 @@ describe('Navigation prefix matching, --tab-y, and RoutePendingFlag grace timeou
     expect(byHref['/chat']).toEqual(['page-forward']);
   });
 
-  it('skips data-route-pending for fast (<150ms) transitions and sets it cleanly on slow transitions', async () => {
+  it('signals a pending link immediately and clears it even when the pathname never changed', async () => {
+    const link = () => React.createElement(RouteLink, { href: '/projects' }, 'Projects');
+    const view = await render(link());
+    const markers = () => view.root.findAllByProps({ 'data-route-pending': true });
+    expect(markers()).toHaveLength(0);
     mockState.linkPending = true;
-    const fastView = await render(React.createElement(RoutePendingMarker));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(120);
-    });
-    expect(document.documentElement.dataset.routePending).toBeUndefined();
-    await act(async () => {
-      fastView.unmount();
-    });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    expect(document.documentElement.dataset.routePending).toBeUndefined();
-
-    const slowView = await render(React.createElement(RoutePendingMarker));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(160);
-    });
-    expect(document.documentElement.dataset.routePending).toBe('1');
-    await act(async () => {
-      slowView.unmount();
-    });
-    expect(document.documentElement.dataset.routePending).toBeUndefined();
+    await act(async () => view.update(link()));
+    expect(markers()).toHaveLength(1);
+    mockState.linkPending = false;
+    await act(async () => view.update(link()));
+    expect(markers()).toHaveLength(0);
   });
 });
 

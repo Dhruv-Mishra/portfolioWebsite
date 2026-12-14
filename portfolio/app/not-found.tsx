@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { Home, FileQuestion } from 'lucide-react';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import { PROJECT_TOKENS } from '@/lib/designTokens';

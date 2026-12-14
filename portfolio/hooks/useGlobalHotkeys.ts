@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { CHORD_ROUTE_MAP, CHORD_WINDOW_MS } from '@/lib/keybindings';
 import { FINE_POINTER_QUERY } from '@/hooks/useMediaQuery';
@@ -37,6 +37,7 @@ interface UseGlobalHotkeysArgs {
 export interface UseGlobalHotkeysResult {
   /** True during the `g <letter>` chord window */
   chordActive: boolean;
+  navigating: boolean;
 }
 
 /**
@@ -63,9 +64,8 @@ export function useGlobalHotkeys({
   const chordArmedRef = useRef(initialChordArmed);
   const chordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const navigateTo = useEffectEvent((target: string) => {
-    router.push(target);
-  });
+  const [navigating, startNavigation] = useTransition();
+  const navigateTo = useEffectEvent((target: string) => startNavigation(() => router.push(target)));
   const showShortcuts = useEffectEvent(() => openShortcuts());
   const changeTheme = useEffectEvent(() => toggleTheme());
 
@@ -162,5 +162,5 @@ export function useGlobalHotkeys({
     };
   }, [enabled, allowShortcutsOnTouch, armChord, disarmChord]);
 
-  return { chordActive: enabled && chordActive };
+  return { chordActive: enabled && chordActive, navigating };
 }

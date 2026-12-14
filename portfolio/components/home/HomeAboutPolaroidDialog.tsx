@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { FlyoutClose, FlyoutDialog } from '@/components/ui/Flyout';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { ABOUT_PHOTO } from '@/lib/assets';
@@ -116,7 +116,6 @@ export default function HomeAboutPolaroidDialog({
             <Link
               href="/about"
               prefetch={false}
-              onClick={() => dialogRef.current?.close()}
               className="mt-2 inline-flex min-h-11 items-center font-hand text-lg font-bold text-indigo-800 underline decoration-wavy decoration-indigo-400 underline-offset-4 transition-colors duration-[var(--dur-micro)] hover:text-indigo-950 hover:decoration-indigo-600 focus-ring"
             >
               More about me →

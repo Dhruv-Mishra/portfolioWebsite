@@ -1,6 +1,6 @@
 "use client";
 
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { MessageCircle, Mic } from 'lucide-react';
 import { queueChatHandoff } from '@/lib/chatHandoff';
 import { useAppHaptics } from '@/lib/haptics';
@@ -20,7 +20,7 @@ export interface AskAiButtonProps {
   label?: string;
   compact?: boolean;
   className?: string;
-  onBeforeAction?: () => void;
+  onBeforeAction?: (mode: 'chat' | 'voice') => void;
 }
 
 export function AskAiButton({
@@ -37,13 +37,13 @@ export function AskAiButton({
 
   const handleTalk = () => {
     tap();
-    onBeforeAction?.();
+    onBeforeAction?.('voice');
     requestVoiceMode({ source, topic, focus });
   };
 
   const handleChat = () => {
     tap();
-    onBeforeAction?.();
+    onBeforeAction?.('chat');
     queueChatHandoff(chatPrompt);
   };
 
@@ -83,7 +83,7 @@ export function AskAiButton({
       <Link
         href="/chat"
         prefetch={false}
-        onClick={handleChat}
+        onNavigate={handleChat}
         data-clickable
         aria-label={`Chat with AI Dhruv: ${label}`}
         className={cn(

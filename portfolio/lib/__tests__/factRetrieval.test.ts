@@ -2,7 +2,7 @@
 // The vitest alias in vitest.config.mts neutralises `server-only` so these
 // modules can be imported directly from Node.
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import type OpenAI from 'openai';
+import OpenAI from 'openai';
 import { getFactFollowUpContext } from '@/lib/factRanking';
 import { LLM_EMBEDDING_TIMEOUT_MS } from '@/lib/llmConfig';
 
@@ -271,6 +271,20 @@ describe('external query embedding deadline', () => {
     vi.resetModules();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it('skips the embedding request when lexical scores already decide the cutoff', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/facts.embeddings.json', () => ({ default: {
+      model: 'remote-embedding-model', dimension: 3,
+      facts: [mkFact({ id: 'a', tags: ['topic', 'detail'] }), mkFact({ id: 'b', tags: ['topic'] })],
+    } }));
+    const retrieval = await import('@/lib/factRetrieval.server');
+    const client = new OpenAI({ apiKey: 'test' });
+    const create = vi.spyOn(client.embeddings, 'create').mockRejectedValue(new Error('unnecessary request'));
+    const facts = await retrieval.retrieveRelevantFacts('topic detail', { client, limit: 1, includeAnchors: false });
+    expect(facts.map(fact => fact.id)).toEqual(['a']);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it.each(['embed', 'retrieve'])('falls back after the embedding deadline: %s', async (operation) => {

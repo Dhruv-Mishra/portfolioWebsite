@@ -1,12 +1,11 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/RouteLink";
 import { BookOpen, FileText, PenLine, type LucideIcon } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
 import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
 import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
 import HomeChatIsland from "@/components/HomeChatIsland";
 import HomeTerminalIsland from "@/components/HomeTerminalIsland";
-import { RoutePendingMarker } from "@/components/Navigation";
 import HomeVoiceNote from "@/components/voice/HomeVoiceNote";
 import { RESUME_PDF_URL } from "@/lib/siteVersion";
 import "@/components/home/home.css";
@@ -18,7 +17,6 @@ function NoteLink({ href, label, icon, tone, tilt }: { href: string; label: stri
   return (
     <Link href={href} prefetch={false} data-hover-tilt data-disco-motion="wiggle" className="group relative inline-block focus-ring">
       <NoteFace icon={icon} label={label} tone={tone} className={tilt} />
-      <RoutePendingMarker />
     </Link>
   );
 }
@@ -93,7 +91,7 @@ export default function Home() {
             <p className="max-w-[36ch] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
               Software engineer at Microsoft since 2024, IIIT Delhi Honors grad and Codeforces Expert. Off the clock: lifting, chess and overclocking.
             </p>
-            <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me<RoutePendingMarker /></Link>
+            <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me</Link>
           </div>
         </div>
       </section>

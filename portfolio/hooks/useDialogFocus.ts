@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, type RefObject } from 'react';
+import { useEffectEvent, useLayoutEffect, type RefObject } from 'react';
 import { moveFocus } from '@/lib/quietFocus';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -32,7 +32,7 @@ export function useDialogFocus({
 }: UseDialogFocusOptions): void {
   const requestClose = useEffectEvent(() => onClose());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const container = containerRef.current;
     if (!container) return;
@@ -42,7 +42,7 @@ export function useDialogFocus({
       ? document.querySelector<HTMLElement>('[data-route-scroll-container]')
       : null;
     const originalScrollerOverflow = scroller?.style.overflow ?? '';
-    const opener = document.activeElement instanceof HTMLElement
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : null;
 

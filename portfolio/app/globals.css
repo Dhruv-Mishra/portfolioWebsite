@@ -707,31 +707,57 @@ html {
   html { font-size: 125%; }
 }
 
-/* Top hairline progress bar during slower Link transitions; keeps the current page visible and non-blocking. */
-[data-route-loading-placeholder] {
+/* Keep the current page readable while Next prepares the destination. */
+.route-loading {
   display: none;
+  top: max(var(--c-page-header-h), env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  rotate: -2deg;
+  padding: .35rem 1rem;
+  overflow: hidden;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  border: 1px solid var(--c-ink-muted);
 }
 
-html[data-route-pending] [data-route-scroll-content] {
-  opacity: 0.88;
+body:has([data-route-pending]) [data-route-scroll-content] {
+  opacity: .55;
   transition: opacity var(--dur-quick) var(--ease-standard);
 }
 
-html[data-route-pending] [data-route-loading-placeholder] {
+body:has([data-route-pending]) .route-loading {
   display: block;
 }
 
-.route-loading-bar {
-  position: relative;
-  width: 100%;
-  height: 2.5px;
-  overflow: hidden;
-  background-color: color-mix(in srgb, var(--c-ink) 8%, transparent);
+/* A native modal makes the layout's status note inert and covers it with its backdrop. */
+dialog:modal [data-route-pending] {
+  display: inline;
+  margin-inline-start: .35em;
+}
+
+.nav-tab-link .nav-tab {
+  transform: translateY(var(--tab-y));
+}
+
+.nav-tab-link:has([data-route-pending]) .nav-tab {
+  transform: translateY(var(--tab-active));
+  opacity: 1;
+  scale: 1.1;
+  text-decoration: underline wavy;
+  text-underline-offset: .2em;
+}
+
+@media (hover: hover) {
+  .nav-tab-link:not([aria-current], :has([data-route-pending])):hover .nav-tab {
+    transform: translateY(var(--tab-hover));
+  }
 }
 
 .route-loading-bar__stroke {
   position: absolute;
-  inset-block: 0;
+  bottom: 0;
+  height: 3px;
   left: 0;
   width: 38%;
   border-radius: 9999px;

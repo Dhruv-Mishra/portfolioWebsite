@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Link2, Pause, Play, Volume2, VolumeX, X } from 'lu
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/components/MediaCarousel';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
@@ -52,7 +52,7 @@ const sheetContent = (sheet: HTMLElement) => [...sheet.querySelectorAll<HTMLElem
 
 /**
  * Flies the sheet out of its wall card on open and back into it on close; without a card it keeps the default
- * entrance. The card's tape peels off as it leaves (unless the click already peeled it) and rolls back on once it
+ * entrance. The card's tape peels off as it leaves and rolls back on once it
  * lands. Only one flight runs at a time: closing mid-flight grounds the open flight before measuring, and a sheet
  * that comes back while it is still flying home (Back then Forward, voice) is grounded where it should be.
  */
@@ -84,13 +84,13 @@ function useCardFlight(slug: string) {
     const card = candidate && Number.parseFloat(getComputedStyle(hostItem!).opacity || '1') >= 0.99
       ? candidate
       : null;
-    // Tape peeled for a card this sheet does not fly from (another card was picked, or it scrolled away) goes back on.
-    for (const tape of document.querySelectorAll<HTMLElement>('[data-project-card] [data-fastener][data-off]')) {
-      if (!card?.contains(tape)) reset(tape);
-    }
     if (!card) return;
     flownRef.current = card;
-    if (noteFlight === 'pin') void release(shownFastener(card));
+    const fastener = noteFlight === 'pin' ? shownFastener(card) : null;
+    if (fastener) {
+      soundManager.play('fastener-off');
+      release(fastener);
+    }
     const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content: sheetContent(sheet) });
     flightRef.current = flight;
     takeoffFinishedRef.current = flight.finished.then(() => undefined, () => undefined);
@@ -508,7 +508,10 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
             focus={{ kind: 'project', id: project.slug }}
             chatPrompt={`Walk me through ${project.name}`}
             label={`Ask AI Dhruv about ${project.name}`}
-            onBeforeAction={onClose}
+            onBeforeAction={(mode) => {
+              // Leaving the wall unmounts the sheet. A concurrent history.back() would cancel the chat link.
+              if (mode === 'voice' || window.location.pathname === '/chat') onClose();
+            }}
           />
         </div>
       </article>

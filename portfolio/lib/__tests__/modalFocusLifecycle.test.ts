@@ -2,6 +2,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from '@/components/ui/Modal';
+import { DeferredDialog } from '@/components/ui/DeferredDialog';
 import { ANIMATION_TOKENS } from '@/lib/designTokens';
 
 type ModalHarnessProps = Omit<React.ComponentProps<typeof Modal>, 'children'> & {
@@ -114,6 +115,31 @@ afterEach(() => {
 });
 
 describe('Modal focus lifecycle', () => {
+  it('lets visitors cancel a slow dialog without opening it when the download finishes', async () => {
+    const download = Promise.withResolvers<{ default: React.FC<{ open: boolean }> }>();
+    const load = vi.fn(() => download.promise);
+    const Sheet = React.lazy(load);
+    const cancel = vi.fn();
+    const sheet = (open: boolean) => React.createElement(
+      DeferredDialog,
+      { open, label: 'the project', onCancel: cancel },
+      React.createElement(Sheet, { open }),
+    );
+    let view!: TestRenderer.ReactTestRenderer;
+    await act(async () => { view = TestRenderer.create(sheet(false)); });
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => view.update(sheet(true)));
+    expect(view.root.findByProps({ role: 'status' }).children.join('')).toContain('the project');
+    await act(async () => view.root.findByType('button').props.onClick());
+    expect(cancel).toHaveBeenCalledOnce();
+    await act(async () => view.update(sheet(false)));
+    await act(async () => download.resolve({ default: ({ open }) => open ? 'Open project' : null }));
+    expect(view.toJSON()).toBeNull();
+    await act(async () => view.update(sheet(true)));
+    expect(view.toJSON()).toBe('Open project');
+    await act(async () => view.unmount());
+  });
+
   it('dismisses and unmounts on Escape before restoring opener focus', async () => {
     const documentMock = new FakeDocument();
     Object.defineProperty(globalThis, 'document', { configurable: true, value: documentMock });

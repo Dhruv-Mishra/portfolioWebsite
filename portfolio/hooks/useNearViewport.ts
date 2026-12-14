@@ -2,9 +2,8 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState, type Ref } from "react";
 
-// Wide viewport margin staggers below-fold islands via IntersectionObserver without
-// firing all islands simultaneously on the very first pixel of touch scroll.
-const DEFAULT_NEAR_VIEWPORT_MARGIN = "100% 0px";
+// Leave a short scroll head start without mounting the offscreen chat on a cold phone visit.
+const DEFAULT_NEAR_VIEWPORT_MARGIN = "160px 0px";
 
 /**
  * Defers heavy client islands until their placeholder nears the viewport,

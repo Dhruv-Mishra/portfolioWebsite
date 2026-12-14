@@ -18,7 +18,7 @@
  *   pill, subtle pulse to draw the eye without being noisy.
  */
 
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { usePathname } from 'next/navigation';
 import { useMatrixActive, useMatrixEscaped } from '@/hooks/useStickers';
 import { useIsMobile } from '@/hooks/useMediaQuery';

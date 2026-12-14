@@ -285,11 +285,7 @@ function findForcedFact(query: string): Fact | null {
 const STRONG_MATCH_SCORE = 2;
 
 /** Non-anchor facts the query is about, best first, and whether any of them is a strong match. */
-async function findTopicalFacts(
-  query: string,
-  options: RetrievalOptions,
-  limit: number,
-): Promise<{ facts: Fact[]; strong: boolean }> {
+function findTopicalFacts(query: string) {
   const forced = findForcedFact(query);
   // The puzzle fact shares generic tags (terminal, stickers, sudo); it only helps once the visitor asks about the puzzle.
   const puzzleAllowed = MATRIX_PUZZLE_QUERY_PATTERN.test(query);
@@ -299,21 +295,8 @@ async function findTopicalFacts(
     && (puzzleAllowed || fact.id !== MATRIX_PUZZLE_FACT_ID)
     && (!forced || score >= STRONG_MATCH_SCORE)
   ));
-  const slots = limit - (forced ? 1 : 0);
-
-  // Equal lexical scores are common, so the query embedding decides which of them make the cut.
-  if (slots > 0 && scored.length > slots) {
-    const queryEmbedding = await embedQuery(query, options);
-    if (queryEmbedding) {
-      const similarity = new Map(scored.map(({ fact }) => [fact.id, cosineSimilarity(fact.embedding, queryEmbedding)]));
-      scored.sort((left, right) => (
-        right.score - left.score || similarity.get(right.fact.id)! - similarity.get(left.fact.id)!
-      ));
-    }
-  }
-
   return {
-    facts: [...(forced ? [forced] : []), ...scored.map(({ fact }) => fact)].slice(0, limit),
+    query, forced, scored,
     strong: forced !== null || scored.some(({ score }) => score >= STRONG_MATCH_SCORE),
   };
 }
@@ -333,14 +316,28 @@ export async function retrieveRelevantFacts(
 
   const anchors = options.includeAnchors === false ? [] : SORTED_ANCHORS;
   const topicalLimit = Math.max(1, limit - anchors.length);
-  let topical = await findTopicalFacts(query, options, topicalLimit);
+  let topical = findTopicalFacts(query);
   const contexts = typeof options.followUpContext === 'string' ? [options.followUpContext] : options.followUpContext ?? [];
   for (const context of contexts) {
     if (topical.strong) break;
-    if (context.trim()) topical = await findTopicalFacts(`${context} ${query}`, options, topicalLimit);
+    if (context.trim()) topical = findTopicalFacts(`${context} ${query}`);
   }
 
-  return [...new Map([...topical.facts, ...anchors].map((fact) => [fact.id, fact])).values()].slice(0, limit);
+  // Only the selected follow-up needs a vector, and only a tie at the cutoff can change membership.
+  const { forced, scored } = topical;
+  const slots = topicalLimit - (forced ? 1 : 0);
+  if (slots > 0 && scored.length > slots && scored[slots - 1].score === scored[slots].score) {
+    const vector = await embedQuery(topical.query, options);
+    if (vector) {
+      const similarity = new Map(scored.map(({ fact }) => [fact.id, cosineSimilarity(fact.embedding, vector)]));
+      scored.sort((left, right) => (
+        right.score - left.score || similarity.get(right.fact.id)! - similarity.get(left.fact.id)!
+      ));
+    }
+  }
+
+  const facts = [...(forced ? [forced] : []), ...scored.slice(0, slots).map(({ fact }) => fact), ...anchors];
+  return [...new Map(facts.map((fact) => [fact.id, fact])).values()].slice(0, limit);
 }
 
 /** Convenience wrapper: retrieve + format as a bulleted context block. */

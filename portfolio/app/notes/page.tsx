@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { ArrowRight } from 'lucide-react';
-import { RoutePendingMarker } from '@/components/Navigation';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { formatLabNoteDate } from '@/lib/labNotes';
@@ -73,7 +72,6 @@ export default function NotesPage() {
               <span>read note</span>
               <ArrowRight size={16} aria-hidden="true" className="notes-card-arrow" />
             </span>
-            <RoutePendingMarker />
           </Link>
         ))}
       </section>

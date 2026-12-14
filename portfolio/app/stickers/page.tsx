@@ -20,7 +20,7 @@
  * defined in ./stickers.css.
  */
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { STICKER_ROSTER, StickerSvg, rotationForId, hashStickerId, SUPERUSER_STICKER, type StickerId, type StickerEntry } from '@/lib/stickers';
 import { useMatrixEscaped, useMatrixEscapedAt, useStickers } from '@/hooks/useStickers';
 import { TapeStrip } from '@/components/ui/TapeStrip';

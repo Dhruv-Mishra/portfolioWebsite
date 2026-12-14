@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectGridController from '@/components/ProjectGridController';
 import ProjectModal from '@/components/ProjectModal';
 import { requestOpenProject } from '@/lib/siteActionEvents';
+import { moveFocus } from '@/lib/quietFocus';
 import type { ProjectRecord } from '@/lib/projects';
 
 const { reduced } = vi.hoisted(() => ({ reduced: { value: true } }));
@@ -11,9 +12,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URL(React.useSyncExternalStore(subscribeToRouter, () => routerUrl)).searchParams,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
-vi.mock('next/dynamic', () => ({ default: () => function Dialog(props: Record<string, unknown>) { return React.createElement('dialog', props); } }));
+vi.mock('@/components/ChatProjectModal', () => ({ default: (props: Record<string, unknown>) => React.createElement('dialog', props) }));
 vi.mock('next/image', () => ({ default: 'img' }));
-vi.mock('next/link', () => ({ default: 'a' }));
+vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
 vi.mock('@/components/ui/Modal', () => ({ Modal: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? children : null }));
 vi.mock('@/components/ui/MarkedText', () => ({ MarkedText: ({ text }: { text: string }) => text }));
 vi.mock('@/components/MediaCarousel', () => ({ default: ({ slides }: { slides: { key: string; content: React.ReactNode }[] }) => slides.map((slide) => React.createElement(React.Fragment, { key: slide.key }, slide.content)) }));
@@ -104,14 +105,19 @@ describe('project history ownership', () => {
 
   it('replaces deep links on Close without losing unrelated query or history state', async () => {
     window.history.replaceState({ next: 'preserved' }, '', 'https://whoisdhruv.com/projects?tag=web&project=invoke#wall');
+    const tile = { dataset: { projectSlug: 'cropio' } };
+    Object.assign(document, { querySelector: (selector: string) => selector.includes('cropio') ? tile : null });
     const view = await render(React.createElement(ProjectGridController));
     await act(async () => { requestOpenProject('cropio'); });
     expect(view.root.findByType('dialog').props.projectSlug).toBe('cropio');
+    vi.mocked(moveFocus).mockClear();
+    Object.assign(document, { activeElement: { closest: (selector: string) => selector === '[inert]' ? {} : null } });
     await act(async () => view.root.findByType('dialog').props.onClose());
     expect(window.history.back).not.toHaveBeenCalled();
     expect(location.href).toBe('https://whoisdhruv.com/projects?tag=web#wall');
     expect(view.root.findByType('dialog').props.projectSlug).toBeNull();
     expect(window.history.state.next).toBe('preserved');
+    expect(moveFocus).toHaveBeenCalledWith(tile);
   });
 });
 

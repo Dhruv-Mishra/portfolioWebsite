@@ -21,7 +21,7 @@
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { Presence, usePresence } from '@/components/ui/Presence';
 import { matrixToastBus } from '@/lib/matrixToastBus';
 import { useMatrixEscaped } from '@/hooks/useStickers';

@@ -3,7 +3,6 @@ import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.share
 import { rateLimiter, RATE_LIMITS } from "@/lib/rateLimit";
 import { APP_VERSION, TERMINAL_USER } from "@/lib/constants";
 import { createNeofetchOutput } from "@/lib/terminalInitialOutput";
-import { TIMING_TOKENS } from '@/lib/designTokens';
 import { EXTERNAL_API_TIMEOUT_MS } from '@/lib/llmConfig';
 import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { PERSONAL_LINKS } from '@/lib/links';
@@ -37,9 +36,6 @@ import {
 } from '@/lib/matrixPuzzle';
 import { getExperimentalCommandsSync, setAdminPref, getAdminPrefsSnapshot } from '@/hooks/useAdminPrefs';
 import { hasClientAdminTokenSync, unlockAdmin } from '@/lib/adminAuthClient';
-
-/** Delay (ms) before executing page navigation from terminal commands */
-const NAVIGATION_DELAY_MS = TIMING_TOKENS.navigationDelay;
 
 export interface CommandResult {
     output: React.ReactNode;
@@ -260,33 +256,33 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
     }),
     projects: () => ({
         output: "Navigating to projects...",
-        action: () => { setTimeout(() => router.push('/projects'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/projects')
     }),
     notes: () => ({
         output: "Navigating to notes...",
-        action: () => { setTimeout(() => router.push('/notes'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/notes')
     }),
     arch: () => ({
         output: <ArchOutput variant="terminal" />,
     }),
     guestbook: () => ({
         output: "Navigating to the wall...",
-        action: () => { setTimeout(() => router.push('/guestbook'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/guestbook')
     }),
     sign: () => ({
         output: "Navigating to the wall...",
-        action: () => { setTimeout(() => router.push('/guestbook'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/guestbook')
     }),
     settings: () => ({
         output: "Opening site settings...",
-        action: () => { setTimeout(() => router.push('/settings'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/settings')
     }),
     stickers: (args: string[]) => {
         const sub = (args[0] ?? '').toLowerCase();
         if (!sub) {
             return {
                 output: "Opening sticker album...",
-                action: () => { setTimeout(() => router.push('/stickers'), NAVIGATION_DELAY_MS); }
+                action: () => router.push('/stickers')
             };
         }
         if (sub === 'off') {
@@ -323,15 +319,15 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
     },
     resume: () => ({
         output: "Opening the resume on the about page...",
-        action: () => { setTimeout(() => router.push(RESUME_NOTE_PATH), NAVIGATION_DELAY_MS); }
+        action: () => router.push(RESUME_NOTE_PATH)
     }),
     cv: () => ({
         output: "Opening the resume on the about page...",
-        action: () => { setTimeout(() => router.push(RESUME_NOTE_PATH), NAVIGATION_DELAY_MS); }
+        action: () => router.push(RESUME_NOTE_PATH)
     }),
     chat: () => ({
         output: "Navigating to chat...",
-        action: () => { setTimeout(() => router.push('/chat'), NAVIGATION_DELAY_MS); }
+        action: () => router.push('/chat')
     }),
     socials: () => ({
         output: (
@@ -460,7 +456,7 @@ export const createCommandRegistry = (router: AppRouterInstance): Record<string,
             "cropio.md": { output: "Opening projects...", route: "/projects" },
         };
         const entry = openable[file];
-        if (entry) return { output: entry.output, action: () => { setTimeout(() => router.push(entry.route), NAVIGATION_DELAY_MS); } };
+        if (entry) return { output: entry.output, action: () => router.push(entry.route) };
         return { output: `Cannot open ${file}. Try 'cat' to read it.` };
     },
     whoami: () => ({ output: TERMINAL_USER }),

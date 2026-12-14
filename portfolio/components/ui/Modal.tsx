@@ -35,7 +35,7 @@ interface ModalProps {
 }
 
 const subscribeToClient = () => () => undefined;
-/** Safety ceiling above the 460ms card-flight return animation. */
+/** Safety ceiling above the card-flight return animation. */
 const MODAL_EXIT_SAFETY_MS = 800;
 
 interface ModalContentProps extends Omit<ModalProps, 'isOpen'> {
@@ -83,7 +83,8 @@ function ModalContent({
       />
 
       <div
-        className="fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain"
+        className={cn("fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain", !isPresent && "pointer-events-none")}
+        inert={!isPresent}
         onClick={onClose}
         style={{ zIndex: Z_INDEX.modal }}
       >
@@ -147,18 +148,8 @@ export function Modal({
   const modalRef = useRef<HTMLDivElement>(null);
   const isClient = useSyncExternalStore(subscribeToClient, () => true, () => false);
 
-  // ── Open / close sound cues ─────────────────────────────────────────
-  // `isOpen` transitions are our cue. Skipping the very first mount means
-  // a modal that boots already-open (rare but possible via state rehydration)
-  // doesn't double-fire. The manager debounces within 200ms so a rapid open
-  // → close → open doesn't machine-gun.
-  const prevOpenRef = useRef<boolean | null>(null);
+  const prevOpenRef = useRef(false);
   useEffect(() => {
-    if (prevOpenRef.current === null) {
-      prevOpenRef.current = isOpen;
-      if (isOpen) soundManager.play('modal-open');
-      return;
-    }
     if (prevOpenRef.current === isOpen) return;
     prevOpenRef.current = isOpen;
     soundManager.play(isOpen ? 'modal-open' : 'modal-close');

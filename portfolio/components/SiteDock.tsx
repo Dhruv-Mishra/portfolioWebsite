@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { BookOpen, Ellipsis, MessageSquare, Moon, Pencil, PenLine, Settings, Sticker, Sun, Volume2, VolumeX } from 'lucide-react';
-import { RoutePendingMarker } from '@/components/Navigation';
 import GlobalVoiceFab from '@/components/voice/GlobalVoiceFab';
 import { onSocialPress, SOCIALS } from '@/lib/socialLinks';
 import { useDiscoActive, useMasterVolume, useSoundsMuted, useStickerProgress } from '@/hooks/useStickers';
 import { DOCK_TOKENS, Z_INDEX } from '@/lib/designTokens';
 import { requestDoodleModeToggle } from '@/lib/doodleModeEvents';
 import { useAppHaptics } from '@/lib/haptics';
-import { canWarmCoreRoutes } from '@/lib/networkHints';
+import { canWarmRoutes } from '@/lib/networkHints';
 import { commitUserMasterVolume } from '@/lib/soundManager';
 import { prepareThemeSounds, runThemeToggle } from '@/lib/themeToggleAction';
 import { cn } from '@/lib/utils';
@@ -37,7 +36,6 @@ function DrawerRow({
     <Link href={href} prefetch={false} onClick={onSelect} className={ROW}>
       <span className="flex size-6 items-center justify-center text-[var(--c-ink-muted)]">{icon}</span>
       {children}
-      <RoutePendingMarker />
     </Link>
   );
 }
@@ -143,7 +141,7 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
           setOpen(isOpen);
           if (isOpen) {
             prepareThemeSounds();
-            if (!drawerWarmedRef.current && canWarmCoreRoutes()) {
+            if (!drawerWarmedRef.current && canWarmRoutes()) {
               drawerWarmedRef.current = true;
               for (const route of DRAWER_PREFETCH_ROUTES) {
                 if (pathname !== route) router.prefetch(route);
@@ -230,7 +228,6 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
               aria-label="Open settings"
             >
               <Settings size={16} strokeWidth={2.4} aria-hidden="true" />
-              <RoutePendingMarker />
             </Link>
           ) : null}
         </div>

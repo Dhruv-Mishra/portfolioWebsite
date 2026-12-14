@@ -8,7 +8,7 @@
  * Mounted once by EagerEnhancements so the toast listener is live.
  */
 import { memo, useCallback, useEffect, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/components/RouteLink';
 import { usePathname } from 'next/navigation';
 import { Presence, usePresence } from '@/components/ui/Presence';
 import { getSticker, StickerSvg, SUPERUSER_STICKER } from '@/lib/stickers';

@@ -157,9 +157,9 @@
     repeating-linear-gradient(90deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
     repeating-linear-gradient(0deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
     linear-gradient(160deg, rgb(255 255 255 / .08), transparent 45%, rgb(0 0 0 / .16)),
-    var(--tex-paper),
+    var(--tex-grain),
     linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, auto, auto, 100% 100%, 240px 240px, 100% 100%;
+  background-size: 100% 100%, auto, auto, 100% 100%, 120px 120px, 100% 100%;
   background-blend-mode: normal, normal, normal, soft-light, soft-light, normal;
 }
 
@@ -169,9 +169,9 @@
     radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(4 16 17 / .4)),
     linear-gradient(90deg, transparent 13%, rgb(224 242 239 / .18) 13% calc(13% + 1px), transparent calc(13% + 1px)),
     var(--tex-smudge),
-    var(--tex-slate),
+    var(--tex-grain),
     linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, 100% 100%, 360px 360px, 280px 280px, 100% 100%;
+  background-size: 100% 100%, 100% 100%, 360px 360px, 140px 140px, 100% 100%;
   background-blend-mode: normal, normal, normal, soft-light, normal;
 }
 :is(.pol-line[data-pol-tex="ready"] [data-category="internship"], .pol-sheet[data-category="internship"]) .pol-picture::before {
@@ -201,9 +201,9 @@
     radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(6 18 11 / .4)),
     radial-gradient(circle, rgb(224 242 228 / .2) 1px, transparent 1.25px),
     var(--tex-canvas),
-    var(--tex-paper),
+    var(--tex-grain),
     linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, 18px 18px, 220px 220px, 240px 240px, 100% 100%;
+  background-size: 100% 100%, 18px 18px, 220px 220px, 120px 120px, 100% 100%;
   background-blend-mode: normal, normal, soft-light, soft-light, normal;
 }
 
@@ -219,10 +219,10 @@
       rgb(246 232 208 / .14) 90% calc(90% + 1px),
       transparent calc(90% + 1px)
     ),
-    var(--tex-paper),
+    var(--tex-grain),
     linear-gradient(160deg, rgb(92 58 29 / .84), rgb(59 35 16 / .9)),
     var(--tex-cardboard);
-  background-size: 100% 100%, 100% 100%, 220px 220px, 100% 100%, 260px 260px;
+  background-size: 100% 100%, 100% 100%, 110px 110px, 100% 100%, 260px 260px;
   background-blend-mode: normal, normal, soft-light, multiply, normal;
 }
 
@@ -250,8 +250,8 @@
   background-color: #f6f1e4;
   background-image:
     linear-gradient(155deg, rgb(255 255 255 / .45), transparent 50%, rgb(0 0 0 / .08)),
-    var(--tex-paper);
-  background-size: 100% 100%, 160px 160px;
+    var(--tex-grain);
+  background-size: 100% 100%, 80px 80px;
   background-blend-mode: soft-light, soft-light;
   color: #3b3328;
   rotate: -2deg;

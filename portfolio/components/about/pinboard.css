@@ -149,7 +149,7 @@ html:not([data-notes="sticky"]):not([data-notes="cardboard"]) .note-material[dat
     var(--material-light),
     linear-gradient(transparent 2.75rem, rgb(214 72 72 / .4) 2.75rem calc(2.75rem + 1.5px), transparent calc(2.75rem + 1.5px)),
     repeating-linear-gradient(transparent 0 calc(1.5rem - 1px), rgb(70 130 205 / .22) calc(1.5rem - 1px) 1.5rem),
-    var(--tex-paper);
+    var(--tex-grain);
   background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, var(--material-grain-size) var(--material-grain-size);
   background-position: 0 0, 0 0, 0 0, 0 0, 0 1.25rem, 0 0;
   background-blend-mode: normal, normal, soft-light, normal, normal, soft-light;
@@ -163,7 +163,7 @@ html:not([data-notes="sticky"]) .note-material[data-paper="kraft"] {
 html:not([data-notes="sticky"]) .note-material[data-paper="photo"] {
   --material-tint: var(--c-polaroid);
   --c-ink: var(--c-polaroid-ink);
-  background-image: var(--material-light), var(--tex-paper);
+  background-image: var(--material-light), var(--tex-grain);
   background-size: 100% 100%, var(--material-grain-size) var(--material-grain-size);
   background-blend-mode: soft-light, soft-light;
 }

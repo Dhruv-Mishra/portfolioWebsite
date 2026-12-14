@@ -4,7 +4,7 @@ title: Interruptible Voice Agents with Gemini Live & 25+ Site Tools
 summary: Architecture notes on full-duplex 16 kHz PCM streaming, client-side barge-in, and keeping 25+ live UI tools deterministic across route changes.
 date: 2026-11-28
 readingTime: 5 min read
-tags: [voice-ai, gemini-live, audioworklet, websockets, tool-calling, architecture]
+tags: [voice-ai, gemini-live, barge-in, audioworklet, websockets, tool-calling, architecture]
 project: personal-portfolio
 priority: 9
 ---

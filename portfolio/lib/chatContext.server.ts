@@ -14,6 +14,7 @@
 import 'server-only';
 
 import type { ActionExecution } from '@/lib/actions';
+import { isReadOnlyChatTurn } from '@/lib/chatActionRouter';
 import {
   GROUNDING_BLOCK,
   IDENTITY_BLOCK,
@@ -112,8 +113,7 @@ const ACTION_INTENT_PATTERNS: readonly RegExp[] = [
   /\b(loud|quiet|noise|noisy|clicks?|paper|grain|texture|animations?|motion)\b/i,
   /\b(github|linkedin|codeforces|email|phone|resume|hire|hiring|repo|repository)\b/i,
   /^\W*(yes|yeah|yep|sure|ok|okay|please|do it|go ahead)\b/i,
-  // Project-topic mentions also emit the UI block so the model knows it can
-  // offer to open the relevant project modal.
+  // Project names can be shorthand for a card request.
   /\b(project|projects|invoke|cropio|jarvis|fluent|bloom filter|nlp|movie recommender|vital|opencv|solace|voxel)\b/i,
 ];
 
@@ -129,8 +129,7 @@ function looksOffTopic(message: string): boolean {
 }
 
 export function hasActionIntent(message: string): boolean {
-  if (!message) return false;
-  return ACTION_INTENT_PATTERNS.some((pattern) => pattern.test(message));
+  return ACTION_INTENT_PATTERNS.some((pattern) => pattern.test(message)) && !isReadOnlyChatTurn(message);
 }
 
 function mentionsTerminal(message: string): boolean {
@@ -218,7 +217,7 @@ export interface PublicFactSummary {
 const SECRET_FACT_ID_PATTERN = /matrix|secret|password|admin|puzzle/i;
 
 function formatPublicFactTitle(fact: Pick<Fact, 'id' | 'slug'>): string {
-  const raw = (fact.slug ?? fact.id)
+  const raw = (fact.id.startsWith('note-') ? fact.id : fact.slug ?? fact.id)
     .replace(/^(?:core|project|projects|resume|site|personal|note|notes)-/i, '')
     .trim();
   if (!raw) return 'Fact';

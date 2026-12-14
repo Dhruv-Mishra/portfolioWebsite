@@ -1,5 +1,5 @@
 import { getActionFallbackReply, resolveExactActionLabel as resolveExactActionExecution, type ActionExecution } from '@/lib/actions';
-import { getFactBySlug } from '@/lib/factRetrieval.server';
+import { getFactBySlug, getNamedNote } from '@/lib/factRetrieval.server';
 import { PERSONAL_LINKS, PROJECT_LINKS } from '@/lib/links';
 import { RESUME_NOTE_PATH, type NavigationTarget } from '@/lib/navigationPaths';
 import { PROJECT_ACTIONS, type ProjectSlug } from '@/lib/projectCatalog';
@@ -50,22 +50,26 @@ const NEGATION_PATTERNS = [
   /\bshould not\b/i,
   /\bnever\b/i,
 ] as const;
-const ACTION_VERB_PATTERN = /\b(open|show|view|pull up|bring up|take me to|go to|navigate to|visit|switch|toggle|set|turn on|turn it|make it|report|send|leave|start|enter|talk|speak)\b/i;
+const ACTION_VERB_PATTERN = /\b(open|show|view|pull up|bring up|take me to|go to|navigate to|visit|switch|toggle|set|turn on|turn off|turn it|make it|report|send|leave|start|enter|talk|speak)\b/i;
 const PROJECT_ACTION_VERB_PATTERN = /\b(open|show|view|pull up|bring up)\b/i;
 const NAVIGATION_VERB_PATTERN = /\b(go to|take me to|navigate to|bring me to|open)\b/i;
 const HOME_SHORTCUT_PATTERN = /\b(take me home|go home|head home|bring me home|back home|back to home)\b/i;
-const LINK_REQUEST_PATTERN = /\b(open|visit|show|take me to|go to|pull up|bring up|see|find|can i see|whats\s+your|what\s+is\s+your|wheres\s+your|where\s+is\s+your)\b/i;
+const LINK_REQUEST_PATTERN = /\b(open|visit|show|take me to|go to|pull up|bring up|see|find)\b/i;
+const DIRECT_LINK_QUESTION = /^(?:whats|what is|wheres|where is) your (?:github|linkedin|codeforces|email|phone|resume|cp history|code jam)(?: profile| link| url| address| number| pdf)?$/;
+const INFORMATION_REQUEST = /^(?:please )?(?:exactly )?(?:what|whats|which|why|how|when|where|who|did|does|do you|is|are|tell me about|explain|compare|describe)\b/;
 const FEEDBACK_PHRASE_PATTERN = /\b(report|file|submit|send|leave|give|log)\s+(?:a|an|the|some|me\s+a|in\s+a)?\s*(bug|issue|feedback|problem|error|complaint)\b/i;
 const ACTION_CHAIN_SEPARATOR_PATTERN = /\s*(?:,\s*(?:then\s*)?|\b(?:and then|then|also|and)\b)\s*/i;
 const MAX_CHAIN_EFFECTS = 3;
 const MAX_CHAIN_URLS = 2;
+const MAX_PROJECT_EDITS = 2;
 
 const ROUTE_ALIASES: Array<{ path: NavigationTarget; pattern: RegExp }> = [
   { path: '/', pattern: /\b(home|homepage|main page|start page|landing page)\b/i },
   { path: '/about', pattern: /\b(about|about page|about you|experience timeline|career timeline|work timeline)\b/i },
   { path: '/projects', pattern: /\b(projects|projects page|portfolio page|work page|your portfolio)\b/i },
   { path: RESUME_NOTE_PATH, pattern: /\b(resume|cv)\b/i },
-  { path: '/chat', pattern: /\b(chat|chat page|notes|note page)\b/i },
+  { path: '/notes', pattern: /\b(notes|note page)\b/i },
+  { path: '/chat', pattern: /\bchat\b/i },
   { path: '/guestbook', pattern: /\b(guestbook|guest book)\b/i },
   { path: '/stickers', pattern: /\b(stickers?|sticker collection)\b/i },
   { path: '/settings', pattern: /\b(settings?|chat settings)\b/i },
@@ -131,6 +135,19 @@ function includesNegation(input: string): boolean {
   return NEGATION_PATTERNS.some(pattern => pattern.test(input));
 }
 
+/** Questions about the site aren't requests to change it. Leave mixed requests to the model. */
+export function isReadOnlyChatTurn(input: string): boolean {
+  const unquoted = input.replace(/"[^"]*"|“[^”]*”|`[^`]*`|(?:^|\s)['‘][^'’]*['’](?=\s|[.,!?]|$)/g, ' ');
+  const text = normalizeInput(unquoted);
+  if (DIRECT_LINK_QUESTION.test(text)) return false;
+  const singleClause = !ACTION_CHAIN_SEPARATOR_PATTERN.test(text) && !/[.!?;]\s+\w/.test(unquoted);
+  if (singleClause && /^(?:how (?:do|can|would) i|what (?:did you just|happens if))\b/.test(text)) return true;
+  if (ACTION_VERB_PATTERN.test(text) || /\b(enable|disable|mute|unmute|launch|stop|exit|change|sign|call|play)\b/.test(text)) {
+    return includesNegation(text) && singleClause;
+  }
+  return INFORMATION_REQUEST.test(text) || unquoted !== input || includesNegation(text);
+}
+
 function isExplanationRequest(input: string): boolean {
   return EXPLANATION_PATTERNS.some(pattern => pattern.test(input));
 }
@@ -147,6 +164,8 @@ function stripRoutingWords(input: string): string {
 }
 
 function getEditDistance(left: string, right: string): number {
+  // A length gap alone rules out this alias before allocating the edit-distance rows.
+  if (Math.abs(left.length - right.length) > MAX_PROJECT_EDITS) return MAX_PROJECT_EDITS + 1;
   if (left === right) {
     return 0;
   }
@@ -200,7 +219,7 @@ function findProjectMention(input: string): ProjectSlug | null {
           ...project.aliases.map(alias => getEditDistance(candidate, alias)),
         ),
       }))
-      .filter(project => project.bestDistance <= 2)
+      .filter(project => project.bestDistance <= MAX_PROJECT_EDITS)
       .sort((left, right) => left.bestDistance - right.bestDistance);
 
     if (fuzzyMatches.length === 1) {
@@ -379,12 +398,11 @@ function resolveFeedback(input: string): ActionResolution | null {
   };
 }
 
-function resolveKnownLink(input: string): ActionResolution | null {
-  if (!LINK_REQUEST_PATTERN.test(input)) {
+function resolveKnownLink(input: string, projectSlug: ProjectSlug | null): ActionResolution | null {
+  if (!LINK_REQUEST_PATTERN.test(input) && !DIRECT_LINK_QUESTION.test(input)) {
     return null;
   }
 
-  const projectSlug = findProjectMention(input);
   if (projectSlug && /\b(repo|repository|github|source|code|link)\b/i.test(input)) {
     return resolveProjectAction(input, projectSlug);
   }
@@ -436,23 +454,12 @@ function resolveSingleChatIntent(normalized: string): ChatIntentResolution | nul
     return feedback;
   }
 
-  const knownLink = resolveKnownLink(normalized);
+  const knownLink = resolveKnownLink(normalized, projectSlug);
   if (knownLink) {
     return knownLink;
   }
 
-  if (projectSlug) {
-    const projectInfo = resolveProjectInfo(normalized, projectSlug);
-    if (projectInfo) {
-      return projectInfo;
-    }
-  }
-
-  if (!ACTION_VERB_PATTERN.test(normalized)) {
-    return null;
-  }
-
-  return null;
+  return projectSlug && !ACTION_VERB_PATTERN.test(normalized) ? resolveProjectInfo(normalized, projectSlug) : null;
 }
 
 function getChainActionVerb(input: string): string | null {
@@ -578,8 +585,14 @@ function resolveActionChain(input: string): ActionResolution | null | undefined 
 
 export function resolveChatIntent(input: string): ChatIntentResolution | null {
   const normalized = normalizeInput(input);
-  if (!normalized || includesNegation(normalized)) {
+  if (!normalized || includesNegation(normalized) || getNamedNote(input)) {
     return null;
+  }
+
+  if (isReadOnlyChatTurn(input)) {
+    if (!isExplanationRequest(normalized) || ACTION_CHAIN_SEPARATOR_PATTERN.test(normalized)) return null;
+    const projectSlug = findProjectMention(normalized);
+    return projectSlug ? resolveProjectInfo(normalized, projectSlug) : null;
   }
 
   const chainedAction = resolveActionChain(normalized);

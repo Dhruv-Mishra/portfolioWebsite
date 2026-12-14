@@ -28,8 +28,8 @@ html[data-reduced-motion] .hero-swash path {
   background-color: var(--board);
   background-image:
     linear-gradient(155deg, rgb(255 255 255 / .22), transparent 40%, rgb(0 0 0 / .18)),
-    var(--tex-paper);
-  background-size: 100% 100%, 260px;
+    var(--tex-grain);
+  background-size: 100% 100%, 130px;
   background-blend-mode: soft-light, hard-light;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / .25),

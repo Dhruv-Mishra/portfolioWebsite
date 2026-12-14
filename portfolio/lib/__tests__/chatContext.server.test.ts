@@ -116,9 +116,9 @@ describe('buildDhruvSystemPrompt — conditional blocks', () => {
     expect(prompt).toContain(UI_ACTION_BLOCK);
   });
 
-  it('emits UI-action block on project-topic queries so model can offer to open the project', async () => {
+  it('keeps read-only project questions free of site action guidance', async () => {
     const prompt = await build([{ role: 'user', content: 'what is cropio' }]);
-    expect(prompt).toContain(UI_ACTION_BLOCK);
+    expect(prompt).not.toContain(UI_ACTION_BLOCK);
   });
 
   it('emits UI-action block when there is a recent UI action even for chitchat', async () => {

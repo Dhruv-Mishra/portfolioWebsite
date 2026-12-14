@@ -3,7 +3,9 @@
 // modules can be imported directly from Node.
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import OpenAI from 'openai';
+import { resolveChatIntent } from '@/lib/chatActionRouter';
 import { getFactFollowUpContext } from '@/lib/factRanking';
+import { loadLabNotes } from '@/lib/labNotes.server';
 import { LLM_EMBEDDING_TIMEOUT_MS } from '@/lib/llmConfig';
 
 import {
@@ -90,6 +92,24 @@ describe('retrieveRelevantFacts — integration against committed bundle', () =>
     expect(ids).toContain('project-cropio');
   });
 
+  it.each(loadLabNotes())('grounds the "$slug" handoff in the article, not a similarly named project', async (note) => {
+    const query = `Tell me about your note "${note.title}"`;
+    expect(resolveChatIntent(query)).toBeNull();
+    const facts = await retrieveRelevantFacts(query, { includeAnchors: false, limit: 2 });
+    expect(facts.map(fact => fact.id)).toEqual([`note-${note.slug}`]);
+    const followUp = await retrieveRelevantFacts('Tell me more about it', { followUpContext: query, limit: 1 });
+    expect(followUp[0].id).toBe(`note-${note.slug}`);
+  });
+
+  it('requires a strong match before including a full engineering article', async () => {
+    const casual = await retrieveRelevantFacts('What did you just change?');
+    expect(casual.some(fact => fact.category === 'notes')).toBe(false);
+    const specific = await retrieveRelevantFacts('How did you configure nginx caching behind Cloudflare?');
+    expect(specific.map(fact => fact.id)).toContain('note-sub-400ms-portfolio-on-1gb-vms');
+    const interruption = await retrieveRelevantFacts('How do you handle barge-in?', { limit: 1 });
+    expect(interruption[0].id).toBe('note-voice-agent-barge-in');
+  });
+
   it('force-includes the matching project fact even at a three-fact limit', async () => {
     const cropio = await retrieveRelevantFacts('tell me about cropio', { limit: 3 });
     expect(cropio.map((fact) => fact.id)).toContain('project-cropio');
@@ -164,6 +184,7 @@ describe('retrieveRelevantFacts — integration against committed bundle', () =>
       'resume-growindigo',
     ]));
     expect(await topIds('what do you like to do outside of work?')).toContain('personal-hobbies');
+    expect((await topIds('What rank did you hit in the shooter?'))[0]).toBe('personal-games');
     expect(await topIds('have you worked with kubernetes?')).toEqual([]);
   });
 

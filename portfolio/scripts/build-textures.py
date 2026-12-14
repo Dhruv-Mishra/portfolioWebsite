@@ -31,9 +31,7 @@ from PIL import Image, ImageDraw
 OUT = Path(__file__).resolve().parents[1] / "public" / "resources" / "textures"
 UA = {"User-Agent": "Mozilla/5.0 (portfolio build-textures)"}
 SOURCES = {
-    "paper": ("ambientcg", "Paper001", "2K"),
     "canvas": ("polyhaven", "rough_linen", "2k"),
-    "slate": ("ambientcg", "Plaster003", "2K"),
     "cork": ("ambientcg", "Cork004", "1K"),
     "burlap": ("polyhaven", "hessian_380", "2k"),
     "cardboard": ("ambientcg", "Paper006", "1K"),
@@ -85,12 +83,6 @@ def blur_reflect(a, s):
 def highpass(a, s):
     """Remove lighting gradients: subtract a heavy blur, keep the mean."""
     return a - blur_reflect(a, s) + a.mean(axis=(0, 1))
-
-
-def even_out(g, s):
-    """Local contrast normalisation so grain density is uniform (no patchy repeats when tiled)."""
-    g = g - g.mean()
-    return g / np.sqrt(blur_reflect(g * g, s) + 1e-9)
 
 
 def noise(rng, n, sy, sx=None, m=None):
@@ -149,23 +141,10 @@ def gray50(g, std):
 
 
 # ---------------------------------------------------------------- sourced tiles
-def paper(cache):
-    c, n = fetch("paper", cache)
-    g = highpass(0.8 * lum(c) / lum(c).std() + 0.45 * shade(n) / shade(n).std(), 28)
-    return gray50(tile(g, 512, at=(20, 200), scale=0.55), 10.5)
-
-
 def canvas(cache):
     c, n = fetch("canvas", cache)
     g = highpass(0.7 * lum(c) / lum(c).std() + 0.7 * shade(n) / shade(n).std(), 12)
     return gray50(tile(g, 512, b=64, search=(8, 8), at=(700, 700)), 16)
-
-
-def slate(cache):
-    c, n = fetch("slate", cache)
-    g = highpass(lum(c) / lum(c).std() + 0.6 * shade(n) / shade(n).std(), 10)
-    g = np.clip(even_out(resize(g, 1024, 1024), 24), -3, 3)  # also hides a few bright pits
-    return gray50(tile(g, 512, at=(50, 50)), 7.5)
 
 
 def cork(cache):
@@ -191,6 +170,12 @@ def wood(cache):
 
 
 # ---------------------------------------------------------------- procedural overlays
+def surface_grain(n=256, seed=12):
+    """Fine tooth with faint horizontal fibres, shared by slate and paper at different scales."""
+    rng = np.random.default_rng(seed)
+    return gray50(noise(rng, n, 0.6) + 0.22 * noise(rng, n, 1.6, 2.7), 9)
+
+
 def chalk_grain(n=256, seed=10):
     """Mask alpha: chalk dragged over slate (horizontal streaks, many small dropouts), mean ≈ 175."""
     rng = np.random.default_rng(seed)
@@ -462,9 +447,8 @@ def main():
     half = lambda a: resize(a, a.shape[1] // 2, a.shape[0] // 2)
     # The overlays are faint (alpha <= 150), so lossy alpha stays within 3/255 of the source once composited.
     jobs = [
-        ("paper-grain", lambda: paper(args.cache), 35_000, "quality"),
+        ("surface-grain", surface_grain, 8_000, "quality"),
         ("canvas-weave", lambda: canvas(args.cache), 35_000, "quality"),
-        ("slate-grain", lambda: slate(args.cache), 30_000, "quality"),
         ("chalk-smudge-2", lambda: white(half(chalk_smudge())), 21_000, "alpha_quality"),
         ("cork", lambda: cork(args.cache), 45_000, "quality"),
         ("burlap", lambda: burlap(args.cache), 40_000, "quality"),

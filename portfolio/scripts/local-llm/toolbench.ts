@@ -435,8 +435,13 @@ async function main(): Promise<void> {
   if (opts.measure) {
     for (const layout of ['local', 'cloud'] as const) {
       const sizes: number[] = [];
-      for (const testCase of CHAT_CASES) sizes.push((await prepareChatCase(testCase, layout)).prompt.inputBytes);
-      console.log(`Chat input bytes: ${JSON.stringify({ layout, cases: sizes.length, p50: percentile(sizes, 0.5), p90: percentile(sizes, 0.9), max: Math.max(...sizes) })}`);
+      let toolTurns = 0;
+      for (const testCase of CHAT_CASES) {
+        const { prompt } = await prepareChatCase(testCase, layout);
+        sizes.push(prompt.inputBytes);
+        if (prompt.toolBytes) toolTurns++;
+      }
+      console.log(`Chat input bytes: ${JSON.stringify({ layout, cases: sizes.length, toolTurns, total: sizes.reduce((sum, size) => sum + size, 0), p50: percentile(sizes, 0.5), p90: percentile(sizes, 0.9), max: Math.max(...sizes) })}`);
     }
     return;
   }

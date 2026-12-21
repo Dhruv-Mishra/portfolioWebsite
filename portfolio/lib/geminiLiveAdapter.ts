@@ -2,14 +2,13 @@ import { parseSiteToolCall } from '@/lib/siteToolValidation';
 import type { SiteToolResult } from '@/lib/siteTools';
 import {
   VOICE_AGENT_INPUT_RATE,
-  VOICE_AGENT_MODEL_ID,
-  VOICE_AGENT_VOICE_NAME,
+  VOICE_LIVE_CONFIG,
   VOICE_LIVE_WS_PATH,
 } from '@/lib/voiceAgentConfig';
 import { buildVoiceSystemInstruction } from '@/lib/voiceAgentPrompt';
 import { VOICE_LIVE_TOOL_DECLARATIONS } from '@/lib/siteToolDeclarations';
 import {
-  buildVoiceSessionStartCue,
+  buildVoiceExactSpeakCue,
   DEFAULT_VOICE_SETUP,
   VOICE_LIVE_REALTIME_INPUT_CONFIG,
   type VoiceCaller,
@@ -70,8 +69,8 @@ export class GeminiLiveCaller implements VoiceCaller {
   private generation = 0;
   private closed = false;
   private ready = false;
-  private greetSent = false;
   private sessionStartCue = '';
+  private draining = false;
   private pendingTexts: string[] = [];
   private toolNames = new Map<string, string>();
   private listeners = createListenerMap();
@@ -124,7 +123,16 @@ export class GeminiLiveCaller implements VoiceCaller {
     }
   }
 
-  async connect(session: VoiceSessionHandle): Promise<void> {
+  connect(session: VoiceSessionHandle): Promise<void> {
+    this.sessionStartCue = session.setup.greetOnConnect
+      ? buildVoiceExactSpeakCue(session.setup.welcomeGreeting || DEFAULT_VOICE_SETUP.welcomeGreeting)
+      : '';
+    this.pendingTexts = [];
+    this.toolNames.clear();
+    return this.open(session);
+  }
+
+  private async open(session: VoiceSessionHandle, handle?: string): Promise<void> {
     const previous = this.socket;
     this.generation += 1;
     const epoch = this.generation;
@@ -132,15 +140,7 @@ export class GeminiLiveCaller implements VoiceCaller {
     this.ready = false;
     this.closed = false;
     this.healthEmitted = false;
-    this.sessionStartCue = session.setup.greetOnConnect
-      ? buildVoiceSessionStartCue({
-          welcomeGreeting: session.setup.welcomeGreeting || DEFAULT_VOICE_SETUP.welcomeGreeting,
-          welcomeHint: session.setup.welcomeHint || DEFAULT_VOICE_SETUP.welcomeHint,
-        })
-      : '';
-    this.greetSent = false;
-    this.pendingTexts = [];
-    this.toolNames.clear();
+    this.draining = false;
     this.clearTimers();
     if (previous && (previous.readyState === WebSocket.OPEN || previous.readyState === WebSocket.CONNECTING)) {
       previous.close();
@@ -182,16 +182,8 @@ export class GeminiLiveCaller implements VoiceCaller {
 
           socket.send(JSON.stringify({
             setup: {
-              model: `models/${VOICE_AGENT_MODEL_ID}`,
-              generationConfig: {
-                responseModalities: ['AUDIO'],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: VOICE_AGENT_VOICE_NAME },
-                  },
-                },
-                temperature: 0.7,
-              },
+              ...VOICE_LIVE_CONFIG,
+              sessionResumption: { handle },
               systemInstruction: {
                 parts: [{ text: buildVoiceSystemInstruction(session.setup.clientState) }],
               },
@@ -238,6 +230,7 @@ export class GeminiLiveCaller implements VoiceCaller {
           void this.handleMessage(event.data, {
             epoch,
             socket,
+            session,
             onReady: () => settle(() => resolve()),
             onError: () => fail(SAFE_CONNECTION_ERROR),
           });
@@ -345,6 +338,7 @@ export class GeminiLiveCaller implements VoiceCaller {
         }],
       },
     }));
+    this.toolNames.delete(callId);
   }
 
   private async handleMessage(
@@ -352,6 +346,7 @@ export class GeminiLiveCaller implements VoiceCaller {
     context?: {
       epoch: number;
       socket: WebSocket;
+      session: VoiceSessionHandle;
       onReady?: () => void;
       onError?: () => void;
     },
@@ -379,19 +374,18 @@ export class GeminiLiveCaller implements VoiceCaller {
       this.ready = true;
       this.emit('phase', 'listening');
       this.flushPendingTexts();
-      if (!this.greetSent && this.sessionStartCue) {
-        this.greetSent = true;
+      if (this.sessionStartCue) {
         this.sendText(this.sessionStartCue);
+        this.sessionStartCue = '';
       }
       context?.onReady?.();
       return;
     }
 
-    if (payload.goAway) {
-      this.emitHealthOnce('Voice session is ending.');
-    }
-
     if (!this.ready) return;
+
+    if (payload.goAway) this.draining = true;
+    const update = payload.sessionResumptionUpdate as { resumable?: boolean; newHandle?: string } | undefined;
 
     const serverContent = payload.serverContent as Record<string, unknown> | undefined;
     if (serverContent?.interrupted) {
@@ -432,7 +426,6 @@ export class GeminiLiveCaller implements VoiceCaller {
     for (const call of toolCall?.functionCalls ?? []) {
       const callId = typeof call.id === 'string' ? call.id : '';
       const callName = typeof call.name === 'string' ? call.name : '';
-      if (callId && callName) this.toolNames.set(callId, callName);
 
       const parsed = parseSiteToolCall({
         id: call.id,
@@ -455,6 +448,15 @@ export class GeminiLiveCaller implements VoiceCaller {
     if (serverContent?.turnComplete) {
       this.emit('turnComplete', true);
       this.emit('phase', 'listening');
+    }
+
+    // A drain can arrive during generation. Only switch sockets at a provider-confirmed checkpoint.
+    if (this.draining && update?.resumable && update.newHandle && !this.toolNames.size && context && !this.closed
+        && Date.parse(context.session.expiresAt) > Date.now() + OPEN_TIMEOUT_MS + SETUP_TIMEOUT_MS) {
+      const epoch = this.generation + 1;
+      void this.open(context.session, update.newHandle).catch(() => {
+        if (this.generation === epoch) this.emitHealthOnce(SAFE_CONNECTION_ERROR);
+      });
     }
   }
 }

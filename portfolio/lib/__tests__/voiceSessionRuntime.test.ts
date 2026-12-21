@@ -40,7 +40,6 @@ import {
 } from '@/lib/voiceSessionRuntime';
 import {
   buildVoiceExactSpeakCue,
-  buildVoiceSessionStartCue,
   VOICE_EXIT_VEIL_VARIATIONS,
   VOICE_IDLE_CHECKIN_VARIATIONS,
   VOICE_IDLE_HANGUP_VARIATIONS,
@@ -311,6 +310,13 @@ describe('voice session runtime singleton', () => {
       introComplete: true,
     });
 
+    runtime.resetVoiceSessionRuntimeForTests();
+  });
+
+  it('lets the visitor interrupt the welcome without waiting on a discarded turn', async () => {
+    const runtime = await boot();
+    runtime.fakeCaller.emit('interrupted', true);
+    expect(runtime.getVoiceSessionSnapshot()).toMatchObject({ hud: 'live', introComplete: true });
     runtime.resetVoiceSessionRuntimeForTests();
   });
 
@@ -974,10 +980,7 @@ describe('voice session runtime singleton', () => {
       micLive: true,
       error: null,
     });
-    expect(fakeCaller.sentTexts).toContain(buildVoiceSessionStartCue({
-      welcomeGreeting: sessionHandle.setup.welcomeGreeting,
-      welcomeHint: sessionHandle.setup.welcomeHint,
-    }));
+    expect(fakeCaller.sentTexts).toContain(buildVoiceExactSpeakCue(sessionHandle.setup.welcomeGreeting));
 
     fakePlayback.setBusy(false);
     expect(captureState.onFrame).toEqual(expect.any(Function));
@@ -1031,10 +1034,7 @@ describe('voice session runtime singleton', () => {
     await starting;
     enableVoiceCapture();
     expect(getVoiceSessionSnapshot()).toMatchObject({ micLive: true, error: null });
-    expect(fakeCaller.sentTexts).toEqual([buildVoiceSessionStartCue({
-      welcomeGreeting: sessionHandle.setup.welcomeGreeting,
-      welcomeHint: sessionHandle.setup.welcomeHint,
-    })]);
+    expect(fakeCaller.sentTexts).toEqual([buildVoiceExactSpeakCue(sessionHandle.setup.welcomeGreeting)]);
     captureState.onFrame?.(new ArrayBuffer(4));
     expect(fakeCaller.sentAudio).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(VOICE_MIC_PERMISSION_WAIT_MS);

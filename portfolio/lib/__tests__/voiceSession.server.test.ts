@@ -60,6 +60,11 @@ describe('voice session mint request contract', () => {
     expect((init as RequestInit).cache).toBe('no-store');
     expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
     expect(parseRequestBody(init as RequestInit)).toEqual({
+      bidiGenerateContentSetup: {
+        model: 'models/gemini-4-live',
+        generationConfig: expect.objectContaining({ responseModalities: ['AUDIO'] }),
+      },
+      fieldMask: 'model,generationConfig',
       uses: 1,
       expireTime: expect.any(String),
       newSessionExpireTime: expect.any(String),

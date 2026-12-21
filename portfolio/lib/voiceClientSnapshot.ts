@@ -6,12 +6,7 @@ import {
   MASTER_VOLUME_PERCENT_MAX,
   MASTER_VOLUME_PERCENT_MIN,
 } from '@/lib/siteTools';
-import {
-  pickCatalogItem,
-  pickVoiceWelcome,
-  VOICE_SUGGESTION_VARIATIONS,
-  type VoiceWelcomeVariation,
-} from '@/lib/voiceAgentProtocol';
+import { DEFAULT_VOICE_SETUP } from '@/lib/voiceAgentProtocol';
 import {
   asRecord,
   normalizeRoute,
@@ -64,43 +59,16 @@ export interface VoiceClientSnapshot {
   focus?: VoiceFocus;
 }
 
-const CONTEXTUAL_WELCOMES: Record<VoiceInvocationTopic, readonly VoiceWelcomeVariation[]> = {
-  projects: [
-    { greeting: "You're on the projects wall. Which one should we open?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
-    { greeting: "This is the work shelf. Curious about any of them?", hint: VOICE_SUGGESTION_VARIATIONS[10] },
-  ],
-  about: [
-    { greeting: "You're on the about page. Want the story or the work?", hint: VOICE_SUGGESTION_VARIATIONS[7] },
-    { greeting: "This is the about note. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[7] },
-  ],
-  guestbook: [
-    { greeting: "You're at the guestbook. Want to sign, or just look around?", hint: VOICE_SUGGESTION_VARIATIONS[8] },
-    { greeting: "The wall is open. Leave a note, or ask me something?", hint: VOICE_SUGGESTION_VARIATIONS[9] },
-  ],
-  chat: [
-    { greeting: "You're in chat. Want to talk instead of type?", hint: VOICE_SUGGESTION_VARIATIONS[1] },
-    { greeting: "Chat's already open. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[2] },
-  ],
-  settings: [
-    { greeting: "You're in settings. Want a quieter look, or shall we wander?", hint: VOICE_SUGGESTION_VARIATIONS[12] },
-    { greeting: "This is the settings desk. Need a toggle, or a tour?", hint: VOICE_SUGGESTION_VARIATIONS[13] },
-  ],
-  stickers: [
-    { greeting: "You're in the sticker album. Want the lore, or a page hop?", hint: VOICE_SUGGESTION_VARIATIONS[3] },
-    { greeting: "Sticker shelf is open. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[4] },
-  ],
-  notes: [
-    { greeting: "You're on the field notes. Want to dig into one?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
-    { greeting: "This is the notes shelf. Curious about any of the write-ups?", hint: VOICE_SUGGESTION_VARIATIONS[11] },
-  ],
-  home: [
-    { greeting: "You're on the home page. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[0] },
-    { greeting: "Home base. Want projects, resume, or a wander?", hint: VOICE_SUGGESTION_VARIATIONS[1] },
-  ],
-  generic: [
-    { greeting: "Glad you're here. What do you wanna know?", hint: VOICE_SUGGESTION_VARIATIONS[2] },
-    { greeting: "Sketchbook's open. Where should we look first?", hint: VOICE_SUGGESTION_VARIATIONS[11] },
-  ],
+const HINTS: Record<VoiceInvocationTopic, string> = {
+  home: DEFAULT_VOICE_SETUP.welcomeHint,
+  generic: DEFAULT_VOICE_SETUP.welcomeHint,
+  chat: DEFAULT_VOICE_SETUP.welcomeHint,
+  projects: 'Name a project to open it.',
+  about: 'Ask about my work or resume.',
+  guestbook: 'Dictate a note for the wall.',
+  notes: 'Ask about an engineering note.',
+  settings: 'Try saying dark mode.',
+  stickers: 'Ask about the sticker album.',
 };
 
 export function parseVoiceClientSnapshot(raw: unknown): VoiceClientSnapshot | undefined {
@@ -169,41 +137,18 @@ const EXPERIENCE_DISPLAY_NAMES = new Map<string, string>(
   experienceTimelineEntries.map((entry) => [entry.id, entry.organization]),
 );
 
-function pickFocusedVoiceWelcome(focus: VoiceFocus): VoiceWelcomeVariation {
-  if (focus.kind === 'project') {
+export function pickContextualVoiceWelcome(topic?: VoiceInvocationTopic, focus?: VoiceFocus) {
+  if (focus?.kind === 'project') {
     const name = PROJECT_DISPLAY_NAMES.get(focus.id) ?? focus.id;
-    return {
-      greeting: `Want to dive into ${name}?`,
-      hint: VOICE_SUGGESTION_VARIATIONS[0],
-    };
+    return { greeting: `Curious about ${name}?`, hint: 'Say play, pause, mute or unmute the preview.' };
   }
-  if (focus.kind === 'experience') {
+  if (focus?.kind === 'experience') {
     const org = EXPERIENCE_DISPLAY_NAMES.get(focus.id);
-    return {
-      greeting: org ? `Want to hear about my work at ${org}?` : 'Want to hear more about that role?',
-      hint: VOICE_SUGGESTION_VARIATIONS[7],
-    };
+    return { greeting: org ? `My time at ${org}?` : 'Curious about that role?', hint: HINTS.about };
   }
+  if (focus?.kind === 'note') return { greeting: 'Curious about this note?', hint: HINTS.notes };
   return {
-    greeting: 'Want to talk through that engineering note?',
-    hint: VOICE_SUGGESTION_VARIATIONS[11],
+    greeting: DEFAULT_VOICE_SETUP.welcomeGreeting,
+    hint: HINTS[topic ?? 'generic'],
   };
-}
-
-export function pickContextualVoiceWelcome(
-  topic?: VoiceInvocationTopic,
-  focusOrRandom?: VoiceFocus | (() => number),
-  maybeRandom?: () => number,
-): VoiceWelcomeVariation {
-  const focus = typeof focusOrRandom === 'function' ? undefined : focusOrRandom;
-  const random = typeof focusOrRandom === 'function' ? focusOrRandom : (maybeRandom ?? Math.random);
-  if (focus) {
-    return pickFocusedVoiceWelcome(focus);
-  }
-  if (!topic || topic === 'generic' || topic === 'home') {
-    const genericOrHome = topic ? CONTEXTUAL_WELCOMES[topic] : null;
-    if (genericOrHome && random() < 0.5) return pickCatalogItem(genericOrHome, random);
-    return pickVoiceWelcome(random);
-  }
-  return pickCatalogItem(CONTEXTUAL_WELCOMES[topic], random);
 }

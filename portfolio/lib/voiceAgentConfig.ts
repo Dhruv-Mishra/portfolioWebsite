@@ -1,5 +1,13 @@
-export const VOICE_AGENT_MODEL_ID = 'gemini-3.8-live';
-export const VOICE_AGENT_VOICE_NAME = 'Puck';
+export const VOICE_LIVE_CONFIG = {
+  model: 'models/gemini-4-live',
+  generationConfig: {
+    responseModalities: ['AUDIO'],
+    speechConfig: {
+      voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } },
+      languageCode: 'en-IN',
+    },
+  },
+} as const;
 export const VOICE_AGENT_INPUT_RATE = 16_000;
 export const VOICE_AGENT_OUTPUT_RATE = 24_000;
 export const VOICE_TOKEN_USES = 1;

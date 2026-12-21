@@ -21,6 +21,7 @@ Open http://localhost:3000.
 | `npm run typecheck:native` | Run the sub-second native `tsrs` checker (trial; `typecheck` stays authoritative) |
 | `npm test` | Run the Vitest suite |
 | `npm run tts:smoke` | Verify local Pocket TTS synthesis |
+| `npx tsx scripts/smoke-voice.ts https://staging.whoisdhruv.com` | Use one real Gemini session to time welcome audio and check play, pause and resume tool choices (simulated player; no microphone) |
 
 ## Runtime Facts
 

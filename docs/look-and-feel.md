@@ -18,7 +18,7 @@ Every visual choice below is a site preference in the **Settings > Customization
 
 The theme itself defaults to dark (the green chalkboard); light mode opens on the canvas. Visitors can still pick light or system in Settings.
 
-Project tiles open over the wall via `?project=<slug>` modals, and every project also has a shareable `/projects/[slug]` case-study page with a static Polaroid Open Graph card. In Unfasten mode the tape winds from its free edge as the paper lifts; after the note lands it unrolls along the same seam. Reduced motion skips both the peel and the flight.
+Project tiles open over the wall via `?project=<slug>` modals, and every project also has a shareable `/projects/[slug]` case-study page with a static Polaroid Open Graph card. In Unfasten mode the sheet mounts immediately. The tape starts winding before the paper lifts, then unrolls after landing, even after the dialog unmounts. Lite mode keeps the page settle without decorative motion; reduced motion skips the settle, peel and flight.
 
 ## Changing a default
 

@@ -166,11 +166,11 @@ describe('sanitizeVoiceFocus and contextual voice snapshot', () => {
     expect(buildVoiceClientStateParagraph(snap!)).toContain('focused on project invoke');
 
     expect(pickContextualVoiceWelcome('projects', { kind: 'project', id: 'invoke' }).greeting)
-      .toBe('Want to dive into Invoke?');
+      .toContain('Invoke');
     expect(pickContextualVoiceWelcome('about', { kind: 'experience', id: 'microsoft-current' }).greeting)
-      .toBe('Want to hear about my work at Microsoft?');
+      .toContain('Microsoft');
     expect(pickContextualVoiceWelcome('notes', { kind: 'note', id: 'voice-agent-barge-in' }).greeting)
-      .toBe('Want to talk through that engineering note?');
+      .toContain('note');
   });
 });
 

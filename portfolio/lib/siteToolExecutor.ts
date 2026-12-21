@@ -253,6 +253,7 @@ export async function executeSiteTool(
         ok('Opening that project.', {
           slug,
           accepted: true,
+          videoTool: 'control_project_video',
         }),
         pageContext,
       );

@@ -37,7 +37,6 @@ import {
   VOICE_MIC_PERMISSION_WAIT_MS,
   VOICE_WELCOME_HINT,
   buildVoiceExactSpeakCue,
-  buildVoiceSessionStartCue,
   pickVoiceExitVeil,
   pickVoiceIdleCheckIn,
   pickVoiceIdleHangup,
@@ -299,11 +298,9 @@ let idleCheckInTimer: ReturnType<typeof setTimeout> | null = null;
 let idleHangupTimer: ReturnType<typeof setTimeout> | null = null;
 let exitVeilTimer: ReturnType<typeof setTimeout> | null = null;
 let micPermissionWaitTimer: ReturnType<typeof setTimeout> | null = null;
-let withheldWelcome: { welcomeGreeting: string; welcomeHint: string } | null = null;
+let withheldWelcome: string | null = null;
 let idleCheckedIn = false;
 let subtitleSpeaker: 'user' | 'agent' | null = null;
-const projectVideoWaiters = new Set<() => void>();
-const projectVideoWaiterCancellers = new Set<() => void>();
 
 function prefersReducedSubtitleMotion(): boolean {
   return getEffectiveReducedMotion(getSitePrefsSnapshot().motionPreference);
@@ -620,17 +617,8 @@ function canCommitSideEffects(): boolean {
     && !stopping;
 }
 
-function notifyProjectVideoWaiters(): void {
-  for (const waiter of [...projectVideoWaiters]) waiter();
-}
-
 function notifyVoiceActionQueueReady(): void {
   queue?.notifyReady();
-  notifyProjectVideoWaiters();
-}
-
-function cancelProjectVideoWaiters(): void {
-  for (const cancel of [...projectVideoWaiterCancellers]) cancel();
 }
 
 function hostUnavailableResult(hostId: SiteActionHostId): SiteToolResult {
@@ -664,70 +652,6 @@ async function executeSiteToolSafely(
   }
 }
 
-function waitForProjectVideoControl(
-  call: SiteToolCall,
-  generation: number,
-): Promise<SiteToolResult> {
-  return new Promise(resolve => {
-    let settled = false;
-    let timeout: ReturnType<typeof setTimeout> | null = null;
-    let unsubscribeHost = () => {};
-
-    function cleanup(): void {
-      if (timeout !== null) {
-        clearTimeout(timeout);
-        timeout = null;
-      }
-      unsubscribeHost();
-      projectVideoWaiters.delete(check);
-      projectVideoWaiterCancellers.delete(cancel);
-    }
-
-    function finish(result: SiteToolResult): void {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(result);
-    }
-
-    function cancel(): void {
-      finish(hostUnavailableResult('project-video'));
-    }
-
-    function check(): void {
-      if (settled) return;
-      if (isVoiceToolCancelled(call.id)) {
-        finish(hostUnavailableResult('project-video'));
-        return;
-      }
-      if (isStale(generation) || stopping || !snapshot.active) {
-        finish(hostUnavailableResult('project-video'));
-        return;
-      }
-      if (!canCommitSideEffects()) return;
-      if (timeout === null) {
-        timeout = setTimeout(() => {
-          timeout = null;
-          finish(hostUnavailableResult('project-video'));
-        }, VOICE_PROJECT_VIDEO_WAIT_MS);
-      }
-      if (!isSiteActionHostReady('project-video')) return;
-
-      const runtime = requireHostRuntime();
-      cleanup();
-      void executeSiteTool(call, runtime, { commit: true }).then(
-        result => finish(result),
-        () => finish(hostUnavailableResult('project-video')),
-      );
-    }
-
-    projectVideoWaiters.add(check);
-    projectVideoWaiterCancellers.add(cancel);
-    unsubscribeHost = subscribeSiteActionHostReady(check);
-    check();
-  });
-}
-
 function resetFarewellWait(): void {
   farewellArmed = false;
   farewellHeard = false;
@@ -754,7 +678,7 @@ function applyToolCancellation(ids: readonly string[]): void {
   }
   if (cancelledVoiceToolIds.size === 0) return;
   toolCallQueue = toolCallQueue.filter(item => !cancelledVoiceToolIds.has(item.call.id));
-  notifyProjectVideoWaiters();
+  notifyVoiceActionQueueReady();
 }
 
 function handlePlaybackResumeError(generation: number): void {
@@ -770,19 +694,15 @@ function hostArgsForVoiceTool(call: SiteToolCall): { field?: string } | null {
 async function enqueueVoiceSideEffect(
   call: SiteToolCall,
   generation: number,
+  hostId: SiteActionHostId | null,
 ): Promise<SiteToolResult> {
-  const policy = resolveVoiceToolPolicy(call.name, hostArgsForVoiceTool(call));
-  const hostId = policy.hostId;
-  if (policy.timing === 'immediate' && hostId === null) {
-    return executeSiteToolSafely(call, requireHostRuntime(), true);
-  }
   let result: SiteToolResult | undefined;
   const outcome = await queue?.enqueue(async () => {
     if (isStale(generation) || stopping || isVoiceToolCancelled(call.id)) return;
     result = await executeSiteToolSafely(call, requireHostRuntime(), true);
   }, hostId ? {
-    ready: () => isSiteActionHostReady(hostId),
-    readyTimeoutMs: VOICE_HOST_READY_TIMEOUT_MS,
+    ready: () => isVoiceToolCancelled(call.id) || isSiteActionHostReady(hostId),
+    readyTimeoutMs: hostId === 'project-video' ? VOICE_PROJECT_VIDEO_WAIT_MS : VOICE_HOST_READY_TIMEOUT_MS,
   } : undefined);
   if (outcome === 'timed-out' && hostId) return hostUnavailableResult(hostId);
   return result ?? {
@@ -793,11 +713,6 @@ async function enqueueVoiceSideEffect(
 }
 
 function markFarewellHeard(): void {
-  if (!farewellArmed) return;
-  farewellHeard = true;
-}
-
-function markFarewellPlayback(): void {
   if (!farewellArmed) return;
   farewellHeard = true;
 }
@@ -949,7 +864,6 @@ function teardownMedia(reason: VoiceExitReason): void {
   resetSubtitleState();
   resetFarewellWait();
   resetSeenVoiceTools();
-  cancelProjectVideoWaiters();
   capture?.stop();
   capture = null;
   playback?.interrupt();
@@ -1041,10 +955,8 @@ async function handleSiteToolCall(call: SiteToolCall, generation: number): Promi
   } else if (call.name === 'end_voice_session') {
     result = await executeSiteToolSafely(call, runtime, false);
     if (result.ok) result = { ...result, spokenText: 'Goodbye.' };
-  } else if (call.name === 'control_project_video') {
-    result = await waitForProjectVideoControl(call, generation);
   } else if (policy.timing === 'deferred' || policy.hostId !== null) {
-    result = await enqueueVoiceSideEffect(call, generation);
+    result = await enqueueVoiceSideEffect(call, generation, policy.hostId);
   } else {
     result = await executeSiteToolSafely(call, runtime, true);
   }
@@ -1114,13 +1026,17 @@ function attachCaller(nextCaller: VoiceCaller, nextPlayback: VoicePlayback, gene
     }),
     nextCaller.on('audio', chunk => {
       if (isStale(generation) || stopping) return;
-      markFarewellPlayback();
+      markFarewellHeard();
       nextPlayback.play(chunk);
       notifyVoiceActionQueueReady();
     }),
     nextCaller.on('interrupted', () => {
       if (isStale(generation) || stopping) return;
       nextPlayback.interrupt();
+      if (snapshot.micLive && !snapshot.introComplete) {
+        greetTurnComplete = true;
+        tryMarkIntroComplete();
+      }
       notifyVoiceActionQueueReady();
     }),
     nextCaller.on('toolCall', call => {
@@ -1251,10 +1167,7 @@ async function bootSession(): Promise<void> {
           },
         };
     if (!micAtConnect) {
-      withheldWelcome = {
-        welcomeGreeting: session.setup.welcomeGreeting,
-        welcomeHint: session.setup.welcomeHint,
-      };
+      withheldWelcome = session.setup.welcomeGreeting;
     }
     await nextCaller.connect(connectSession);
     if (isStale(generation) || stopping) return;
@@ -1431,10 +1344,7 @@ function sendWithheldWelcome(): boolean {
   if (!withheldWelcome || !capture || !socketReady || stopping || snapshot.hangupPending || !caller) return false;
   const welcome = withheldWelcome;
   withheldWelcome = null;
-  caller.sendText(buildVoiceSessionStartCue({
-    welcomeGreeting: welcome.welcomeGreeting,
-    welcomeHint: welcome.welcomeHint || VOICE_WELCOME_HINT,
-  }));
+  caller.sendText(buildVoiceExactSpeakCue(welcome));
   return true;
 }
 

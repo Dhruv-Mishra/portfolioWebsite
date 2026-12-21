@@ -48,11 +48,6 @@ export function useFlyout() {
     phaseRef.current = 'opening';
     tap();
     setMode(preferred);
-    if (preferred === 'pin') {
-      const fastener = shownFastener(slots.current.get(id));
-      if (fastener) soundManager.play('fastener-off');
-      release(fastener);
-    }
     setOpenId(id);
   }, [preferred, tap]);
 
@@ -72,7 +67,12 @@ export function useFlyout() {
     openPanel();
     phaseRef.current = 'open';
     if (mode === 'fade') return;
-    const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content: [content] });
+    const fastener = mode === 'pin' ? shownFastener(slots.current.get(openId)) : null;
+    if (fastener) {
+      soundManager.play('fastener-off');
+      release(fastener);
+    }
+    const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, releasing: !!fastener });
     flightRef.current = flight;
     note.dataset.away = '';
     void flight.finished.then(() => {
@@ -99,7 +99,7 @@ export function useFlyout() {
       if (!reducedMotion) await wait(160);
       dialog.close();
     } else {
-      const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content: [content], back: true });
+      const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, back: true });
       await flight.finished;
       dialog.close();
       flight.cleanup();

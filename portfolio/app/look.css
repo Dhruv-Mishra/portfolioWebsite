@@ -391,13 +391,13 @@ html.dark:not([data-reduced-motion]) .decor:not([data-theme="paper"]) .decor-ink
 
 /* Each route lands gently on the desk unless a ViewTransition page flip is already animating the turn. */
 @keyframes page-settle {
-  from { opacity: 0.85; translate: 0 4px; }
+  from { opacity: 0.78; translate: 0 12px; }
 }
-html:not([data-reduced-motion]) [data-route-scroll-content]:not([data-page-flip="on"]) {
-  animation: page-settle 280ms var(--ease-paper) backwards;
+html:not([data-reduced-motion]) [data-route-scroll-content] {
+  animation: page-settle var(--dur-panel) var(--ease-standard) backwards;
 }
-html:active-view-transition [data-route-scroll-content] {
-  animation: none;
+@supports (view-transition-name: none) {
+  html:not([data-reduced-motion]) [data-route-scroll-content][data-page-flip="on"] { animation: none; }
 }
 
 /* Paper doodles settle gently post-hydration without an abrupt pop. */
@@ -470,7 +470,7 @@ html[data-lite] [data-paper-grain],
 html[data-lite] .stain { display: none; }
 html[data-lite] .page-surface { background-image: none !important; transition: none; }
 html[data-lite] .decor svg { -webkit-mask: none; mask: none; }
-html[data-lite] :is(.decor[data-drift], .decor-wipe, .decor-ink, [data-route-scroll-content]) { animation: none !important; }
+html[data-lite] :is(.decor[data-drift], .decor-wipe, .decor-ink) { animation: none !important; }
 html[data-lite] [data-torn-edge] { -webkit-mask: none !important; mask: none !important; -webkit-mask-box-image: none !important; mask-border: none !important; }
 html[data-lite] [data-torn-edge="all"]::before { display: none; }
 html[data-lite] [data-torn-host] { filter: none !important; box-shadow: var(--shadow-note) !important; }

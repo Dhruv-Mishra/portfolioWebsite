@@ -2,6 +2,9 @@ import 'server-only';
 
 import {
   VOICE_AUTH_TOKEN_URL,
+  VOICE_AGENT_INPUT_RATE,
+  VOICE_AGENT_OUTPUT_RATE,
+  VOICE_LIVE_CONFIG,
   VOICE_NEW_SESSION_TTL_MS,
   VOICE_TOKEN_TTL_MS,
   VOICE_TOKEN_USES,
@@ -38,8 +41,10 @@ interface GeminiAuthTokenResponse {
   newSessionExpireTime?: string;
 }
 
-function tokenLifetimeFields() {
+function tokenConstraints() {
   return {
+    bidiGenerateContentSetup: VOICE_LIVE_CONFIG,
+    fieldMask: 'model,generationConfig',
     uses: VOICE_TOKEN_USES,
     expireTime: toIso(VOICE_TOKEN_TTL_MS),
     newSessionExpireTime: toIso(VOICE_NEW_SESSION_TTL_MS),
@@ -56,7 +61,7 @@ async function postAuthToken(apiKey: string, callerSignal?: AbortSignal): Promis
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    body: JSON.stringify(tokenLifetimeFields()),
+    body: JSON.stringify(tokenConstraints()),
     cache: 'no-store',
     signal,
   });
@@ -74,7 +79,8 @@ function toSessionHandle(
   lowNetwork: boolean,
   snapshot?: VoiceClientSnapshot,
 ): VoiceSessionHandle {
-  const welcome = pickContextualVoiceWelcome(snapshot?.topic, snapshot?.focus);
+  const welcome = pickContextualVoiceWelcome(snapshot?.topic, snapshot?.focus ??
+    (snapshot?.openProject ? { kind: 'project', id: snapshot.openProject } : undefined));
   const clientState = snapshot ? buildVoiceClientStateParagraph(snapshot) : '';
   return {
     token: token.name as string,
@@ -83,8 +89,8 @@ function toSessionHandle(
     setup: {
       modelLabel: 'native-live',
       voiceLabel: 'male',
-      inputSampleRate: 16_000,
-      outputSampleRate: 24_000,
+      inputSampleRate: VOICE_AGENT_INPUT_RATE,
+      outputSampleRate: VOICE_AGENT_OUTPUT_RATE,
       greetOnConnect: true,
       lowNetwork,
       welcomeGreeting: welcome.greeting,

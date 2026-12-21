@@ -3,9 +3,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectGridController from '@/components/ProjectGridController';
 import ProjectModal from '@/components/ProjectModal';
-import { requestOpenProject } from '@/lib/siteActionEvents';
+import { isSiteActionHostReady, requestOpenProject, requestProjectVideoControl, subscribeSiteActionHostReady } from '@/lib/siteActionEvents';
 import { moveFocus } from '@/lib/quietFocus';
-import type { ProjectRecord } from '@/lib/projects';
+import { getProjectBySlug } from '@/lib/projects';
 
 const { reduced } = vi.hoisted(() => ({ reduced: { value: true } }));
 vi.mock('next/navigation', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/lib/haptics', () => ({ useAppHaptics: () => ({ closePanel: vi.fn(), o
 vi.mock('@/lib/fasteners', () => ({ release: vi.fn(), reset: vi.fn(), secure: vi.fn(), shownFastener: vi.fn() }));
 vi.mock('@/lib/quietFocus', () => ({ moveFocus: vi.fn() }));
 vi.mock('@/lib/userActionJournal', () => ({ appendUserAction: vi.fn() }));
-vi.mock('@/lib/projects', () => ({ getProjectThumbnail: () => '/poster.jpg', getProjectVideoSources: () => [{ src: '/preview.mp4', type: 'video/mp4' }] }));
+vi.mock('@/lib/voiceModeStore', () => ({ requestVoiceMode: vi.fn() }));
 
 const renderers: TestRenderer.ReactTestRenderer[] = [];
 let location: { href: string };
@@ -121,11 +121,44 @@ describe('project history ownership', () => {
   });
 });
 
+it('accepts queued playback at registration and keeps the preview open for voice follow-ups', async () => {
+  const project = getProjectBySlug('invoke');
+  const close = vi.fn();
+  const media = { muted: true, paused: true, play: vi.fn(async () => { media.paused = false; }), pause: vi.fn(() => { media.paused = true; }) };
+  let first: ReturnType<typeof requestProjectVideoControl> | undefined;
+  const unsubscribe = subscribeSiteActionHostReady(() => { first = requestProjectVideoControl('play'); });
+  const view = await render(React.createElement(ProjectModal, { project, onClose: close }), el => el.type === 'video' ? media : null);
+  unsubscribe();
+  expect(first).toMatchObject({ handled: true });
+  expect(media.paused).toBe(false);
+  await act(async () => view.root.findByProps({ 'data-voice-launcher': true }).props.onClick());
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => {
+    expect(await requestProjectVideoControl('pause').result).toMatchObject({ ok: true, data: { slug: 'invoke', paused: true } });
+    expect(await requestProjectVideoControl('play').result).toMatchObject({ ok: true, data: { paused: false } });
+  });
+});
+
+it('holds a follow-up during a project swap instead of pausing the outgoing video', async () => {
+  const outgoing = { pause: vi.fn() };
+  const incoming = { pause: vi.fn() };
+  const modal = (slug: 'invoke' | 'cropio') => React.createElement(ProjectModal, { project: getProjectBySlug(slug), onClose: vi.fn() });
+  Object.assign(location, { search: '?project=invoke' });
+  await render(modal('invoke'), el => el.type === 'video' ? outgoing : null);
+  expect(isSiteActionHostReady('project-video')).toBe(true);
+  Object.assign(location, { search: '?project=cropio' });
+  expect(isSiteActionHostReady('project-video')).toBe(false);
+  expect(requestProjectVideoControl('pause').handled).toBe(false);
+  expect(outgoing.pause).not.toHaveBeenCalled();
+  const unsubscribe = subscribeSiteActionHostReady(() => requestProjectVideoControl('pause'));
+  await render(modal('cropio'), el => el.type === 'video' ? incoming : null);
+  unsubscribe();
+  expect(incoming.pause).toHaveBeenCalledOnce();
+  expect(outgoing.pause).not.toHaveBeenCalled();
+});
+
 it('offers persistent media controls synced to actual play/pause events without reduced-motion autoplay', async () => {
-  const project = {
-    slug: 'invoke', name: 'Invoke', role: 'Engineer', year: '2026', duration: 'Ongoing',
-    image: '/poster.jpg', accent: 'blue', details: 'Project details', highlights: [], stack: [], link: 'https://github.com/example',
-  } as unknown as ProjectRecord;
+  const project = getProjectBySlug('invoke');
   const media = { paused: true, muted: true, volume: 0.5, play: vi.fn(async () => { media.paused = false; }), pause: vi.fn(() => { media.paused = true; }) };
   const view = await render(React.createElement(ProjectModal, { project, onClose: vi.fn() }), (element) => element.type === 'video' ? media : null);
   const button = (label: string) => view.root.findByProps({ 'aria-label': label });

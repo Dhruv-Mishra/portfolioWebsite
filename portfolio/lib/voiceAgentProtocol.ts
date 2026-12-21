@@ -83,43 +83,6 @@ export interface VoiceCaller {
 
 export const VOICE_WELCOME_HINT = 'Say open projects, or ask me anything.';
 
-export const VOICE_SUGGESTION_VARIATIONS: readonly string[] = [
-  'Say open projects to browse what I have built.',
-  'Want to see the projects page? Just say open projects.',
-  'Curious about my work? Ask me to pull up projects.',
-  'There is a hidden easter egg in the terminal — try typing hint.',
-  'Type hint in the terminal if you want to chase an easter egg.',
-  'Say open the resume for the quick version.',
-  'Ask for the resume if you want the one-pager.',
-  'Want the backstory? Say take me to about.',
-  'Say open the guestbook if you want to leave a note.',
-  'Want to sign the wall? Say open the guestbook.',
-  'Say open Cropio to check out my AI portrait cropper.',
-  'Spotted a bug? Say open feedback.',
-  'Say dark mode if you want to dim the lights.',
-  'Want a darker look? Just ask for dark mode.',
-  'Say disco mode if you want lights and music.',
-];
-
-export type VoiceWelcomeVariation = { greeting: string; hint: string };
-
-export const VOICE_WELCOME_VARIATIONS: readonly VoiceWelcomeVariation[] = [
-  { greeting: 'Hey, welcome to Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[0] },
-  { greeting: 'Hey there — welcome to Dhruv\'s site!', hint: VOICE_SUGGESTION_VARIATIONS[1] },
-  { greeting: 'Welcome to Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[3] },
-  { greeting: 'Hey, glad you dropped by Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[5] },
-  { greeting: 'Welcome into Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[7] },
-  { greeting: 'Good to have you in Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[8] },
-  { greeting: 'Hey from Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[10] },
-  { greeting: 'Hey, you made it to Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[11] },
-  { greeting: 'Glad you stopped by Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[12] },
-  { greeting: 'Pull up a chair in Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[4] },
-  { greeting: 'Hi, welcome to Dhruv Mishra\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[2] },
-  { greeting: 'Make yourself at home on Dhruv\'s site.', hint: VOICE_SUGGESTION_VARIATIONS[9] },
-  { greeting: 'Have a look around Dhruv\'s sketchbook.', hint: VOICE_SUGGESTION_VARIATIONS[6] },
-  { greeting: 'Hey there, welcome to Dhruv\'s portfolio.', hint: VOICE_SUGGESTION_VARIATIONS[14] },
-];
-
 export const VOICE_EXIT_VEIL_VARIATIONS: readonly string[] = [
   'Catch you later.',
   'Heading back — say hi anytime.',
@@ -157,14 +120,6 @@ export function pickCatalogItem<T>(items: readonly T[], random: () => number = M
   return items[index];
 }
 
-export function pickVoiceWelcome(random: () => number = Math.random): VoiceWelcomeVariation {
-  return pickCatalogItem(VOICE_WELCOME_VARIATIONS, random);
-}
-
-export function pickVoiceSuggestion(random: () => number = Math.random): string {
-  return pickCatalogItem(VOICE_SUGGESTION_VARIATIONS, random);
-}
-
 export function pickVoiceExitVeil(random: () => number = Math.random): string {
   return pickCatalogItem(VOICE_EXIT_VEIL_VARIATIONS, random);
 }
@@ -177,14 +132,8 @@ export function pickVoiceIdleHangup(random: () => number = Math.random): string 
   return pickCatalogItem(VOICE_IDLE_HANGUP_VARIATIONS, random);
 }
 
-export function buildVoiceSessionStartCue(
-  setup: Pick<VoiceSessionSetup, 'welcomeGreeting' | 'welcomeHint'>,
-): string {
-  return `Speak this exact welcome to the visitor, then stop. Do not replace it. Welcome: ${setup.welcomeGreeting} ${setup.welcomeHint}`;
-}
-
 export function buildVoiceExactSpeakCue(line: string): string {
-  return `Speak this exact line to the visitor, then stop. Do not replace it. Line: ${line}`;
+  return `Speak this exact line to the visitor, then stop. Line: ${line}`;
 }
 
 export const VOICE_MIC_PERMISSION_PROMPT = "Allow mic access so I can hear you.";
@@ -198,8 +147,8 @@ export const DEFAULT_VOICE_SETUP: VoiceSessionSetup = {
   outputSampleRate: 24_000,
   greetOnConnect: true,
   lowNetwork: false,
-  welcomeGreeting: VOICE_WELCOME_VARIATIONS[0].greeting,
-  welcomeHint: VOICE_WELCOME_VARIATIONS[0].hint,
+  welcomeGreeting: "Hey, I'm listening.",
+  welcomeHint: VOICE_WELCOME_HINT,
 };
 
 export const VOICE_LIVE_REALTIME_INPUT_CONFIG = {

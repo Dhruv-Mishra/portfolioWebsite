@@ -37,9 +37,6 @@ function visibleCard(slug: string): HTMLElement | null {
   return rect.bottom > 0 && rect.top < window.innerHeight ? card : null;
 }
 
-/** What fades in over the sheet's paper as the card's face fades out: the tape and everything on the page. */
-const sheetContent = (sheet: HTMLElement) => [...sheet.querySelectorAll<HTMLElement>(':scope > [data-tape-strip], :scope > article > *')];
-
 /**
  * Flies the sheet out of its wall card on open and back into it on close; without a card it keeps the default
  * entrance. The card's tape peels off as it leaves and rolls back on once it
@@ -63,9 +60,10 @@ function useCardFlight(slug: string) {
   });
 
   const takeOff = useEffectEvent(() => {
-    const sheet = sheetRef.current?.parentElement;
+    const content = sheetRef.current;
+    const sheet = content?.parentElement;
     // Voice can swap projects inside an open sheet; only the first project flies in.
-    if (!sheet || sheet.dataset.opened !== undefined) return;
+    if (!content || !sheet || sheet.dataset.opened !== undefined) return;
     sheet.dataset.opened = '';
     const candidate = enabled ? visibleCard(slug) : null;
     // Skip flying from a card whose entrance animation has not settled yet (e.g. direct route/voice open),
@@ -81,9 +79,9 @@ function useCardFlight(slug: string) {
       soundManager.play('fastener-off');
       release(fastener);
     }
-    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content: sheetContent(sheet) });
+    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content, releasing: !!fastener });
     flightRef.current = flight;
-    takeoffFinishedRef.current = flight.finished.then(() => undefined, () => undefined);
+    takeoffFinishedRef.current = flight.finished;
     card.dataset.away = '';
     void flight.finished.then(() => {
       if (flightRef.current === flight) ground();
@@ -94,23 +92,27 @@ function useCardFlight(slug: string) {
 
   const land = useEffectEvent(() => {
     ground();
-    const sheet = sheetRef.current?.parentElement;
+    const content = sheetRef.current;
+    const sheet = content?.parentElement;
     const card = flownRef.current;
     const done = () => {
+      // Normal landing hands the card back to the wall. Unmount cleanup must not cancel secure().
+      flownRef.current = null;
       if (card) {
         delete card.dataset.away;
         const fastener = shownFastener(card);
         if (fastener?.dataset.off !== undefined) {
-          void secure(fastener, card).then(() => soundManager.play('fastener-on'));
+          if (enabled) void secure(fastener, card).then(() => soundManager.play('fastener-on'));
+          else reset(fastener);
         }
       }
       safeToRemove?.();
     };
-    if (!sheet || !card?.isConnected || !visibleCard(slug)) {
+    if (!content || !sheet || !card?.isConnected || !visibleCard(slug) || !enabled) {
       done();
       return;
     }
-    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content: sheetContent(sheet), back: true });
+    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content, back: true });
     flightRef.current = flight;
     // Left in place on landing so the sheet does not flash full size before it unmounts.
     void flight.finished.then(() => {

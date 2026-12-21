@@ -23,9 +23,9 @@
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-paper-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-lift: cubic-bezier(0.32, 0.04, 0.22, 1.12);
 
   /* Damped-spring linear() easings matching previous spring physics (stiffness/damping/mass). */
-  --ease-spring-gentle: linear(0, 0.0386, 0.1296, 0.2452, 0.3671, 0.4841, 0.5899, 0.6816, 0.7584, 0.821, 0.8707, 0.9093, 0.9386, 0.9602, 0.9759, 0.9868, 0.9942, 0.999, 1.0019, 1.0035, 1.0042, 1.0043, 1.0041, 1.0036, 1);
   --ease-spring-snappy: linear(0, 0.0725, 0.2393, 0.4398, 0.6337, 0.7977, 0.9221, 1.0064, 1.0556, 1.0774, 1.0801, 1.071, 1.0561, 1.0398, 1.0248, 1.0125, 1.0036, 0.9978, 0.9947, 0.9935, 0.9937, 0.9946, 0.9959, 0.9972, 1);
   --ease-spring-bouncy: linear(0, 0.1992, 0.6101, 0.9959, 1.2256, 1.2789, 1.2084, 1.0904, 0.9875, 0.9312, 0.9231, 0.9464, 0.9798, 1.007, 1.0205, 1.021, 1.0136, 1.0042, 0.9972, 0.994, 0.9943, 0.9966, 0.9992, 1.001, 1);
   --ease-spring-toast: linear(0, 0.0866, 0.2839, 0.5155, 0.7307, 0.9018, 1.0193, 1.0862, 1.1123, 1.1099, 1.091, 1.0652, 1.0394, 1.0178, 1.0021, 0.9924, 0.9879, 0.9871, 0.9887, 0.9914, 0.9944, 0.9971, 0.9992, 1.0005, 1);
@@ -1426,7 +1426,7 @@ html:not([data-pref-sketch="on"]) .border-dashed {
 @keyframes presence-modal-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 40px, 0) scale(0.85) rotate(2deg);
+    transform: translate3d(0, 32px, 0) scale(0.8) rotate(2deg);
   }
   to {
     opacity: 1;
@@ -1646,7 +1646,7 @@ html:not([data-pref-sketch="on"]) .border-dashed {
 }
 
 .presence-modal-card {
-  animation: presence-modal-in 420ms var(--ease-spring-gentle) both;
+  animation: presence-modal-in var(--dur-enter) var(--ease-lift) both;
 }
 .presence-modal-card[data-presence-state="exiting"] {
   animation: presence-modal-out var(--dur-quick) var(--ease-paper-in) both;
@@ -1654,7 +1654,7 @@ html:not([data-pref-sketch="on"]) .border-dashed {
 }
 
 .presence-paper-pin {
-  animation: presence-paper-pin-in 420ms var(--ease-spring-gentle) both;
+  animation: presence-paper-pin-in var(--dur-enter) var(--ease-lift) both;
 }
 .presence-paper-pin[data-presence-state="exiting"] {
   animation: presence-paper-pin-out var(--dur-quick) var(--ease-paper-in) both;
@@ -1701,7 +1701,7 @@ html:not([data-pref-sketch="on"]) .border-dashed {
 }
 
 .animate-feedback-pop {
-  animation: feedback-pop-in 220ms ease-out both;
+  animation: feedback-pop-in var(--dur-panel) var(--ease-lift) both;
 }
 
 .animate-inline-error {

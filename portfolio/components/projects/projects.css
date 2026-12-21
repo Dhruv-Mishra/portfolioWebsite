@@ -373,11 +373,12 @@ html:not([data-reduced-motion]) .project-cards > li {
   margin: 1.75rem auto 1.5rem;
   color: var(--c-ink);
   transform: none !important;
-  animation: project-sheet-in var(--dur-panel) var(--ease-paper) both;
+  animation: project-sheet-in var(--dur-enter) var(--ease-lift) both;
 }
+html[data-flight="fade"] .project-modal[data-presence-state="entered"] { animation: presence-fade-in var(--dur-panel) ease-out both; }
 .project-modal:is([data-flying], [data-flown]) { animation: none; }
 .project-modal[data-flying] { opacity: 1 !important; }
-@keyframes project-sheet-in { from { translate: 0 1.5rem; } }
+@keyframes project-sheet-in { from { opacity: 0; translate: 0 1.5rem; scale: .84; } }
 
 .project-sheet-tape { top: -.875rem; left: 50%; width: var(--c-project-tape-w); height: var(--c-project-tape-h); rotate: -2deg; }
 /* When a wall note flies, its rolled tape stays at its place on the wall. */

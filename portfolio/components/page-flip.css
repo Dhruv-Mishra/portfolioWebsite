@@ -73,27 +73,27 @@
 
 ::view-transition-group(.sketchbook-turn-forward),
 ::view-transition-group(.sketchbook-turn-back) {
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: var(--dur-panel);
+  animation-timing-function: var(--ease-standard);
 }
 
 ::view-transition-old(.sketchbook-turn-forward) {
-  animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both sketchbook-leaf-out-forward;
+  animation: var(--dur-panel) var(--ease-standard) both sketchbook-leaf-out-forward;
   mix-blend-mode: normal;
 }
 
 ::view-transition-new(.sketchbook-turn-forward) {
-  animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both sketchbook-leaf-in-forward;
+  animation: var(--dur-panel) var(--ease-standard) both sketchbook-leaf-in-forward;
   mix-blend-mode: normal;
 }
 
 ::view-transition-old(.sketchbook-turn-back) {
-  animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both sketchbook-leaf-out-back;
+  animation: var(--dur-panel) var(--ease-standard) both sketchbook-leaf-out-back;
   mix-blend-mode: normal;
 }
 
 ::view-transition-new(.sketchbook-turn-back) {
-  animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both sketchbook-leaf-in-back;
+  animation: var(--dur-panel) var(--ease-standard) both sketchbook-leaf-in-back;
   mix-blend-mode: normal;
 }
 

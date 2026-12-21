@@ -29,26 +29,9 @@ export function rotationOf(el: Element, depth = 1): number {
   return total;
 }
 
-/** A damped spring sampled into a CSS `linear()` easing, with the time it takes to settle. */
-function spring(stiffness: number, damping: number): { easing: string; ms: number } {
-  const w0 = Math.sqrt(stiffness);
-  const zeta = damping / (2 * w0);
-  const wd = w0 * Math.sqrt(1 - zeta * zeta);
-  const at = (t: number) => 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
-  let settle = 0.2;
-  while (settle < 3 && Math.exp(-zeta * w0 * settle) > 0.002) settle += 0.02;
-  const points = Array.from({ length: 41 }, (_, i) => at((i / 40) * settle).toFixed(4));
-  points[40] = '1';
-  return { easing: `linear(${points.join(', ')})`, ms: Math.round(settle * 1000) };
-}
-
-const SPRING = spring(260, 25);
-const supportsLinear = () => typeof CSS !== 'undefined' && CSS.supports('animation-timing-function', 'linear(0, 1)');
-
 export const FLIGHT = {
-  /** Out to the sheet: a soft spring that settles without a visible wobble. */
-  get outEasing() { return supportsLinear() ? SPRING.easing : 'cubic-bezier(0.22, 1, 0.36, 1)'; },
-  outMs: Math.min(SPRING.ms, 440),
+  outEasing: 'cubic-bezier(0.42, 0.04, 0.24, 1.08)',
+  outMs: 440,
   /** Back to the page: accelerate away, then ease into place. */
   backEasing: 'cubic-bezier(0.45, 0, 0.2, 1)',
   backMs: 340,
@@ -58,6 +41,7 @@ function cloneFace(face: HTMLElement, from: Box, to: Box): HTMLElement {
   const clone = face.cloneNode(true) as HTMLElement;
   for (const node of [clone, ...clone.querySelectorAll<HTMLElement>('[id], [data-project-slug], [data-away], [data-torn-host]')]) {
     node.removeAttribute('id');
+    node.removeAttribute('data-project-card');
     node.removeAttribute('data-project-slug');
     node.removeAttribute('data-away');
     node.removeAttribute('data-torn-host');
@@ -114,10 +98,11 @@ export interface FlightOptions {
   /** The card on the page; its clone rides the sheet. */
   face: HTMLElement;
   from: Box;
-  /** Elements of the sheet that fade in as the face fades out. */
-  content: readonly HTMLElement[];
+  /** Fade the contents as one layer instead of promoting every control. */
+  content: HTMLElement;
   /** Fly the open sheet back into `from`. */
   back?: boolean;
+  releasing?: boolean;
   /** The sheet's own resting rotation. */
   restRotate?: number;
 }
@@ -131,7 +116,7 @@ export interface Flight {
 /** The newest flight on each sheet; an older flight's cleanup must not end a newer one. */
 const latestFlight = new WeakMap<HTMLElement, object>();
 
-export function fly({ sheet, face, from, content, back = false, restRotate = 0 }: FlightOptions): Flight {
+export function fly({ sheet, face, from, content, back = false, releasing = false, restRotate = 0 }: FlightOptions): Flight {
   const token = {};
   latestFlight.set(sheet, token);
   // Set before measuring: they switch off the sheet's own entrance animation, which would skew its resting box.
@@ -141,7 +126,8 @@ export function fly({ sheet, face, from, content, back = false, restRotate = 0 }
   const away = { translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: `${from.w / to.w} ${from.h / to.h}`, rotate: `${from.rotate}deg` };
   const home = { translate: '0px 0px', scale: '1 1', rotate: `${restRotate}deg` };
   const duration = back ? FLIGHT.backMs : FLIGHT.outMs;
-  const timing = { duration, fill: 'both' as const };
+  // Hold the first pose while the fastener lifts, without blocking input or mounting the sheet late.
+  const timing = { duration, delay: releasing ? 120 : 0, fill: 'both' as const };
   const clone = cloneFace(face, from, to);
   const host = faceHost(face, clone);
   sheet.append(host);
@@ -150,10 +136,10 @@ export function fly({ sheet, face, from, content, back = false, restRotate = 0 }
     sheet.animate(back ? [home, away] : [away, home], { ...timing, easing: back ? FLIGHT.backEasing : FLIGHT.outEasing }),
     clone.animate(back
       ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }]
-      : [{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], timing),
-    ...content.map((el) => el.animate(back
+      : [{ opacity: 1, offset: 0.18 }, { opacity: 0, offset: 0.58 }, { opacity: 0 }], timing),
+    content.animate(back
       ? [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }]
-      : [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], timing)),
+      : [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.58 }, { opacity: 1 }], timing),
   ];
 
   return {

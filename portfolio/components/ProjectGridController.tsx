@@ -100,7 +100,7 @@ function ProjectRoute() {
     attachSiteActionResult(event, {
       ok: true,
       spokenText: 'Queued that project to open.',
-      data: { slug: next, accepted: true, nextAction: 'I can play, pause, mute, or unmute the preview if it has a video.' },
+      data: { slug: next, accepted: true, videoTool: 'control_project_video' },
     });
   });
 

@@ -63,6 +63,7 @@ export function useDialogFocus({
     moveFocus(initialFocus === 'container' ? container : (getFocusable()[0] ?? container));
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (container.closest?.('[inert]') || (event.target instanceof HTMLElement && event.target.closest?.('[data-voice-stage]'))) return;
       if (event.key === 'Escape') {
         event.stopPropagation?.();
         requestClose();

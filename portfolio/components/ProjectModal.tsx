@@ -1,6 +1,6 @@
 "use client";
-import { ArrowUpRight, Check, Link2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ArrowUpRight, Check, Link2, X } from 'lucide-react';
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
 import Link from '@/components/RouteLink';
@@ -10,23 +10,15 @@ import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useSitePrefs } from '@/hooks/useSitePrefs';
-import { unlockSticker, useMasterVolume, useSoundsMuted } from '@/hooks/useStickers';
+import { unlockSticker } from '@/hooks/useStickers';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
-import { Z_INDEX } from '@/lib/designTokens';
+import ProjectPreview from '@/components/projects/ProjectPreview';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, FLIGHT, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
-import { canAutoplayPreviewVideo } from '@/lib/networkHints';
 import { soundManager } from '@/lib/soundManager';
 import { SITE } from '@/lib/links';
-import { getProjectThumbnail, getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
-import {
-  CONTROL_PROJECT_VIDEO_EVENT,
-  attachSiteActionResult,
-  registerSiteActionHost,
-  type ControlProjectVideoEventDetail,
-} from '@/lib/siteActionEvents';
-import type { SiteToolResult } from '@/lib/siteTools';
+import { getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
 import '@/components/projects/projects.css';
 
 interface ProjectModalProps {
@@ -35,9 +27,7 @@ interface ProjectModalProps {
   onClose: () => void;
 }
 
-const VIDEO_UNAVAILABLE = 'project-video-unavailable';
 const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
-const EMPTY_SUBSCRIBE = () => () => {};
 
 /** The wall card this sheet opened from, when it is on screen to fly from and back to. */
 function visibleCard(slug: string): HTMLElement | null {
@@ -183,26 +173,10 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
   const highlightsId = useId();
   const { sheetRef, takeoffFinishedRef } = useCardFlight(project.slug);
   const { externalLink, selection, tap } = useAppHaptics();
-  const reducedMotion = useEffectiveReducedMotion();
-  const masterVolume = useMasterVolume();
-  const soundsMuted = useSoundsMuted();
-  const volume = soundsMuted ? 0 : masterVolume;
   const videoSources = getProjectVideoSources(project);
-  const hasVideo = videoSources !== null;
-
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [slide, setSlide] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
   const carouselRef = useRef<MediaCarouselHandle>(null);
-  const mutedRef = useRef(true);
-  const volumeRef = useRef(volume);
-  // Bumped by every play/pause request so a late play() promise cannot override a newer one.
-  const playGeneration = useRef(0);
-  const [muted, setMutedState] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const allowAutoplay = useSyncExternalStore(EMPTY_SUBSCRIBE, canAutoplayPreviewVideo, () => true);
-  // Reduced motion or Save-Data/lite never autoplays: the poster waits behind a play button.
-  const [showPlay, setShowPlay] = useState(() => reducedMotion || !allowAutoplay);
-  const showPlayButton = showPlay || (!isPlaying && (reducedMotion || !allowAutoplay));
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -224,132 +198,10 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
     }
   }, [project.slug, selection]);
 
-  const play = useCallback(async (): Promise<boolean> => {
-    const video = videoRef.current;
-    if (!video) return false;
-    const generation = ++playGeneration.current;
-    video.muted = mutedRef.current;
-    video.volume = volumeRef.current;
-    try {
-      await video.play();
-    } catch {
-      // Autoplay can be blocked; fall back to a manual play affordance.
-      if (generation === playGeneration.current) setShowPlay(true);
-      return false;
-    }
-    if (generation !== playGeneration.current) return false;
-    setShowPlay(false);
-    return true;
-  }, []);
-
-  const pause = useCallback((showButton: boolean) => {
-    const video = videoRef.current;
-    if (!video) return false;
-    playGeneration.current += 1;
-    video.pause();
-    if (showButton) setShowPlay(true);
-    return true;
-  }, []);
-
-  const setMuted = useCallback((next: boolean) => {
-    const video = videoRef.current;
-    if (!video) return false;
-    selection();
-    mutedRef.current = next;
-    video.muted = next;
-    setMutedState(next);
-    return true;
-  }, [selection]);
-
-  useEffect(() => {
-    volumeRef.current = volume;
-    if (videoRef.current) videoRef.current.volume = volume;
-  }, [volume]);
-
   // Switching projects in an open dialog unmounts the focused control; keep focus inside the dialog.
   useEffect(() => {
     if (document.activeElement === document.body) closeRef.current?.focus();
   }, []);
-
-  const autoplay = useEffectEvent(() => {
-    if (reducedMotion || !allowAutoplay) return;
-    const takeoff = takeoffFinishedRef.current;
-    if (!takeoff) {
-      void play();
-      return;
-    }
-    const generation = playGeneration.current;
-    void takeoff.then(() => {
-      if (generation === playGeneration.current && videoRef.current?.isConnected) {
-        void play();
-      }
-    });
-  });
-
-  // The video is slide 0: it plays once takeoff finishes (so decode never competes with card flight)
-  // and pauses automatically when scrolled out of view.
-  useEffect(() => {
-    autoplay();
-    const video = videoRef.current;
-    let observer: IntersectionObserver | undefined;
-    if (video && typeof IntersectionObserver === 'function') {
-      observer = new IntersectionObserver((entries) => {
-        if (!entries[0]?.isIntersecting && !video.paused) {
-          video.pause();
-        }
-      }, { threshold: 0.1 });
-      observer.observe(video);
-    }
-    return () => {
-      observer?.disconnect();
-      playGeneration.current += 1;
-      video?.pause();
-    };
-  }, []);
-
-  const handleSlideChange = useCallback((index: number) => {
-    if (index === 0) {
-      if (!reducedMotion && canAutoplayPreviewVideo()) void play();
-      else setShowPlay(true);
-      return;
-    }
-    pause(false);
-  }, [pause, play, reducedMotion]);
-
-  const onVideoControl = useEffectEvent((event: Event) => {
-    if (event.defaultPrevented) return;
-    const action = (event as CustomEvent<ControlProjectVideoEventDetail>).detail?.action;
-    if (!action) return;
-    if (action === 'play') {
-      carouselRef.current?.goTo(0);
-      // Claimed now; the result settles once video.play() does.
-      attachSiteActionResult(event, play().then((played): SiteToolResult => (played
-        ? { ok: true, spokenText: 'Playing the preview.', data: { action, nextAction: 'Want me to mute or pause it?' } }
-        : { ok: false, spokenText: 'I could not play that preview.', errorCode: VIDEO_UNAVAILABLE })));
-      return;
-    }
-    if (action === 'pause') {
-      attachSiteActionResult(event, pause(true)
-        ? { ok: true, spokenText: 'Paused the preview.', data: { action, nextAction: 'Want me to play it again?' } }
-        : { ok: false, spokenText: 'I could not pause that preview.', errorCode: VIDEO_UNAVAILABLE });
-      return;
-    }
-    const mute = action === 'mute';
-    attachSiteActionResult(event, setMuted(mute)
-      ? { ok: true, spokenText: mute ? 'Muted the preview.' : 'Unmuted the preview.', data: { action } }
-      : { ok: false, spokenText: `I could not ${action} that preview.`, errorCode: VIDEO_UNAVAILABLE });
-  });
-
-  useEffect(() => {
-    if (!hasVideo) return;
-    const unregister = registerSiteActionHost('project-video');
-    const handler = (event: Event) => onVideoControl(event);
-    window.addEventListener(CONTROL_PROJECT_VIDEO_EVENT, handler);
-    return () => {
-      unregister();
-      window.removeEventListener(CONTROL_PROJECT_VIDEO_EVENT, handler);
-    };
-  }, [hasVideo]);
 
   const slides: MediaSlide[] = [];
   if (videoSources) {
@@ -357,56 +209,8 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
       key: 'video',
       label: 'preview video',
       content: (
-        <>
-          <video
-            ref={videoRef}
-            muted
-            loop
-            playsInline
-            onPlay={() => { setIsPlaying(true); setShowPlay(false); }}
-            onPause={() => { setIsPlaying(false); setShowPlay(true); }}
-            preload="none"
-            poster={getProjectThumbnail(project)}
-            className="h-full w-full object-cover"
-          >
-            {videoSources.map((source) => <source key={source.src} src={source.src} type={source.type} />)}
-          </video>
-          {showPlayButton ? (
-            <button
-              type="button"
-              onClick={() => { tap(); void play(); }}
-              aria-label={`Play ${project.name} preview video`}
-              data-clickable
-              className="project-video-play focus-ring"
-              style={{ zIndex: Z_INDEX.content }}
-            >
-              <span>
-                <Play size={18} fill="currentColor" aria-hidden="true" />
-                Play preview
-              </span>
-            </button>
-          ) : null}
-          <div className="project-video-controls" style={{ zIndex: Z_INDEX.crease }}>
-            <button
-              type="button"
-              onClick={() => { tap(); if (videoRef.current?.paused) void play(); else pause(true); }}
-              aria-label={isPlaying ? 'Pause preview video' : 'Play preview video'}
-              data-clickable
-              className="project-media-control focus-ring"
-            >
-              {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMuted(!mutedRef.current)}
-              aria-label={muted ? 'Unmute video' : 'Mute video'}
-              data-clickable
-              className="project-media-control focus-ring"
-            >
-              {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            </button>
-          </div>
-        </>
+        <ProjectPreview project={project} sources={videoSources} active={slide === 0}
+          reveal={() => carouselRef.current?.goTo(0)} takeoff={takeoffFinishedRef} />
       ),
     });
   }
@@ -441,7 +245,7 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
         </div>
         <div className="project-sheet-media">
           <div className="project-sheet-media-frame">
-            <MediaCarousel ref={carouselRef} slides={slides} label={`${project.name} media`} onActiveChange={handleSlideChange} />
+            <MediaCarousel ref={carouselRef} slides={slides} label={`${project.name} media`} onActiveChange={setSlide} />
           </div>
         </div>
         <h2 id={titleId} className="project-sheet-title ink-heavy">{project.name}</h2>
@@ -509,8 +313,7 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
             chatPrompt={`Walk me through ${project.name}`}
             label={`Ask AI Dhruv about ${project.name}`}
             onBeforeAction={(mode) => {
-              // Leaving the wall unmounts the sheet. A concurrent history.back() would cancel the chat link.
-              if (mode === 'voice' || window.location.pathname === '/chat') onClose();
+              if (mode === 'chat' && window.location.pathname === '/chat') onClose();
             }}
           />
         </div>

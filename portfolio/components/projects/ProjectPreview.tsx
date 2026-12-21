@@ -11,6 +11,7 @@ import { getProjectThumbnail, type getProjectVideoSources, type ProjectRecord } 
 import {
   CONTROL_PROJECT_VIDEO_EVENT,
   attachSiteActionResult,
+  readProjectSlugFromSearch,
   registerSiteActionHost,
   type ControlProjectVideoEventDetail,
 } from '@/lib/siteActionEvents';
@@ -112,20 +113,26 @@ export default function ProjectPreview({ project, sources, active, reveal, takeo
   });
 
   useEffect(() => {
+    // History changes synchronously, but React may still be showing the previous project's video.
+    const ready = () => {
+      const video = ref.current;
+      const target = readProjectSlugFromSearch(window.location?.search);
+      return !!video && (!target || target === project.slug) && !video.closest?.('[data-presence-state="exiting"]');
+    };
     const handler = (event: Event) => {
       const video = ref.current;
       const action = (event as CustomEvent<ControlProjectVideoEventDetail>).detail?.action;
-      if (event.defaultPrevented || !action || !video || video.closest?.('[data-presence-state="exiting"]')) return;
+      if (event.defaultPrevented || !action || !video || !ready()) return;
       attachSiteActionResult(event, control(video, action));
     };
     // Registration synchronously wakes commands queued while this preview was mounting.
     window.addEventListener(CONTROL_PROJECT_VIDEO_EVENT, handler);
-    const unregister = registerSiteActionHost('project-video');
+    const unregister = registerSiteActionHost('project-video', ready);
     return () => {
       unregister();
       window.removeEventListener(CONTROL_PROJECT_VIDEO_EVENT, handler);
     };
-  }, []);
+  }, [project.slug]);
 
   return (
     <>

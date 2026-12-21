@@ -694,12 +694,8 @@ function hostArgsForVoiceTool(call: SiteToolCall): { field?: string } | null {
 async function enqueueVoiceSideEffect(
   call: SiteToolCall,
   generation: number,
+  hostId: SiteActionHostId | null,
 ): Promise<SiteToolResult> {
-  const policy = resolveVoiceToolPolicy(call.name, hostArgsForVoiceTool(call));
-  const hostId = policy.hostId;
-  if (policy.timing === 'immediate' && hostId === null) {
-    return executeSiteToolSafely(call, requireHostRuntime(), true);
-  }
   let result: SiteToolResult | undefined;
   const outcome = await queue?.enqueue(async () => {
     if (isStale(generation) || stopping || isVoiceToolCancelled(call.id)) return;
@@ -960,7 +956,7 @@ async function handleSiteToolCall(call: SiteToolCall, generation: number): Promi
     result = await executeSiteToolSafely(call, runtime, false);
     if (result.ok) result = { ...result, spokenText: 'Goodbye.' };
   } else if (policy.timing === 'deferred' || policy.hostId !== null) {
-    result = await enqueueVoiceSideEffect(call, generation);
+    result = await enqueueVoiceSideEffect(call, generation, policy.hostId);
   } else {
     result = await executeSiteToolSafely(call, runtime, true);
   }

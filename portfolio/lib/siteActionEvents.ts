@@ -33,27 +33,24 @@ export interface SiteActionHostResult {
   result?: SiteToolResult | Promise<SiteToolResult>;
 }
 
-const readyHostCounts = new Map<SiteActionHostId, number>();
+const hosts = new Set<{ id: SiteActionHostId; ready: () => boolean }>();
 const hostReadyListeners = new Set<(id: SiteActionHostId) => void>();
 
-export function registerSiteActionHost(id: SiteActionHostId): () => void {
-  const next = (readyHostCounts.get(id) ?? 0) + 1;
-  readyHostCounts.set(id, next);
-  if (next === 1) {
+export function registerSiteActionHost(id: SiteActionHostId, ready = () => true): () => void {
+  const host = { id, ready };
+  const wasReady = isSiteActionHostReady(id);
+  hosts.add(host);
+  if (!wasReady && ready()) {
     for (const listener of hostReadyListeners) listener(id);
   }
-  return () => {
-    const current = readyHostCounts.get(id) ?? 0;
-    if (current <= 1) {
-      readyHostCounts.delete(id);
-      return;
-    }
-    readyHostCounts.set(id, current - 1);
-  };
+  return () => { hosts.delete(host); };
 }
 
 export function isSiteActionHostReady(id: SiteActionHostId): boolean {
-  return (readyHostCounts.get(id) ?? 0) > 0;
+  for (const host of hosts) {
+    if (host.id === id && host.ready()) return true;
+  }
+  return false;
 }
 
 export function subscribeSiteActionHostReady(
@@ -66,7 +63,7 @@ export function subscribeSiteActionHostReady(
 }
 
 export function resetSiteActionHostsForTests(): void {
-  readyHostCounts.clear();
+  hosts.clear();
   hostReadyListeners.clear();
 }
 

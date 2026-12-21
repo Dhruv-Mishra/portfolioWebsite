@@ -3,7 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectGridController from '@/components/ProjectGridController';
 import ProjectModal from '@/components/ProjectModal';
-import { requestOpenProject, requestProjectVideoControl, subscribeSiteActionHostReady } from '@/lib/siteActionEvents';
+import { isSiteActionHostReady, requestOpenProject, requestProjectVideoControl, subscribeSiteActionHostReady } from '@/lib/siteActionEvents';
 import { moveFocus } from '@/lib/quietFocus';
 import { getProjectBySlug } from '@/lib/projects';
 
@@ -137,6 +137,24 @@ it('accepts queued playback at registration and keeps the preview open for voice
     expect(await requestProjectVideoControl('pause').result).toMatchObject({ ok: true, data: { slug: 'invoke', paused: true } });
     expect(await requestProjectVideoControl('play').result).toMatchObject({ ok: true, data: { paused: false } });
   });
+});
+
+it('holds a follow-up during a project swap instead of pausing the outgoing video', async () => {
+  const outgoing = { pause: vi.fn() };
+  const incoming = { pause: vi.fn() };
+  const modal = (slug: 'invoke' | 'cropio') => React.createElement(ProjectModal, { project: getProjectBySlug(slug), onClose: vi.fn() });
+  Object.assign(location, { search: '?project=invoke' });
+  await render(modal('invoke'), el => el.type === 'video' ? outgoing : null);
+  expect(isSiteActionHostReady('project-video')).toBe(true);
+  Object.assign(location, { search: '?project=cropio' });
+  expect(isSiteActionHostReady('project-video')).toBe(false);
+  expect(requestProjectVideoControl('pause').handled).toBe(false);
+  expect(outgoing.pause).not.toHaveBeenCalled();
+  const unsubscribe = subscribeSiteActionHostReady(() => requestProjectVideoControl('pause'));
+  await render(modal('cropio'), el => el.type === 'video' ? incoming : null);
+  unsubscribe();
+  expect(incoming.pause).toHaveBeenCalledOnce();
+  expect(outgoing.pause).not.toHaveBeenCalled();
 });
 
 it('offers persistent media controls synced to actual play/pause events without reduced-motion autoplay', async () => {

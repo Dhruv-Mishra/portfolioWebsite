@@ -50,7 +50,7 @@ LCP. Last measured production LCP was about 393 ms with CLS 0 (August 2026).
 - Google Analytics DNS hints only render when GA is configured.
 - CI jobs have explicit timeouts.
 - Updated default Groq chat model to Qwen 3.8 27B (`qwen/qwen3.8-27b`).
-- Voice agent uses stable `gemini-3.8-live`; voice tools declare `BLOCKING` to keep serial action turns.
+- Voice uses Gemini 4 Live with one-use model-bound tokens, a short interruptible greeting, and blocking tool calls. Project previews stay open for follow-ups like "pause it" and "resume".
 - Next.js 16.3.6 (critical RCE advisories), React 19.3.0, in-range dependency updates; production audit clean.
 - Homepage JS ~3% smaller (sticker roster, navigation paths, voice invocation, and project slugs split into leaf modules; doodles rendered on the server).
 - Nav tabs now follow the pending page-turn destination instead of waiting for `usePathname()`.

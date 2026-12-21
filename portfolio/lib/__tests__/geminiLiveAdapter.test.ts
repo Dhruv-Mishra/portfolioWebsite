@@ -211,7 +211,7 @@ describe('gemini live adapter message handling', () => {
     ]);
   });
 
-  it('emits GoAway health once', async () => {
+  it('keeps the call usable while waiting for a resumable checkpoint', async () => {
     const caller = new GeminiLiveCaller();
     const events = collect(caller);
     await becomeReady(caller);
@@ -219,9 +219,7 @@ describe('gemini live adapter message handling', () => {
 
     await internals(caller).handleMessage(JSON.stringify({ goAway: { timeLeft: '10s' } }));
     await internals(caller).handleMessage(JSON.stringify({ goAway: { timeLeft: '5s' } }));
-    expect(events.filter(event => event.event === 'health')).toEqual([
-      { event: 'health', payload: { ok: false, configured: true, reason: 'Voice session is ending.' } },
-    ]);
+    expect(events.filter(event => event.event === 'health')).toEqual([]);
   });
 
   it('emits toolCancellation ids for toolCallCancellation in addition to interruption', async () => {
@@ -254,7 +252,7 @@ describe('gemini live adapter connect and send path', () => {
       socket.open();
       const { setup } = JSON.parse(socket.sent[0]);
       expect(setup.systemInstruction.parts[0].text).toContain('Speak only English, even mid-sentence');
-      expect(setup.generationConfig.speechConfig).not.toHaveProperty('languageCode');
+      expect(setup.generationConfig.speechConfig.languageCode).toBe('en-IN');
       expect(setup.outputAudioTranscription).toEqual(lowNetwork ? undefined : {});
       socket.emit('message', { data: JSON.stringify({ setupComplete: true }) });
       await connecting;
@@ -278,7 +276,7 @@ describe('gemini live adapter connect and send path', () => {
     await Promise.resolve();
     expect(socket?.sent).toHaveLength(1);
     const setup = JSON.parse(socket?.sent[0] ?? '{}').setup;
-    expect(setup.model).toBe('models/gemini-3.8-live');
+    expect(setup.model).toBe('models/gemini-4-live');
     expect(setup.generationConfig.thinkingConfig).toBeUndefined();
     expect(setup.contextWindowCompression).toEqual({
       triggerTokens: '12000',
@@ -297,6 +295,32 @@ describe('gemini live adapter connect and send path', () => {
     await connecting;
     expect(resolved).toBe(true);
     expect(internals(caller).ready).toBe(true);
+  });
+
+  it('resumes a draining connection once safe without repeating the greeting or reading the hint', async () => {
+    stubSockets();
+    const caller = new GeminiLiveCaller();
+    const session = sessionHandle();
+    session.setup.greetOnConnect = true;
+    const connected = caller.connect(session);
+    const socket = createdSockets[0];
+    socket.open();
+    const receive = (target: TestSocket, data: object) => target.emit('message', { data: JSON.stringify(data) });
+    receive(socket, { setupComplete: {} });
+    await connected;
+    expect(socket.sent[1]).toContain(session.setup.welcomeGreeting);
+    expect(socket.sent[1]).not.toContain(session.setup.welcomeHint);
+    receive(socket, { sessionResumptionUpdate: { resumable: true, newHandle: 'stale' } });
+    receive(socket, { sessionResumptionUpdate: { resumable: false } });
+    receive(socket, { goAway: { timeLeft: '45s' } });
+    expect(createdSockets).toHaveLength(1);
+    receive(socket, { sessionResumptionUpdate: { resumable: true, newHandle: 'fresh' } });
+    const resumed = createdSockets[1];
+    resumed.open();
+    expect(JSON.parse(resumed.sent[0]).setup.sessionResumption).toEqual({ handle: 'fresh' });
+    receive(resumed, { setupComplete: {} });
+    expect(resumed.sent).toHaveLength(1);
+    caller.close();
   });
 
   it('rejects connect when the socket closes before setupComplete', async () => {
@@ -393,7 +417,7 @@ describe('gemini live adapter connect and send path', () => {
     ]);
   });
 
-  it('formats structured Gemini 3.8 Live tool responses with status and retryable=false', async () => {
+  it('formats structured Live tool responses with status and retryable=false', async () => {
     stubSockets();
     const caller = new GeminiLiveCaller();
     const connecting = caller.connect(sessionHandle());

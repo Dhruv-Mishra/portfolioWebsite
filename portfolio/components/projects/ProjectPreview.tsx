@@ -54,10 +54,10 @@ export default function ProjectPreview({ project, sources, active, reveal, takeo
     return request === generation.current;
   }
 
-  function pause(video: HTMLVideoElement) {
+  function pause(video: HTMLVideoElement, showButton = true) {
     generation.current++;
     video.pause();
-    setShowPlay(true);
+    if (showButton) setShowPlay(true);
   }
 
   function mute(video: HTMLVideoElement, value: boolean) {
@@ -90,8 +90,7 @@ export default function ProjectPreview({ project, sources, active, reveal, takeo
     observer?.observe(video);
     return () => {
       observer?.disconnect();
-      generation.current++;
-      video.pause();
+      pause(video, false);
     };
   }, [active]);
 
@@ -102,7 +101,7 @@ export default function ProjectPreview({ project, sources, active, reveal, takeo
         reveal();
       }
       if (!await play(video)) {
-        return { ok: false, spokenText: 'Playback blocked. Tap Play preview.', errorCode: 'project-video-unavailable' };
+        return { ok: false, spokenText: 'Could not start the preview. Try the Play button.', errorCode: 'project-video-unavailable' };
       }
     } else if (action === 'pause') {
       pause(video);

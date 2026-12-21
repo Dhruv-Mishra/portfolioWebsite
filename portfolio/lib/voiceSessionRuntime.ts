@@ -37,7 +37,6 @@ import {
   VOICE_MIC_PERMISSION_WAIT_MS,
   VOICE_WELCOME_HINT,
   buildVoiceExactSpeakCue,
-  buildVoiceSessionStartCue,
   pickVoiceExitVeil,
   pickVoiceIdleCheckIn,
   pickVoiceIdleHangup,
@@ -299,7 +298,7 @@ let idleCheckInTimer: ReturnType<typeof setTimeout> | null = null;
 let idleHangupTimer: ReturnType<typeof setTimeout> | null = null;
 let exitVeilTimer: ReturnType<typeof setTimeout> | null = null;
 let micPermissionWaitTimer: ReturnType<typeof setTimeout> | null = null;
-let withheldWelcome: { welcomeGreeting: string; welcomeHint: string } | null = null;
+let withheldWelcome: string | null = null;
 let idleCheckedIn = false;
 let subtitleSpeaker: 'user' | 'agent' | null = null;
 
@@ -722,11 +721,6 @@ function markFarewellHeard(): void {
   farewellHeard = true;
 }
 
-function markFarewellPlayback(): void {
-  if (!farewellArmed) return;
-  farewellHeard = true;
-}
-
 function canHangupNow(): boolean {
   if (stopping || playback?.isBusy()) return false;
   if (!farewellArmed) return true;
@@ -1036,13 +1030,17 @@ function attachCaller(nextCaller: VoiceCaller, nextPlayback: VoicePlayback, gene
     }),
     nextCaller.on('audio', chunk => {
       if (isStale(generation) || stopping) return;
-      markFarewellPlayback();
+      markFarewellHeard();
       nextPlayback.play(chunk);
       notifyVoiceActionQueueReady();
     }),
     nextCaller.on('interrupted', () => {
       if (isStale(generation) || stopping) return;
       nextPlayback.interrupt();
+      if (snapshot.micLive && !snapshot.introComplete) {
+        greetTurnComplete = true;
+        tryMarkIntroComplete();
+      }
       notifyVoiceActionQueueReady();
     }),
     nextCaller.on('toolCall', call => {
@@ -1173,10 +1171,7 @@ async function bootSession(): Promise<void> {
           },
         };
     if (!micAtConnect) {
-      withheldWelcome = {
-        welcomeGreeting: session.setup.welcomeGreeting,
-        welcomeHint: session.setup.welcomeHint,
-      };
+      withheldWelcome = session.setup.welcomeGreeting;
     }
     await nextCaller.connect(connectSession);
     if (isStale(generation) || stopping) return;
@@ -1353,10 +1348,7 @@ function sendWithheldWelcome(): boolean {
   if (!withheldWelcome || !capture || !socketReady || stopping || snapshot.hangupPending || !caller) return false;
   const welcome = withheldWelcome;
   withheldWelcome = null;
-  caller.sendText(buildVoiceSessionStartCue({
-    welcomeGreeting: welcome.welcomeGreeting,
-    welcomeHint: welcome.welcomeHint || VOICE_WELCOME_HINT,
-  }));
+  caller.sendText(buildVoiceExactSpeakCue(welcome));
   return true;
 }
 

@@ -154,11 +154,6 @@ html:not([data-notes="sticky"]):not([data-notes="cardboard"]) .note-material[dat
   background-position: 0 0, 0 0, 0 0, 0 0, 0 1.25rem, 0 0;
   background-blend-mode: normal, normal, soft-light, normal, normal, soft-light;
 }
-html:not([data-notes="sticky"]) .note-material[data-paper="kraft"] {
-  background-image: var(--material-age), var(--material-dim), var(--material-light), var(--tex-cardboard);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 320px 320px;
-  background-blend-mode: normal, normal, soft-light, normal;
-}
 /* A photo print stays a photo print whatever the notes are made of. */
 html:not([data-notes="sticky"]) .note-material[data-paper="photo"] {
   --material-tint: var(--c-polaroid);

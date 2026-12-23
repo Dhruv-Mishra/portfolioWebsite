@@ -77,28 +77,6 @@
   line-height: var(--lh-lead);
 }
 
-.case-study-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .75rem 1.25rem;
-  margin-top: 1.25rem;
-  padding: .875rem 1rem;
-  border-top: 1px dashed color-mix(in srgb, var(--c-ink) 22%, transparent);
-  border-bottom: 1px dashed color-mix(in srgb, var(--c-ink) 22%, transparent);
-}
-.case-study-facts dt {
-  color: var(--c-ink-muted);
-  font-size: var(--t-chip);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-.case-study-facts dd {
-  margin-top: .125rem;
-  color: var(--c-heading);
-  font-size: var(--t-body);
-  line-height: var(--lh-snug);
-}
-
 .case-study-media-block {
   margin-bottom: 1.75rem;
 }
@@ -128,26 +106,11 @@
   background: color-mix(in srgb, var(--accent, var(--c-focus)) 16%, transparent);
 }
 
-.case-study-actions {
-  margin-top: .5rem;
+.case-study-note {
+  text-decoration: underline wavy var(--c-ink-faint);
+  text-underline-offset: .25rem;
 }
-
-.case-study-copy {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: .375rem;
-  padding: .35rem .85rem;
-  border: 1px dashed color-mix(in srgb, var(--c-ink) 32%, transparent);
-  border-radius: 999px;
-  color: var(--c-ink);
-  font-size: var(--t-hand-sm);
-  transition: background-color var(--dur-quick) var(--ease-paper), border-color var(--dur-quick) var(--ease-paper);
-}
-.case-study-copy:hover {
-  border-color: var(--c-ink);
-  background: color-mix(in srgb, var(--c-ink) 6%, transparent);
-}
+.case-study-note:hover { text-decoration-color: currentColor; }
 
 .case-study-section {
   margin-top: 1.75rem;
@@ -192,9 +155,6 @@
 }
 
 @media (min-width: 640px) {
-  .case-study-facts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .case-study-pager {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

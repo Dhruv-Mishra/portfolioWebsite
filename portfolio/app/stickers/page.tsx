@@ -231,6 +231,8 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
     [rotate, floatDuration, floatDelay, entranceDelay],
   );
 
+  const Label = unlocked ? 'h2' : 'p';
+
   return (
     <article
       data-tilt-3d={unlocked ? 'foil' : undefined}
@@ -266,7 +268,7 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
       </div>
 
       {/* Label */}
-      <h2
+      <Label
         className={cn(
           'font-bold text-[var(--c-heading)] text-base md:text-lg leading-tight',
           !unlocked && 'opacity-50',
@@ -277,7 +279,7 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
         ) : (
           <span aria-hidden="true">???</span>
         )}
-      </h2>
+      </Label>
 
       {/* Description / hint — 2-line clamp */}
       <p

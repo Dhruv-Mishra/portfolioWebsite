@@ -1,25 +1,27 @@
 import type { CSSProperties } from "react";
 import Link from "@/components/RouteLink";
-import { BookOpen, FileText, PenLine, type LucideIcon } from "lucide-react";
+import { BookOpen, FileText, Linkedin, Mail, type LucideIcon } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
 import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
 import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
 import HomeChatIsland from "@/components/HomeChatIsland";
 import HomeTerminalIsland from "@/components/HomeTerminalIsland";
 import HomeVoiceNote from "@/components/voice/HomeVoiceNote";
-import { RESUME_PDF_URL } from "@/lib/siteVersion";
+import { MarkedText } from "@/components/ui/MarkedText";
+import { PERSONAL_LINKS } from "@/lib/links";
 import "@/components/home/home.css";
 
 const TEXT_LINK_CLASS = "inline-flex min-h-11 items-center font-hand text-xl text-indigo-700 underline decoration-wavy decoration-indigo-300 underline-offset-4 transition-colors duration-[var(--dur-micro)] hover:text-indigo-900 hover:decoration-indigo-500 focus-ring dark:text-indigo-300 dark:decoration-indigo-500/60 dark:hover:text-indigo-200";
 const WIDGET_TILT_STYLE = { '--hover-tilt-lift': '-2px', '--hover-tilt-scale': '1.005' } as CSSProperties;
 
-function NoteLink({ href, label, icon, tone, tilt }: { href: string; label: string; icon: LucideIcon; tone: NoteTone; tilt: string }) {
-  return (
-    <Link href={href} prefetch={false} data-hover-tilt data-disco-motion="wiggle" className="group relative inline-block focus-ring">
-      <NoteFace icon={icon} label={label} tone={tone} className={tilt} />
-    </Link>
-  );
-}
+const NOTE_LINK_PROPS = { 'data-hover-tilt': true, 'data-disco-motion': 'wiggle', className: 'group relative inline-block focus-ring' } as const;
+
+const QUICK_LINKS: readonly { href: string; label: string; icon: LucideIcon; tone: NoteTone; tilt: string; newTab?: string }[] = [
+  { href: PERSONAL_LINKS.resume, label: 'Resume', icon: FileText, tone: 'card', tilt: 'rotate-1', newTab: 'PDF, opens in a new tab' },
+  { href: PERSONAL_LINKS.email, label: 'Email me', icon: Mail, tone: 'coral', tilt: '-rotate-1' },
+  { href: PERSONAL_LINKS.linkedin, label: 'LinkedIn', icon: Linkedin, tone: 'card', tilt: '-rotate-2', newTab: 'opens in a new tab' },
+  { href: '/notes', label: 'Engineering notes', icon: BookOpen, tone: 'yellow', tilt: 'rotate-1' },
+];
 
 export default function Home() {
   return (
@@ -40,6 +42,9 @@ export default function Home() {
         <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
           I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
         </p>
+        <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
+          <MarkedText text="My incident-triage agents cut manual on-call triage by ==40%==, and I trimmed ==$240K a year== off the Azure bill of a backend serving **7 billion requests a day**." />
+        </p>
 
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">
           <HomeVoiceNote context={{ source: 'home', topic: 'home' }} />
@@ -47,12 +52,17 @@ export default function Home() {
         </div>
 
         <nav aria-label="Quick links" className="flex flex-wrap justify-center gap-x-5 gap-y-4 pt-1 lg:justify-start">
-          <a href={RESUME_PDF_URL} target="_blank" rel="noopener noreferrer" data-hover-tilt data-disco-motion="wiggle" className="group relative inline-block focus-ring">
-            <NoteFace icon={FileText} label="Resume" tone="card" className="rotate-1" />
-            <span className="sr-only"> (PDF, opens in a new tab)</span>
-          </a>
-          <NoteLink href="/notes" label="Engineering notes" icon={BookOpen} tone="yellow" tilt="-rotate-2" />
-          <NoteLink href="/guestbook" label="Sign my sketchbook" icon={PenLine} tone="coral" tilt="rotate-2" />
+          {QUICK_LINKS.map(({ href, label, icon, tone, tilt, newTab }) => {
+            const face = <NoteFace icon={icon} label={label} tone={tone} className={tilt} />;
+            return href.startsWith('/notes') ? (
+              <Link key={href} href={href} prefetch={false} {...NOTE_LINK_PROPS}>{face}</Link>
+            ) : (
+              <a key={href} href={href} {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...NOTE_LINK_PROPS}>
+                {face}
+                {newTab ? <span className="sr-only"> ({newTab})</span> : null}
+              </a>
+            );
+          })}
         </nav>
       </section>
 
@@ -91,7 +101,10 @@ export default function Home() {
             <p className="max-w-[36ch] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
               Software engineer at Microsoft since 2024, IIIT Delhi Honors grad and Codeforces Expert. Off the clock: lifting, chess and overclocking.
             </p>
-            <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me</Link>
+            <div className="flex flex-wrap justify-center gap-x-5 sm:justify-start">
+              <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me</Link>
+              <Link href="/guestbook" prefetch={false} className={TEXT_LINK_CLASS}>Sign my sketchbook</Link>
+            </div>
           </div>
         </div>
       </section>

@@ -1,23 +1,20 @@
 "use client";
-import { ArrowUpRight, Check, Link2, X } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePresence } from '@/components/ui/Presence';
 import Image from 'next/image';
-import Link from '@/components/RouteLink';
 import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/components/MediaCarousel';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { useSitePrefs } from '@/hooks/useSitePrefs';
-import { unlockSticker } from '@/hooks/useStickers';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
+import ProjectActions from '@/components/projects/ProjectActions';
 import ProjectPreview from '@/components/projects/ProjectPreview';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, FLIGHT, fly, rotationOf, type Flight } from '@/lib/flight';
-import { useAppHaptics } from '@/lib/haptics';
 import { soundManager } from '@/lib/soundManager';
-import { SITE } from '@/lib/links';
 import { getProjectVideoSources, type ProjectRecord } from '@/lib/projects';
 import '@/components/projects/projects.css';
 
@@ -26,8 +23,6 @@ interface ProjectModalProps {
   project: ProjectRecord | null;
   onClose: () => void;
 }
-
-const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
 
 /** The wall card this sheet opened from, when it is on screen to fly from and back to. */
 function visibleCard(slug: string): HTMLElement | null {
@@ -174,31 +169,10 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
 function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; titleId: string; onClose: () => void }) {
   const highlightsId = useId();
   const { sheetRef, takeoffFinishedRef } = useCardFlight(project.slug);
-  const { externalLink, selection, tap } = useAppHaptics();
   const videoSources = getProjectVideoSources(project);
   const [slide, setSlide] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
   const carouselRef = useRef<MediaCarouselHandle>(null);
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-  }, []);
-
-  const handleCopyCaseStudyLink = useCallback(async () => {
-    selection();
-    const url = `${SITE.url}/projects/${project.slug}`;
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard access can be denied in non-secure contexts; ignore quietly.
-    }
-  }, [project.slug, selection]);
 
   // Switching projects in an open dialog unmounts the focused control; keep focus inside the dialog.
   useEffect(() => {
@@ -254,6 +228,7 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
         <p className="project-sheet-meta font-body">
           {project.role}, {project.year}{project.duration === 'Ongoing' ? ' to now' : `, ${project.duration}`}
         </p>
+        <ProjectActions project={project} linkCaseStudy />
         <p className="project-sheet-details font-body"><MarkedText text={project.details} /></p>
         {project.highlights.length > 0 ? (
           <section aria-labelledby={highlightsId}>
@@ -266,47 +241,6 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
         <ul className="project-sheet-stack font-code" aria-label="Tech stack">
           {project.stack.map((tech) => <li key={tech}>{tech}</li>)}
         </ul>
-        <div className="project-sheet-actions">
-          {project.demo ? (
-            <a href={project.demo} target="_blank" rel="noopener noreferrer" onClick={externalLink} className="project-sheet-demo focus-ring" data-clickable>
-              <span aria-hidden="true" data-tape-strip style={TAPE_STYLE_DECOR} />
-              Try the live demo{NEW_TAB}
-            </a>
-          ) : null}
-          <a
-            href={project.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => { externalLink(); unlockSticker('repo-hunter'); }}
-            className="project-sheet-source focus-ring"
-            data-clickable
-          >
-            {project.linkLabel ?? 'Source code'}{NEW_TAB}
-          </a>
-          <Link
-            href={`/projects/${project.slug}`}
-            prefetch={false}
-            onClick={() => { tap(); }}
-            className="project-sheet-source inline-flex items-center gap-1 focus-ring"
-            data-clickable
-          >
-            Full case study
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
-          <button
-            type="button"
-            onClick={() => { void handleCopyCaseStudyLink(); }}
-            className="project-sheet-source inline-flex items-center gap-1.5 focus-ring"
-            data-clickable
-            aria-label={`Copy link to ${project.name} case study`}
-          >
-            {copied ? <Check size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
-            <span>{copied ? 'copied ~' : 'Copy link'}</span>
-          </button>
-          <span className="sr-only" role="status" aria-live="polite">
-            {copied ? 'Link copied to clipboard' : ''}
-          </span>
-        </div>
         <div className="mt-4 flex flex-wrap items-center">
           <AskAiButton
             topic="projects"

@@ -6,6 +6,7 @@
   max-width: 62rem;
   min-width: 0;
   margin-inline: auto;
+  scroll-margin-top: var(--c-page-header-h);
   color: var(--c-ink);
 }
 .tl-heading {
@@ -16,7 +17,7 @@
 }
 
 .pol-line {
-  --cols: 2;
+  --cols: 1;
   --gap-x: 1rem;
   /* How far the twine dips mid-row; the wire mask below is drawn for exactly this, in px. */
   --sag: 26px;
@@ -24,14 +25,14 @@
   --marker: #22306a;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 2.5rem var(--gap-x);
+  gap: 1.5rem var(--gap-x);
   padding: 0 0 1.5rem;
   list-style: none;
 }
 
 /* Where along the sagging twine each photo hangs: y = sag * 4x(1 - x) at the middle of its column. */
 .pol {
-  --drop: calc(var(--sag) * .75);
+  --drop: var(--sag);
   position: relative;
   min-width: 0;
   padding-top: calc(var(--wire-top) + var(--drop) + .5rem);
@@ -43,7 +44,6 @@
 .pol::after {
   content: "";
   position: absolute;
-  display: none;
   top: calc(var(--wire-top) - 3px);
   left: calc(var(--gap-x) / -2);
   width: calc(var(--cols) * (100% + var(--gap-x)));
@@ -66,9 +66,6 @@
   translate: 1px 4px;
   background: rgb(0 0 0 / .22);
 }
-.pol:nth-child(2n + 1)::before,
-.pol:nth-child(2n + 1)::after { display: block; }
-
 /* Wooden clothes peg: two halves, a steel spring, gripping the twine and the photo's top edge. */
 .pol-peg {
   position: absolute;
@@ -98,7 +95,7 @@
 
 .pol-photo {
   position: relative;
-  width: min(90%, 15rem);
+  width: min(100%, 26rem);
   margin-inline: auto;
   transform-origin: 50% 0;
   rotate: var(--tilt);
@@ -107,7 +104,10 @@
 
 .pol-frame {
   position: relative;
-  padding: 6% 6% 0;
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-items: center;
+  padding: .625rem;
   background-color: var(--c-polaroid);
   color: var(--c-polaroid-ink);
   box-shadow: 0 1px 1px rgb(0 0 0 / .18), 0 12px 18px -10px rgb(0 0 0 / .5);
@@ -234,7 +234,7 @@
   align-items: center;
   justify-content: center;
   gap: .55rem;
-  padding: 11% 9% 16%;
+  padding: 8%;
   text-align: center;
 }
 
@@ -291,9 +291,10 @@ html:not([data-pref-tape="on"]) .pol-logo::before { display: none; }
 .pol-open { color: inherit; text-align: inherit; outline: none; }
 .pol-open::after { content: ""; position: absolute; z-index: 2; inset: 0; }
 
-/* Inked rubber stamp pressed onto the bottom-right corner of the print. */
+/* Inked rubber stamp pressed onto the bottom-right corner of the print, where the print is big enough to spare it. */
 .pol-stamp {
   position: relative;
+  display: none;
   z-index: 1;
   align-self: end;
   justify-self: end;
@@ -330,61 +331,31 @@ html[data-lite] .pol-peg { background-image: none; }
   pointer-events: none;
 }
 
+.pol-caption { padding: .25rem .375rem .25rem .875rem; }
 .pol-date {
-  padding: .5em .25rem .75em;
   color: var(--marker);
   font-size: var(--t-lead);
-  line-height: 1;
-  text-align: center;
+  line-height: 1.1;
   rotate: -1.5deg;
 }
-
-/* Hovering slides a note out from under the photo: the one-line story and how to see the rest. */
-.pol-peek {
-  position: absolute;
-  bottom: .75rem;
-  left: 8%;
-  right: 8%;
-  display: grid;
-  gap: .375rem;
-  padding: .875rem .75rem .5rem;
-  font-size: var(--t-small);
-  line-height: var(--lh-snug);
-  box-shadow: 0 8px 12px -8px rgb(0 0 0 / .45);
-  rotate: calc(var(--tilt) * -.8);
-  pointer-events: none;
-  transition: translate var(--dur-quick) var(--ease-paper-in);
-}
-.pol-peek-line {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.pol-peek-hint { justify-self: end; color: var(--c-ink-muted); font-size: var(--t-hand-sm); }
+.pol-impact { margin-top: .375rem; font-size: var(--t-hand-sm); line-height: var(--lh-snug); }
 
 @media (hover: hover) and (pointer: fine) {
   .pol:hover .pol-photo:not([data-away]) { rotate: calc(var(--tilt) * .3); translate: 0 -2px; }
-  :is(.pol:hover, .pol:has(.pol-open:focus-visible:not([data-quiet-focus]))) .pol-peek {
-    translate: 0 calc(100% + .25rem);
-    transition: translate var(--dur-panel) var(--ease-paper) 120ms;
-  }
-}
-@media not ((hover: hover) and (pointer: fine)) {
-  .pol-peek { display: none; }
 }
 
 @container timeline (min-width: 40rem) {
   .pol-line { --cols: 3; --gap-x: 2.5rem; row-gap: 3.5rem; }
   .pol { --drop: calc(var(--sag) * .56); }
   .pol:nth-child(3n + 2) { --drop: var(--sag); }
-  .pol:nth-child(2n + 1)::before,
-  .pol:nth-child(2n + 1)::after { display: none; }
-  .pol:nth-child(3n + 1)::before,
-  .pol:nth-child(3n + 1)::after { display: block; }
+  .pol:not(:nth-child(3n + 1))::before,
+  .pol:not(:nth-child(3n + 1))::after { display: none; }
+  .pol-photo { width: min(90%, 15rem); }
+  .pol-frame { display: block; padding: 6% 6% 0; }
+  .pol-scene { padding: 11% 9% 16%; }
+  .pol-caption { padding: .5rem .25rem .875rem; text-align: center; }
   .pol-title { font-size: var(--t-lead); }
-  .pol-stamp { font-size: .6875rem; }
+  .pol-stamp { display: block; font-size: .6875rem; }
 }
 
 @media (min-width: 768px) {
@@ -474,7 +445,7 @@ html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
 .pol-sheet .pol-scene { gap: .625rem; padding: 1.25rem 1.5rem 2.25rem; }
 .pol-sheet .pol-logo { width: 3.5rem; height: 3.5rem; }
 .pol-sheet .pol-title { font-size: var(--t-h3); }
-.pol-sheet .pol-stamp { margin: 0 .875rem .75rem 0; }
+.pol-sheet .pol-stamp { display: block; margin: 0 .875rem .75rem 0; }
 .pol-sheet-body { padding: 1rem .5rem 0; font-size: var(--t-body); line-height: var(--lh-lead); }
 .pol-sheet-when { color: var(--marker, #22306a); font-size: var(--t-lead); rotate: -1deg; }
 .pol-sheet-where { margin-top: .25rem; opacity: .75; }

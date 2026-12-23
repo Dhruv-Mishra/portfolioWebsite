@@ -20,7 +20,7 @@
   --sheet-physical: var(--c-sheet);
   --note-ink: #2d2a2e;
   --note-heading: #141214;
-  --cardboard-tint: #c9a679;
+  --cardboard-tint: #ceb08c;
   --cardboard-ink: #2a1b0e;
   /* Soft light from the top left, so flat paper reads as a sheet with a little body. */
   --material-light: linear-gradient(155deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 45%, rgb(0 0 0 / 0.12));
@@ -223,13 +223,16 @@ html:not([data-notes="sticky"]) :is(.note-material, .sheet-material) {
 }
 
 html[data-notes="cardboard"] .note-material,
+html:not([data-notes="sticky"]) .note-material[data-paper="kraft"],
 html[data-cards="cardboard"]:not([data-notes="sticky"]) :is(.project-card-paper, .project-sheet) {
   --material-tint: var(--cardboard-tint);
   --c-ink: var(--cardboard-ink);
   --c-heading: #170c03;
+  /* Mid-tone stock: paler secondary ink drops under 4.5:1 here. */
+  --c-ink-muted: color-mix(in srgb, var(--c-ink) 92%, var(--material-tint));
   background-image: var(--material-age), var(--material-dim), var(--material-light), var(--tex-cardboard);
   background-size: 100% 100%, 100% 100%, 100% 100%, 320px 320px;
-  background-blend-mode: normal, normal, soft-light, normal;
+  background-blend-mode: normal, normal, soft-light, soft-light;
 }
 
 /* A folded corner shows the underside of the same stock, a shade darker and lit along the crease. */

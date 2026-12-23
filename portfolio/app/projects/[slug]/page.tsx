@@ -4,11 +4,13 @@ import Link from '@/components/RouteLink';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ArchOutput from '@/components/ArchOutput';
+import ProjectActions from '@/components/projects/ProjectActions';
 import ProjectCaseStudyMedia from '@/components/projects/ProjectCaseStudyMedia';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { NoteTape } from '@/components/ui/NoteTape';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
+import { loadLabNotes } from '@/lib/labNotes.server';
 import { SITE } from '@/lib/links';
 import { pageMetadata } from '@/lib/pageMetadata';
 import { isProjectSlug, PROJECT_SLUG_LIST, type ProjectSlug } from '@/lib/projectSlugs';
@@ -84,6 +86,7 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
   const index = PROJECTS.findIndex((entry) => entry.slug === slug);
   const prevProject = PROJECTS[(index - 1 + PROJECTS.length) % PROJECTS.length];
   const nextProject = PROJECTS[(index + 1) % PROJECTS.length];
+  const relatedNotes = loadLabNotes().filter((note) => note.project === slug);
   const jsonLd = buildProjectJsonLd(project);
   const timeline = project.duration === 'Ongoing' ? `${project.year} to now` : `${project.year} (${project.duration})`;
 
@@ -113,35 +116,8 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
             </div>
             <h1 className="case-study-title font-hand ink-heavy">{project.name}</h1>
             <p className="case-study-summary font-hand">{project.summary}</p>
-            <p className="project-card-lang font-hand">{project.lang}</p>
-
-            <dl className="case-study-facts">
-              <div>
-                <dt className="font-code">Role</dt>
-                <dd className="font-body">{project.role}</dd>
-              </div>
-              <div>
-                <dt className="font-code">Timeline</dt>
-                <dd className="font-body">{timeline}</dd>
-              </div>
-              <div>
-                <dt className="font-code">Category</dt>
-                <dd className="font-body">{project.label}</dd>
-              </div>
-              <div>
-                <dt className="font-code">Languages</dt>
-                <dd className="font-body">{project.lang}</dd>
-              </div>
-            </dl>
-            <div className="mt-3">
-              <AskAiButton
-                topic="projects"
-                source="generic"
-                focus={{ kind: 'project', id: project.slug }}
-                chatPrompt={`Walk me through ${project.name}`}
-                label={`Ask about ${project.name}`}
-              />
-            </div>
+            <p className="project-sheet-meta font-body">{project.role}. {project.lang}.</p>
+            <ProjectActions project={project} />
           </header>
 
           <ProjectCaseStudyMedia project={project} />
@@ -173,12 +149,36 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
             </ul>
           </section>
 
+          {relatedNotes.length > 0 ? (
+            <section aria-labelledby="case-study-notes" className="case-study-section">
+              <h2 id="case-study-notes" className="project-sheet-subtitle font-hand">Engineering notes</h2>
+              <ul className="project-sheet-highlights font-body">
+                {relatedNotes.map((note) => (
+                  <li key={note.slug}>
+                    <Link href={`/notes/${note.slug}`} prefetch={false} className="case-study-note focus-ring">{note.title}</Link>
+                    <span className="text-[var(--c-ink-muted)]"> ({note.readingTime})</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {project.slug === 'personal-portfolio' ? (
             <section aria-labelledby="case-study-arch" className="case-study-section">
               <h2 id="case-study-arch" className="project-sheet-subtitle font-hand">How this site runs</h2>
               <ArchOutput variant="sheet" />
             </section>
           ) : null}
+
+          <div className="case-study-section">
+            <AskAiButton
+              topic="projects"
+              source="generic"
+              focus={{ kind: 'project', id: project.slug }}
+              chatPrompt={`Walk me through ${project.name}`}
+              label={`Ask about ${project.name}`}
+            />
+          </div>
         </article>
       </div>
 

@@ -21,7 +21,7 @@ A readability and mobile pass over the whole site, compared with production `v0.
 
 **About and resume**
 - `/resume` merged into `/about` (308 redirect) with a resume download button.
-- Experience is an S-curve on wide columns with small logo tiles, and a straight line on phones. Hover peeks and click pins open an index card under the tile.
+- Experience is an S-curve on wide columns with small logo tiles, and a straight line on phones. Superseded: experience is now instant photos on a wire mesh, each with its dates and one-line result in view (one column on phones, three on wide screens); clicking one opens the full story.
 
 **Controls and reading**
 - Floating buttons are gone. Desktop has one right-hand rail, phones a corner dock that tucks away while scrolling down plus a drawer.

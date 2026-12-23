@@ -6,14 +6,11 @@ import { Trophy } from 'lucide-react';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
 import {
-  EXPERIENCE_ENTRY_IDS,
   experienceTimelineEntries,
   type ExperienceTimelineCategory,
   type ExperienceTimelineEntry,
 } from '@/lib/experienceTimeline';
 import './about/timeline.css';
-
-export { EXPERIENCE_ENTRY_IDS };
 
 const CATEGORY_LABELS: Record<ExperienceTimelineCategory, string> = {
   work: 'Work',
@@ -44,8 +41,8 @@ function Picture({ entry, heading }: { entry: ExperienceTimelineEntry; heading: 
 
 /**
  * The experience timeline as instant photos pegged to a line (or clipped to a wire mesh), newest first. Each photo
- * develops as it is hung. Hovering one slides a note out from under it; opening it unclips it and flies it to the
- * middle of the screen with the full story.
+ * develops as it is hung, with its one-line result written underneath. Opening one unclips it and flies it to the middle
+ * of the screen with the full story.
  */
 export default function ExperienceTimeline() {
   const { openId, open, close, onClose, slotRef, mode, dialogRef, sheetRef, contentRef } = useFlyout();
@@ -101,10 +98,6 @@ export default function ExperienceTimeline() {
               style={{ '--tilt': `${TILTS[index % TILTS.length]}deg`, '--i': index } as CSSProperties}
             >
               <article className="pol-photo" data-flyout-note data-category={entry.category} aria-labelledby={`${id}-title`}>
-                <p className="pol-peek note-material font-body" aria-hidden="true">
-                  <span className="pol-peek-line">{entry.impact}</span>
-                  <span className="pol-peek-hint font-hand">Peek closer</span>
-                </p>
                 <div className="pol-frame paper-texture">
                   <Picture
                     entry={entry}
@@ -116,8 +109,10 @@ export default function ExperienceTimeline() {
                       </h3>
                     )}
                   />
-                  <p id={`${id}-when`} className="pol-date font-hand">{entry.dateLabel}</p>
-                  <p id={`${id}-impact`} className="sr-only">{entry.impact}</p>
+                  <div className="pol-caption">
+                    <p id={`${id}-when`} className="pol-date font-hand">{entry.dateLabel}</p>
+                    <p id={`${id}-impact`} className="pol-impact font-body">{entry.impact}</p>
+                  </div>
                 </div>
               </article>
               <span aria-hidden="true" className="pol-peg" data-fastener="clip" />

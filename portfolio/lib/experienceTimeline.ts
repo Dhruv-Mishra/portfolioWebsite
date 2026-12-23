@@ -1,10 +1,4 @@
-import {
-  EXPERIENCE_ENTRY_IDS,
-  EXPERIENCE_ENTRY_ID_SET,
-  type ExperienceEntryId,
-} from '@/lib/experienceIds';
-
-export { EXPERIENCE_ENTRY_IDS, EXPERIENCE_ENTRY_ID_SET, type ExperienceEntryId };
+import type { ExperienceEntryId } from '@/lib/experienceIds';
 
 export type ExperienceTimelineCategory = 'work' | 'internship' | 'research' | 'education' | 'achievement';
 

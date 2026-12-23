@@ -284,4 +284,3 @@ export function ListeningOverlay({
   );
 }
 
-export default ListeningOverlay;

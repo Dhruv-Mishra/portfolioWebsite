@@ -68,6 +68,8 @@
 .project-card:active { scale: .985; }
 /* Keep the opener focusable during the return flight. Only the paper leaves the wall. */
 .project-card[data-away] { box-shadow: none; }
+.project-cards > li:has(> [data-away])::before,
+.project-cards > li:has(> [data-away])::after { opacity: 0; }
 .project-card[data-away]::after,
 .project-card[data-away] .project-card-paper { opacity: 0; }
 

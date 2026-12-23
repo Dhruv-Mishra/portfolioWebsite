@@ -113,7 +113,7 @@ function renderBlock(block: LabNoteBlock, index: number) {
     }
     case 'code':
       return (
-        <div key={index} className="note-code-block">
+        <div key={index} className="note-code-block focus-ring" role="region" tabIndex={0} aria-label={`${block.language || 'Text'} code sample`}>
           {block.language ? <div className="note-code-lang">{block.language}</div> : null}
           <pre>
             <code>{block.code}</code>

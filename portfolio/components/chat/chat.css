@@ -513,7 +513,7 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
 html:not([data-notes="sticky"]) .chat-chip[data-kind="action"] {
   background-image: var(--material-light), var(--tex-cardboard);
   background-size: 100% 100%, 240px 240px;
-  background-blend-mode: soft-light, normal;
+  background-blend-mode: soft-light, soft-light;
 }
 
 /* Holographic party paper: the chip says what it does before you press it. */
@@ -576,7 +576,7 @@ html:not([data-reduced-motion]):not([data-disco="on"]) .chat-chip[data-enter] { 
 html:not([data-notes="sticky"]) .chat-tools {
   background-image: var(--material-light), var(--tex-cardboard);
   background-size: 100% 100%, 240px 240px;
-  background-blend-mode: soft-light, normal;
+  background-blend-mode: soft-light, soft-light;
 }
 html[data-notes="sticky"] .chat-tools {
   color: var(--c-ink);

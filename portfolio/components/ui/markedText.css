@@ -1,0 +1,16 @@
+/* Marker-pen marks. A surface sets --accent; without one they use the yellow highlighter. */
+.mark-strong { color: var(--c-heading); -webkit-text-stroke: var(--ink-stroke) currentColor; }
+.mark-highlight {
+  margin: 0 -.05em;
+  padding: 0 .22em;
+  border-radius: .55em .2em .6em .25em;
+  background: linear-gradient(104deg, transparent .08em, color-mix(in srgb, var(--accent, var(--c-marker)) 36%, transparent) .3em, color-mix(in srgb, var(--accent, var(--c-marker)) 28%, transparent) calc(100% - .3em), transparent calc(100% - .08em));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mark-wavy {
+  text-decoration: underline wavy color-mix(in srgb, var(--accent, var(--c-marker)) 85%, var(--c-ink));
+  text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: .22em;
+}

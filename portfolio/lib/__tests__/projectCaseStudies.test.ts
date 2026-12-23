@@ -1,4 +1,5 @@
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +22,7 @@ vi.mock('@/lib/haptics', () => ({
   }),
 }));
 
-import { generateMetadata, generateStaticParams } from '@/app/projects/[slug]/page';
+import ProjectCaseStudyPage, { generateMetadata, generateStaticParams } from '@/app/projects/[slug]/page';
 import { generateStaticParams as generateOgStaticParams } from '@/app/projects/[slug]/opengraph-image';
 import ProjectCaseStudyMedia from '@/components/projects/ProjectCaseStudyMedia';
 import { OG_IMAGE, pageMetadata } from '@/lib/pageMetadata';
@@ -57,6 +58,25 @@ describe('project case studies', () => {
       },
     ]);
     expect(metadata.twitter?.images).toEqual(['/projects/jarvis-voice-agent/opengraph-image']);
+  });
+});
+
+describe('case-study page links', () => {
+  const render = async (slug: string) => renderToStaticMarkup(await ProjectCaseStudyPage({ params: Promise.resolve({ slug }) }));
+
+  it('links the engineering notes written about a project, and only those', async () => {
+    const portfolio = await render('personal-portfolio');
+    expect(portfolio).toContain('href="/notes/voice-agent-barge-in"');
+    expect(portfolio).toContain('href="/notes/sub-400ms-portfolio-on-1gb-vms"');
+    expect(portfolio).not.toContain('href="/notes/azure-backend-cost-and-latency"');
+    expect(await render('cropio')).not.toContain('Engineering notes');
+  });
+
+  it('puts the live demo ahead of the preview media', async () => {
+    const html = await render('jarvis-voice-agent');
+    const demo = html.indexOf('href="https://jarvis.whoisdhruv.com"');
+    expect(demo).toBeGreaterThan(-1);
+    expect(demo).toBeLessThan(html.indexOf('<video'));
   });
 });
 

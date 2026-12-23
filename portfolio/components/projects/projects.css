@@ -301,23 +301,6 @@ html.dark:not([data-notes="sticky"]) .project-card::after { background: linear-g
 }
 .project-card-more svg { width: .875rem; height: .875rem; }
 
-/* Marker-pen marks in the story (components/ui/MarkedText.tsx). */
-.mark-strong { color: var(--c-heading); -webkit-text-stroke: var(--ink-stroke) currentColor; }
-.mark-highlight {
-  margin: 0 -.05em;
-  padding: 0 .22em;
-  border-radius: .55em .2em .6em .25em;
-  background: linear-gradient(104deg, transparent .08em, color-mix(in srgb, var(--accent) 36%, transparent) .3em, color-mix(in srgb, var(--accent) 28%, transparent) calc(100% - .3em), transparent calc(100% - .08em));
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.mark-wavy {
-  text-decoration: underline wavy color-mix(in srgb, var(--accent) 85%, var(--c-ink));
-  text-decoration-thickness: 1.5px;
-  text-decoration-skip-ink: none;
-  text-underline-offset: .22em;
-}
-
 @container (min-width: 40rem) {
   /* Sits over the first column, however wide the page is around the wall. */
   .project-wall-title { margin-left: max(1.5rem, (100cqi - var(--c-project-wall-max-w)) / 2 + 1rem); font-size: var(--t-h1-md); }
@@ -413,7 +396,7 @@ html[data-flight="fade"] .project-modal[data-presence-state="entered"] { animati
 .project-sheet-media { margin: 2rem 0 1.5rem; padding: 6px 6px 10px; rotate: -.75deg; }
 .project-sheet-media::before { top: -.875rem; width: 1.125rem; height: 2.125rem; }
 .project-sheet-title { color: var(--c-heading); font-size: var(--t-h2); line-height: var(--lh-snug); }
-.project-sheet-meta { margin: .25rem 0 1rem; color: var(--c-ink-muted); font-size: var(--t-small); line-height: var(--lh-body); }
+.project-sheet-meta { margin: .25rem 0 .5rem; color: var(--c-ink-muted); font-size: var(--t-small); line-height: var(--lh-body); }
 .project-sheet-details,
 .project-sheet-highlights { max-width: var(--measure); font-size: var(--t-body); line-height: var(--lh-body); }
 .project-sheet-subtitle { margin: 1.5rem 0 .5rem; font-size: var(--t-h3); line-height: var(--lh-snug); }
@@ -432,7 +415,7 @@ html[data-flight="fade"] .project-modal[data-presence-state="entered"] { animati
 }
 .project-sheet-stack { display: flex; flex-wrap: wrap; gap: .375rem; margin: 1.5rem 0; padding: 0; list-style: none; }
 .project-sheet-stack li { padding: .25rem .625rem; font-size: var(--t-chip); border: 1px solid var(--c-ink-faint); border-radius: 999px; }
-.project-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.project-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; margin-bottom: 1rem; }
 .project-sheet-demo {
   position: relative;
   display: inline-flex;
@@ -451,6 +434,7 @@ html[data-flight="fade"] .project-modal[data-presence-state="entered"] { animati
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+  gap: .3rem;
   font-size: var(--t-lead);
   text-decoration: underline wavy var(--c-ink-faint);
   text-underline-offset: .25rem;

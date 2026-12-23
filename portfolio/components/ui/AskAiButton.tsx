@@ -61,9 +61,9 @@ export function AskAiButton({
         className,
       )}
     >
-      {!compact && label ? (
+      {!compact ? (
         <span className="pl-2.5 pr-1 font-hand text-sm text-[color-mix(in_srgb,var(--c-ink)_78%,transparent)]">
-          {label}
+          Ask AI Dhruv
         </span>
       ) : null}
       <button

@@ -6,6 +6,7 @@ import { Trophy } from 'lucide-react';
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
 import { MarkedText } from '@/components/ui/MarkedText';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { experienceTimelineEntries, type ExperienceTimelineEntry } from '@/lib/experienceTimeline';
 import './about/timeline.css';
 
@@ -115,7 +116,8 @@ export default function ExperienceTimeline() {
 
       <FlyoutDialog dialogRef={dialogRef} mode={mode} onDismiss={close} onClose={onClose} labelledBy={shown ? `tl-${shown.id}-sheet` : undefined}>
         {shown ? (
-          <article ref={sheetRef} className="flyout-sheet pol-back" data-category={shown.category}>
+          <article ref={sheetRef} className="flyout-sheet torn-sheet pol-back" data-category={shown.category}>
+            <TornPaper />
             {/* Outside the scrolling part, so the way out is always in reach. */}
             <FlyoutClose onClose={close} label="Close photo" />
             <div ref={contentRef} className="pol-back-scroll">

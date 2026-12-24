@@ -222,9 +222,7 @@ html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
   --c-ink-muted: color-mix(in srgb, var(--c-polaroid-ink) 74%, var(--c-polaroid));
   --c-ink-faint: color-mix(in srgb, var(--c-polaroid-ink) 42%, var(--c-polaroid));
   width: min(42rem, 100%);
-  background-color: var(--c-polaroid);
   color: var(--c-ink);
-  box-shadow: var(--shadow-note);
 }
 .pol-back-scroll {
   max-height: calc(100dvh - 3.5rem);

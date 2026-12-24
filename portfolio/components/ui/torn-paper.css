@@ -1,0 +1,36 @@
+/* Ink line, the pale core a tear leaves, then the face. The face reuses the outline turned around, so the core shows
+   unevenly, as it does on the cards on the wall. Clip paths on flat colour are plain fills: nothing is masked, blended
+   or blurred, and the text on top is never clipped. */
+.torn-paper,
+.torn-paper::before,
+.torn-paper::after {
+  position: absolute;
+  clip-path: var(--torn-edge);
+}
+.torn-paper {
+  --tint: var(--torn-tint, var(--material-tint, var(--c-paper)));
+  z-index: -1;
+  inset: -4px;
+  pointer-events: none;
+  background: var(--cel-line);
+}
+.torn-paper::before,
+.torn-paper::after { content: ""; }
+.torn-paper::before { inset: var(--cel-w); background: color-mix(in srgb, var(--tint) 45%, #fffaf0); }
+.torn-paper::after { inset: calc(var(--cel-w) + 2.5px); rotate: 180deg; background: var(--tint); }
+
+/* Straight outlines and corners would show past the tear. The lifted shadow starts under the paper instead. */
+.torn-sheet.torn-sheet {
+  isolation: isolate;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.torn-sheet.torn-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 8px;
+  pointer-events: none;
+  box-shadow: 0 30px 56px -16px rgb(0 0 0 / .6), 0 6px 14px rgb(0 0 0 / .28);
+}

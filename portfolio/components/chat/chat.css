@@ -7,7 +7,7 @@
 .chat-head { flex-shrink: 0; padding: .5rem 0 .25rem; text-align: center; }
 /* The tilt is a transform so disco's wiggle (which animates `rotate`) keeps it. */
 .chat-title { display: inline-block; transform: rotate(-1.5deg); }
-.chat-title > .word-art { font-size: 1.75rem; }
+.chat-title .lettering { --max: 2.25rem; }
 .chat-sub { display: none; color: var(--c-ink-muted); font-size: var(--t-lead-md); }
 
 /* "Hear Dhruv" toggle pill — works cleanly on both the /chat header and the homepage desk widget. */
@@ -123,7 +123,7 @@
 
 @media (min-width: 768px) {
   .chat-head { padding: 2.5rem 0 .25rem; }
-  .chat-title > .word-art { font-size: 2.75rem; }
+  .chat-title .lettering { --max: 3.1rem; }
   .chat-sub { display: block; }
 }
 

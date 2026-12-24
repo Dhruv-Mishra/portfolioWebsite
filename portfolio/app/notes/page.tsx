@@ -5,7 +5,8 @@ import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { formatLabNoteDate } from '@/lib/labNotes';
 import { loadLabNotes } from '@/lib/labNotes.server';
 import { pageMetadata } from '@/lib/pageMetadata';
-import WordArt from '@/components/ui/WordArt';
+import Lettering from '@/components/ui/Lettering';
+import title from '@/components/ui/titles/notes.json';
 import './notes.css';
 
 export const dynamic = 'force-static';
@@ -25,7 +26,7 @@ export default function NotesPage() {
   return (
     <div className="notes-shell" style={PAGE_STYLE}>
       <header className="notes-header">
-        <h1><WordArt text="Engineering Notes" material="blueprint" /></h1>
+        <h1><Lettering title={title} /></h1>
         <p className="notes-subtitle">
           What broke, what I tried, and what stuck.
         </p>

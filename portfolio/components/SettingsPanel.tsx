@@ -59,7 +59,6 @@ import {
 } from '@/lib/chatModelPref';
 import { SITE_VERSION_LABEL } from '@/lib/siteVersion';
 import type { LookKey, LookPrefs } from '@/lib/lookPrefs';
-import WordArt from '@/components/ui/WordArt';
 import {
   PAPER_STOCK_ORDER,
   PAPER_STOCK_SWATCHES,
@@ -414,7 +413,7 @@ function PaperStockPicker({
   );
 }
 
-export default function SettingsPanel() {
+export default function SettingsPanel({ title }: { title: ReactNode }) {
   const [experimentalDialogOpen, setExperimentalDialogOpen] = useState(false);
   const [pendingModelId, setPendingModelId] = useState<ChatModelId | null>(null);
   const [redirectPending, setRedirectPending] = useState(false);
@@ -518,9 +517,9 @@ export default function SettingsPanel() {
 
   return (
     <div className="relative mx-auto w-full max-w-3xl px-4 pb-8 pt-2 md:px-8">
-      <div className="pointer-events-none absolute left-2 top-10 h-24 w-1 -rotate-2 bg-rose-400/55 md:left-5" aria-hidden />
+      <div className="pointer-events-none absolute left-5 top-10 hidden h-24 w-1 -rotate-2 bg-rose-400/55 md:block" aria-hidden />
       <header className="relative px-1 text-center">
-        <h1><WordArt text="Settings" material="label" /></h1>
+        <h1>{title}</h1>
       </header>
 
       {!mounted ? (

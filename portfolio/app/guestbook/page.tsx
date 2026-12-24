@@ -7,7 +7,8 @@ import GuestbookWall from '@/components/GuestbookWall';
 import { GuestbookEmptyState } from '@/components/GuestbookEmptyState';
 import { getApprovedEntries } from '@/lib/guestbook.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
-import WordArt from '@/components/ui/WordArt';
+import Lettering from '@/components/ui/Lettering';
+import title from '@/components/ui/titles/guestbook.json';
 
 /**
  * Guestbook wall page.
@@ -123,7 +124,7 @@ export default async function GuestbookPage({ searchParams }: GuestbookPageProps
     <div className="max-w-7xl mx-auto pt-2 pb-8 px-4 md:px-8">
       {/* ─── Page header ─── */}
       <header className="text-center">
-        <h1><WordArt text="Guestbook" material="sticky" /></h1>
+        <h1><Lettering title={title} /></h1>
         <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] text-[var(--c-ink-muted)] mt-4">
           Say hi, leave a doodle, or tell me what broke.
         </p>

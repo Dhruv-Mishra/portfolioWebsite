@@ -4,6 +4,8 @@ import Link from '@/components/RouteLink';
 import ExperienceTimeline from '@/components/ExperienceTimeline';
 import AboutVoiceLink from '@/components/about/AboutVoiceLink';
 import PinBoard, { type BoardNote } from '@/components/about/PinBoard';
+import Lettering from '@/components/ui/Lettering';
+import aboutTitle from '@/components/ui/titles/about.json';
 import { ABOUT_PHOTO } from '@/lib/assets';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { PERSONAL_LINKS, SITE } from '@/lib/links';
@@ -24,6 +26,7 @@ const NOTES: readonly BoardNote[] = [
   {
     id: 'bio',
     title: 'About me',
+    lettering: <Lettering title={aboutTitle} onPaper />,
     heading: 'h1',
     paper: 'note',
     pin: 'red',

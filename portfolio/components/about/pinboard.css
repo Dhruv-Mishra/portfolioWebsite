@@ -85,7 +85,7 @@ html:not([data-reduced-motion]) .board-slot[data-flagged]::after { animation: bo
 .board-note:has(.board-note-open:focus-visible:not([data-quiet-focus])) { outline: 2px solid var(--c-focus); outline-offset: 4px; }
 
 .board-note-title { color: var(--c-heading); font-size: var(--t-h3); line-height: var(--lh-snug); }
-.board-note[data-note="bio"] .board-note-title { font-size: var(--t-h1); }
+.board-note-title .lettering { --max: 2.9rem; margin: .125rem 0 .25rem; }
 .board-note-body,
 .board-sheet-body { font-family: var(--font-body); font-size-adjust: var(--font-body-adjust); }
 .board-note-body { margin-top: .5rem; font-size: var(--t-small); line-height: var(--lh-lead); }
@@ -189,7 +189,6 @@ html:not([data-reduced-motion], [data-settled]) .board-pin { animation: board-pi
 @media (min-width: 768px) {
   .pinboard { padding: .875rem; }
   .pinboard-surface { padding: 3.25rem 2.25rem 2.75rem; }
-  .board-note[data-note="bio"] .board-note-title { font-size: var(--t-h1-md); }
 }
 
 /* The open note; components/ui/flyout.css has the dialog. */

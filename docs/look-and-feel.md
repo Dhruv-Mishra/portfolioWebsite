@@ -17,8 +17,8 @@ A cartoon sketchbook. Two rules decide how anything new should look:
 | `components/ui/Presence.tsx` | Keeps a leaving element mounted until its exit ends |
 | `lib/fasteners.ts` | How a pin, a strip of tape or a binder clip lets go and takes hold again |
 | `lib/flight.ts` | `fly`: a card growing open into its sheet and back. `flip`: a card turning over in the air, with the sheet as its back |
-| `components/home/hero-title.css` | The title drop, and the hop it does on later visits |
-| `components/ui/word-art.css` | How the other page titles look and arrive |
+| `components/ui/lettering.css` | How titles look, and the drop they arrive with |
+| `components/home/hero-title.css` | The home title's size, and the hop it does on later visits |
 
 Animate only `transform`, `translate`, `rotate`, `scale` and `opacity`, so motion stays smooth while the main thread is busy.
 
@@ -58,7 +58,6 @@ Paper grain, tape, sketch outlines and motion are toggles. The theme defaults to
 
 ## Assets
 
-- **Home title:** `scripts/build-hero-letters.py` redraws Titan One (SIL Open Font License) with a slightly unsteady hand into the outlines in `components/home/heroLetters.json`. `hero-title.css` renders them as hatched chalk on the board and as pen and marker on paper. No display font is downloaded.
-- **Page titles:** `components/ui/WordArt.tsx` sets each page's title in one hand-drawn alphabet and a material that suits the page: cut paper (projects), blueprint (notes), sticky notes (guestbook), stickers, notebook paper (chat), a label strip (settings) and marker (about). Each arrives once in under a second. The font holds only the letters in use (3 KB); add new ones to `TITLES` in `scripts/build-title-font.py` and run it.
+- **Titles:** every page title is lettered like the home one: hatched chalk on the board, pen and marker on paper, in the same three colours. `scripts/build-lettering.py` redraws Titan One (SIL Open Font License) with a slightly unsteady hand into one file per page in `components/ui/titles`, and spaces letters by measuring their outlines so neighbours just overlap. `components/ui/Lettering.tsx` and `lettering.css` render them. To change a title, edit `TITLES` in the script and run it. No display font is downloaded.
 - **Project cards:** `torn-soft-*`, `torn-card-*` (bold) and `torn-plain-*` (off) are whole cards drawn as nine-slice `border-image` files, one set per ink strength, so a card costs one small image and no mask. Only the set in use is downloaded.
 - **Textures:** see [textures](textures.md). A texture downloads only once a rule that uses it matches.

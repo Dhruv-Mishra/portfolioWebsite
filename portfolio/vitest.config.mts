@@ -13,8 +13,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': rootDir,
-      // next/font only exists inside a Next build.
-      'next/font/local': path.join(rootDir, 'lib/__tests__/nextFontStub.ts'),
       'server-only': path.join(rootDir, 'node_modules/server-only/empty.js'),
     },
   },

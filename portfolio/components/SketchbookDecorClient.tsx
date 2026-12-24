@@ -103,8 +103,8 @@ const SPRITES: readonly Sprite[] = [
 
     // Chalk on the board.
     {
-        id: 'emc2', theme: 'board', tier: 'some', mobile: true,
-        place: { '--t': '7rem', '--r': '6.5rem', '--w': '150px', '--rot': '-4deg', '--mt': '9.5rem', '--mr': '0.25rem', '--mw': '78px', color: CHALK_INK.white },
+        id: 'emc2', theme: 'board', tier: 'some',
+        place: { '--t': '7rem', '--r': '6.5rem', '--w': '150px', '--rot': '-4deg', color: CHALK_INK.white },
         art: (
             <svg viewBox="0 0 160 70">
                 <text x="8" y="44" fontSize="42" {...CHALK_TEXT}>E = mc²</text>
@@ -128,7 +128,7 @@ const SPRITES: readonly Sprite[] = [
         ),
     },
     {
-        id: 'bulb', theme: 'board', tier: 'some',
+        id: 'bulb', theme: 'board', tier: 'some', wide: true,
         place: { '--t': '19%', '--l': '3rem', '--w': '60px', '--rot': '-8deg', color: CHALK_INK.yellow },
         art: (
             <svg viewBox="-4 0 78 100">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from '@/components/RouteLink';
-import { lazy, useState, useRef, useEffect, useEffectEvent, useCallback, useLayoutEffect, useSyncExternalStore, useTransition, memo, useMemo, type CSSProperties, type RefObject } from 'react';
+import { lazy, useState, useRef, useEffect, useEffectEvent, useCallback, useLayoutEffect, useSyncExternalStore, useTransition, memo, useMemo, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { AudioLines, ImagePlus, Loader2, Maximize2, Pause, Play, RotateCcw, Send, Trash2, Volume2, X, Zap } from 'lucide-react';
@@ -64,7 +64,6 @@ import {
 import { compressChatImage, type ChatImageAttachment } from '@/lib/chatImageCompression';
 import { getChatModel } from '@/lib/chatModels';
 import { getChatModelDisplayName } from '@/lib/chatModelStatus';
-import WordArt from '@/components/ui/WordArt';
 import {
   appendComposerHistory,
   canNavigateComposerHistory,
@@ -1258,6 +1257,8 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
 
 export interface StickyNoteChatProps {
   variant?: 'page' | 'home';
+  /** Heading of the full page. */
+  title?: ReactNode;
 }
 
 const HOME_FRAME_STYLE = { borderRadius: SKETCH_RADIUS.terminal } as const;
@@ -1265,8 +1266,11 @@ const HOME_FRAME_STYLE = { borderRadius: SKETCH_RADIUS.terminal } as const;
 // ═════════════════════════════════════════════════
 // ─── Main StickyNoteChat Component ───
 // ═════════════════════════════════════════════════
-export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps = {}) {
+export default function StickyNoteChat({ variant = 'page', title = 'Pass me a note' }: StickyNoteChatProps = {}) {
   const isHome = variant === 'home';
+  useEffect(() => {
+    if (!isHome) unlockSticker('full-chat');
+  }, [isHome]);
   const { messages, isLoading, error, sendMessage, retryMessage, sendHardcoded, clearMessages, markOpenUrlsFailed, rateLimitRemaining, fetchSuggestions, suggestions: llmSuggestions, isSuggestionsLoading } = useStickyChat({ allowHandoff: !isHome });
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
@@ -1860,7 +1864,7 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
       ) : (
         <div data-disco-motion="bob" style={HEAD_DISCO_STYLE} className="chat-head">
           <h1 data-disco-motion="wiggle" style={TITLE_DISCO_STYLE} className="chat-title">
-            <WordArt text="Pass me a note" material="ruled" />
+            {title}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5">
             <p data-disco-motion="shimmy" style={SUB_DISCO_STYLE} className="chat-sub font-hand">

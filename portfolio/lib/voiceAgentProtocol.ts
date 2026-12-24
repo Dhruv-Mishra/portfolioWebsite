@@ -81,7 +81,7 @@ export interface VoiceCaller {
   on<K extends keyof VoiceCallerEventMap>(event: K, listener: VoiceCallerListener<K>): () => void;
 }
 
-export const VOICE_WELCOME_HINT = 'Say open projects, or ask me anything.';
+export const VOICE_WELCOME_HINT = 'Try “show me your projects”, or just ask.';
 
 export const VOICE_EXIT_VEIL_VARIATIONS: readonly string[] = [
   'Catch you later.',

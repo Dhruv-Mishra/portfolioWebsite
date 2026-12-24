@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
 import { requestVoiceMode } from '@/lib/voiceModeStore';
 import './pinboard.css';
@@ -148,7 +149,8 @@ export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
 
       <FlyoutDialog dialogRef={dialogRef} mode={mode} onDismiss={close} onClose={onClose} labelledBy={openNote ? `board-${openNote.id}-sheet` : undefined}>
         {openNote ? (
-          <article ref={sheetRef} className="flyout-sheet board-sheet note-material" data-paper={openNote.paper}>
+          <article ref={sheetRef} className="flyout-sheet torn-sheet board-sheet note-material" data-paper={openNote.paper}>
+            <TornPaper />
             <div ref={contentRef} className="board-sheet-content">
               <FlyoutClose onClose={close} label="Close note" />
               <h2 id={`board-${openNote.id}-sheet`} className="board-sheet-title font-hand ink-heavy">{openNote.title}</h2>

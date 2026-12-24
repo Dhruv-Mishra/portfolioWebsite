@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from '@/components/RouteLink';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { FlyoutClose, FlyoutDialog } from '@/components/ui/Flyout';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { ABOUT_PHOTO } from '@/lib/assets';
@@ -88,7 +89,8 @@ export default function HomeAboutPolaroidDialog({
       onClose={handleNativeClose}
     >
       {open ? (
-        <figure className="flyout-sheet relative w-full max-w-[26rem] -rotate-1 bg-[var(--c-polaroid)] p-3 pb-5 text-[var(--c-polaroid-ink)] shadow-polaroid sm:p-4 sm:pb-6">
+        <figure className="flyout-sheet torn-sheet relative w-full max-w-[26rem] -rotate-1 p-3 pb-5 text-[var(--c-polaroid-ink)] [--torn-tint:var(--c-polaroid)] sm:p-4 sm:pb-6">
+          <TornPaper />
           <FlyoutClose onClose={dismiss} label="Close photo" />
           <span className="print-gloss block overflow-hidden bg-[var(--c-ink-faint)]/20">
             <Image
@@ -107,17 +109,17 @@ export default function HomeAboutPolaroidDialog({
               id="home-about-polaroid-caption"
               className="font-hand text-2xl font-bold text-[var(--c-polaroid-ink)]"
             >
-              Hi, I&apos;m Dhruv — Noida, IN
+              Hi, I&apos;m Dhruv, from Noida
             </p>
             <p className="mt-1 font-body text-sm leading-relaxed text-[var(--c-polaroid-ink)]/80">
-              AI agents &amp; Azure backends at Microsoft; lifting, chess, and overclocking off the clock.
+              That tree has better posture than I do.
             </p>
             <Link
               href="/about"
               prefetch={false}
               className="mt-2 inline-flex min-h-11 items-center font-hand text-lg font-bold text-indigo-800 underline decoration-wavy decoration-indigo-400 underline-offset-4 transition-colors duration-[var(--dur-micro)] hover:text-indigo-950 hover:decoration-indigo-600 focus-ring"
             >
-              More about me →
+              More about me
             </Link>
           </figcaption>
         </figure>

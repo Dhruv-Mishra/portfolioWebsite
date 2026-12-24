@@ -382,6 +382,12 @@ export const STICKER_TIMING = {
   toastMaxInQueue: 4,
 } as const;
 
+/** A desk phone's bell, "brring brring": the clapper alternates between two gongs. */
+function bellRing(): [number, number][] {
+  const strokes = Array.from({ length: 9 }, (_, i): [number, number] => [i % 2 ? 1108.73 : 880, i * 0.042]);
+  return [...strokes, ...strokes.map(([hz, at]): [number, number] => [hz, at + 0.56])];
+}
+
 /**
  * Voice-call sound design (lib/voiceSounds.ts), synthesized with Web Audio. Gains are linear
  * amplitudes at full voiceAgent volume; `*Tau` values are exponential time constants in seconds.
@@ -395,12 +401,13 @@ export const VOICE_SOUND_TOKENS = {
   /** Small synthetic room on the cues (not the bed), so they bloom instead of sounding like test tones. */
   room: { seconds: 1.4, decayTau: 0.28, damping: 0.35, send: 0.3 },
   chime: {
-    /** Rising fifth D5 to A5 on connect; the same fifth falling on hang-up (Hz). */
-    connect: [587.33, 880],
-    hangup: [880, 587.33],
-    noteGapSec: 0.13,
-    attackSec: 0.012,
-    peak: 0.07,
+    /** Notes as [Hz, seconds from the start]. `ring` scales how long each one rings on. */
+    connect: { notes: bellRing(), ring: 0.22, peak: 0.05 },
+    /** The handset leaves its cradle: clk-clk. */
+    pickup: { notes: [[196, 0], [293.66, 0.07]], ring: 0.1, peak: 0.09 },
+    /** Two falling notes, then the handset lands back on the cradle. */
+    hangup: { notes: [[880, 0], [587.33, 0.12], [146.83, 0.3], [110, 0.35]], ring: 0.45, peak: 0.07 },
+    attackSec: 0.006,
     /** [frequency ratio, relative gain, decay tau]: a warm fundamental with short mallet partials. */
     partials: [[1, 1, 0.4], [2, 0.2, 0.12], [4, 0.05, 0.04]],
     /** A new chime fades out one that is still ringing instead of stacking on it. */
@@ -427,21 +434,24 @@ export const VOICE_SOUND_TOKENS = {
   },
 } as const;
 
-export const VOICE_ORB_TOKENS = {
+export const VOICE_DOODLE_TOKENS = {
   attackMs: 60,
   releaseMs: 220,
   /** Longest frame step the level smoother integrates, so a backgrounded tab cannot jump on return. */
   maxStepMs: 64,
   epsilon: 0.002,
-  levelScale: 0.14,
-  flareOpacity: 0.6,
-  /** Ring spin multipliers; changed via playbackRate so rings speed up without jumping. */
-  ringRate: { thinking: 3, acting: 4 },
+  /** Speech rarely fills the meter; this lets an ordinary sentence open the mouth most of the way. */
+  mouthGain: 4.5,
+  /** The mouth is never quite shut mid-sentence. */
+  mouthRest: 0.14,
+  /** How far his head dips and his brows rise at full voice, as a share of the drawing. */
+  nod: 0.02,
+  browLift: 0.016,
 } as const;
 
 export const VOICE_VEIL_TOKENS = {
-  introMs: 360,
-  dockMs: 480,
+  introMs: 460,
+  dockMs: 420,
   morphMs: 520,
   morphEasing: 'cubic-bezier(0.22,1,0.36,1)',
   introExitMs: 320,

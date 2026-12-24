@@ -102,7 +102,7 @@ export default function StickerDrawerPage() {
           </h1>
           <WavyUnderline className="max-w-[360px] mx-auto" />
           <p className="mt-2 font-hand text-lg md:text-xl text-[var(--c-ink-muted)]">
-            poking around pays off
+            You get these for poking around. Some are hidden on purpose.
           </p>
         </header>
 

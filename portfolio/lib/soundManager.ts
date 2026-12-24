@@ -20,7 +20,8 @@ export type SoundId =
   | 'page-flip' | 'chat-send' | 'chat-receive' | 'terminal-click'
   | 'sticker-ding' | 'superuser-fanfare' | 'theme-dark' | 'theme-light'
   | 'button-click' | 'feedback-sent' | 'guestbook-submit'
-  | 'modal-open' | 'modal-close' | 'fastener-off' | 'fastener-on'
+  | 'modal-open' | 'modal-close' | 'card-flip' | 'toggle-on' | 'toggle-off'
+  | 'pin-off' | 'pin-on' | 'tape-off' | 'tape-on' | 'clip-off' | 'clip-on'
   | 'disco-start' | 'disco-loop' | 'disco-track-1' | 'disco-track-2'
   | 'disco-track-3' | 'disco-track-switch' | 'matrix';
 
@@ -30,8 +31,10 @@ const SUPERUSER_WAVE_IDS: ReadonlyArray<SoundId> = Object.freeze([
 ]);
 
 const VOLUMES: Readonly<Record<SoundId, number>> = Object.freeze({
-  'button-click': 0.055, 'page-flip': 0.065, 'theme-dark': 0.075, 'theme-light': 0.075,
-  'modal-open': 0.055, 'modal-close': 0.05, 'fastener-off': 0.05, 'fastener-on': 0.05,
+  'button-click': 0.08, 'page-flip': 0.065, 'theme-dark': 0.075, 'theme-light': 0.075,
+  'modal-open': 0.055, 'modal-close': 0.05, 'card-flip': 0.06,
+  'toggle-on': 0.05, 'toggle-off': 0.045, 'pin-off': 0.07, 'pin-on': 0.075, 'tape-off': 0.21,
+  'tape-on': 0.05, 'clip-off': 0.16, 'clip-on': 0.065,
   'chat-send': 0.065, 'chat-receive': 0.06, 'terminal-click': 0.04, 'guestbook-submit': 0.07,
   'feedback-sent': 0.08, 'sticker-ding': 0.09, 'superuser-fanfare': 0.12, 'disco-start': 0.1,
   'disco-loop': 0.28, 'disco-track-1': 0.28, 'disco-track-2': 0.28, 'disco-track-3': 0.28,
@@ -42,7 +45,8 @@ const DEBOUNCE_MS: Readonly<Record<SoundId, number>> = Object.freeze({
   'page-flip': 250, 'chat-send': 80, 'chat-receive': 80, 'terminal-click': 40,
   'sticker-ding': 150, 'superuser-fanfare': 500, 'theme-dark': 250, 'theme-light': 250,
   'button-click': 80, 'feedback-sent': 400, 'guestbook-submit': 400, 'modal-open': 200,
-  'modal-close': 200, 'fastener-off': 80, 'fastener-on': 80, 'disco-start': 1500,
+  'modal-close': 200, 'card-flip': 200, 'toggle-on': 60, 'toggle-off': 60, 'pin-off': 80,
+  'pin-on': 80, 'tape-off': 80, 'tape-on': 80, 'clip-off': 80, 'clip-on': 80, 'disco-start': 1500,
   'disco-loop': 0, 'disco-track-1': 0, 'disco-track-2': 0, 'disco-track-3': 0,
   'disco-track-switch': 0, 'matrix': 0,
 });
@@ -181,6 +185,13 @@ function trackNoise(ch: SfxChannel, b: OneShotHandle, opts: Parameters<typeof cr
   if (v.end > b.endTime) b.endTime = v.end;
 }
 
+/** Foley plays over whatever is sounding and cleans up after its last source; it neither cuts others off nor is cut off. */
+function installLayer(h: OneShotHandle, hasRoom: boolean): void {
+  let left = h.sources.length;
+  for (const src of h.sources) src.onended = (): void => { if (--left === 0) teardownHandle(h); };
+  scheduleIdleSuspend(h.endTime + (hasRoom ? ROOM_SECONDS : 0));
+}
+
 function installActiveOneShot(ch: SfxChannel, h: OneShotHandle, hasRoom: boolean): void {
   if (activeOneShot) preemptActive(ch);
   activeOneShot = h;
@@ -210,25 +221,42 @@ function bellNote(ch: SfxChannel, b: OneShotHandle, midi: number, at: number, pe
   trackTone(ch, b, { freq: hz * 3, type: 'sine', at, peak: peak * 0.08, attackSec: 0.003, tau: tau * 0.25 });
 }
 
-// Procedural desk-studio foley renderers.
+/** A run of tiny snaps, as adhesive or cardboard makes when it lets go. `curve` above 1 speeds the run up toward its end. */
+function crackle(ch: SfxChannel, b: OneShotHandle, at: number, seconds: number, count: number, from: number, to: number, peak: number, curve = 1): void {
+  for (let i = 0; i < count; i++) {
+    const x = i / (count - 1);
+    const hz = humanize(from * (to / from) ** x, 0.12);
+    trackNoise(ch, b, { freqStart: hz, freqEnd: hz * 0.8, q: 2.4, at: at + seconds * x ** (1 / curve), duration: 0.016, peak: humanize(peak * (0.55 + 0.45 * x), 0.25), attackSec: 0.002 });
+  }
+}
+
+/** A round cartoon "pop": a short tone that jumps in pitch as a bubble does. */
+function pop(ch: SfxChannel, b: OneShotHandle, from: number, to: number, at: number, peak: number, duration = 0.045): void {
+  trackTone(ch, b, { freq: humanize(from), freqEnd: to, type: 'sine', at, duration, peak, attackSec: 0.003 });
+}
+
+// Procedural desk-studio foley renderers. Fastener cues are timed to their keyframes in lib/fasteners.ts.
 
 type Renderer = (ch: SfxChannel, b: OneShotHandle, t: number, v: number) => void;
 
-const RENDERERS: Partial<Record<SoundId, { render: Renderer; room?: number }>> = {
+const RENDERERS: Partial<Record<SoundId, { render: Renderer; room?: number; layer?: true }>> = {
   'button-click': {
     room: 0.15,
     render(ch, b, t, v) {
       // Soft matte wooden/paper tap: 14ms bandpass tap + damped 280->140Hz sine body.
       trackNoise(ch, b, { freqStart: humanize(1350), freqEnd: humanize(1150), q: 1.8, at: t, duration: 0.014, peak: v * 0.72, attackSec: 0.002 });
       trackTone(ch, b, { freq: humanize(280), freqEnd: 140, type: 'sine', at: t, duration: 0.032, peak: v, attackSec: 0.002 });
+      pop(ch, b, 420, 640, t + 0.016, v * 0.4, 0.03);
     },
   },
   'page-flip': {
     room: 0.35,
     render(ch, b, t, v) {
-      // Airy vellum brush sweep + soft low-paper rustle layer.
-      trackNoise(ch, b, { freqStart: humanize(750), freqMid: humanize(1950), freqEnd: humanize(850), q: 1.3, at: t, duration: 0.15, peak: v, attackSec: 0.018 });
-      trackNoise(ch, b, { freqStart: humanize(380), freqEnd: 240, q: 0.8, at: t + 0.01, duration: 0.13, peak: v * 0.48, attackSec: 0.016 });
+      // The page lifts and sweeps over, then its edge slaps down on the stack.
+      trackNoise(ch, b, { freqStart: humanize(700), freqMid: humanize(2100), freqEnd: humanize(900), q: 1.2, at: t, duration: 0.2, peak: v, attackSec: 0.06 });
+      trackNoise(ch, b, { freqStart: humanize(380), freqEnd: 240, q: 0.8, at: t + 0.02, duration: 0.18, peak: v * 0.5, attackSec: 0.05 });
+      trackNoise(ch, b, { freqStart: humanize(1500), freqEnd: 600, q: 1, at: t + 0.2, duration: 0.045, peak: v * 0.8, attackSec: 0.002 });
+      trackTone(ch, b, { freq: humanize(170), freqEnd: 90, type: 'sine', at: t + 0.2, duration: 0.05, peak: v * 0.6, attackSec: 0.003 });
     },
   },
   'theme-dark': {
@@ -253,20 +281,76 @@ const RENDERERS: Partial<Record<SoundId, { render: Renderer; room?: number }>> =
       trackTone(ch, b, { freq: humanize(195), freqEnd: 110, type: 'sine', at: t + 0.075, duration: 0.038, peak: v * 0.5, attackSec: 0.004 });
     },
   },
-  'fastener-off': {
-    room: 0.3,
+  'card-flip': {
+    room: 0.4,
+    layer: true,
     render(ch, b, t, v) {
-      trackNoise(ch, b, { freqStart: humanize(1600), freqEnd: humanize(2600), q: 2.2, at: t, duration: 0.04, peak: v * 0.78, attackSec: 0.004 });
-      trackTone(ch, b, { freq: humanize(440), freqEnd: 520, type: 'sine', at: t + 0.006, duration: 0.028, peak: v, attackSec: 0.002 });
+      // Air rushing round a turning card, a tick as it passes edge-on, and a soft landing.
+      trackNoise(ch, b, { freqStart: 320, freqMid: humanize(1500), freqEnd: 420, q: 1.1, at: t + 0.04, duration: 0.42, peak: v, attackSec: 0.2 });
+      trackNoise(ch, b, { freqStart: humanize(2400), freqEnd: 1700, q: 2.5, at: t + 0.27, duration: 0.018, peak: v * 0.7, attackSec: 0.002 });
+      trackTone(ch, b, { freq: humanize(210), freqEnd: 120, type: 'sine', at: t + 0.46, duration: 0.06, peak: v * 0.6, attackSec: 0.004 });
     },
   },
-  'fastener-on': {
+  'pin-off': {
     room: 0.3,
+    layer: true,
     render(ch, b, t, v) {
-      trackTone(ch, b, { freq: humanize(220), freqEnd: 95, type: 'sine', at: t, duration: 0.035, peak: v, attackSec: 0.002 });
-      trackNoise(ch, b, { freqStart: humanize(900), freqEnd: 480, q: 1.4, at: t + 0.004, duration: 0.042, peak: v * 0.56, attackSec: 0.004 });
+      // A squeak of the cork, then the pin pops out of it.
+      trackTone(ch, b, { freq: humanize(620), freqEnd: 880, type: 'triangle', at: t + 0.08, duration: 0.09, peak: v * 0.16, attackSec: 0.03 });
+      pop(ch, b, 300, 980, t + 0.18, v, 0.05);
+      trackNoise(ch, b, { freqStart: 1500, freqEnd: 700, q: 1.2, at: t + 0.18, duration: 0.02, peak: v * 0.5, attackSec: 0.002 });
+      trackTone(ch, b, { freq: humanize(2350), type: 'sine', at: t + 0.41, peak: v * 0.14, attackSec: 0.002, tau: 0.02 });
     },
   },
+  'pin-on': {
+    room: 0.3,
+    layer: true,
+    render(ch, b, t, v) {
+      trackTone(ch, b, { freq: humanize(230), freqEnd: 78, type: 'sine', at: t + 0.28, duration: 0.07, peak: v, attackSec: 0.002 });
+      trackNoise(ch, b, { freqStart: humanize(1100), freqEnd: 420, q: 1.2, at: t + 0.28, duration: 0.03, peak: v * 0.7, attackSec: 0.002 });
+      // It quivers for a moment: three quick bends of one low note.
+      [0.03, 0.07, 0.11].forEach((lag, i) => pop(ch, b, 330 - i * 30, 250, t + 0.28 + lag, v * (0.2 - i * 0.05), 0.04));
+    },
+  },
+  'tape-off': {
+    room: 0.25,
+    layer: true,
+    render(ch, b, t, v) {
+      crackle(ch, b, t + 0.05, 0.08, 3, 1500, 1800, v * 0.5);
+      crackle(ch, b, t + 0.15, 0.22, 15, 1700, 4200, v * 0.85, 1.6);
+      trackNoise(ch, b, { freqStart: 1200, freqEnd: humanize(3600), q: 0.9, at: t + 0.15, duration: 0.23, peak: v * 0.6, attackSec: 0.15 });
+    },
+  },
+  'tape-on': {
+    room: 0.25,
+    layer: true,
+    render(ch, b, t, v) {
+      crackle(ch, b, t + 0.07, 0.28, 9, 1500, 1100, v * 0.5);
+      // Smoothed down with a thumb.
+      trackNoise(ch, b, { freqStart: 900, freqEnd: 480, q: 1, at: t + 0.35, duration: 0.1, peak: v * 0.6, attackSec: 0.03 });
+      trackTone(ch, b, { freq: humanize(180), freqEnd: 95, type: 'sine', at: t + 0.41, duration: 0.05, peak: v * 0.9, attackSec: 0.004 });
+    },
+  },
+  'clip-off': {
+    room: 0.25,
+    layer: true,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: humanize(2300), freqEnd: 1800, q: 5, at: t + 0.05, duration: 0.014, peak: v, attackSec: 0.001 });
+      trackTone(ch, b, { freq: humanize(760), freqEnd: 1240, type: 'triangle', at: t + 0.09, duration: 0.07, peak: v * 0.22, attackSec: 0.004 });
+      trackNoise(ch, b, { freqStart: humanize(3000), freqEnd: 2400, q: 5, at: t + 0.17, duration: 0.012, peak: v * 0.7, attackSec: 0.001 });
+    },
+  },
+  'clip-on': {
+    room: 0.3,
+    layer: true,
+    render(ch, b, t, v) {
+      trackNoise(ch, b, { freqStart: humanize(2700), freqEnd: 1500, q: 3.5, at: t + 0.25, duration: 0.016, peak: v, attackSec: 0.001 });
+      trackTone(ch, b, { freq: humanize(300), freqEnd: 130, type: 'sine', at: t + 0.25, duration: 0.045, peak: v * 0.9, attackSec: 0.002 });
+      trackNoise(ch, b, { freqStart: humanize(2100), freqEnd: 1400, q: 4, at: t + 0.32, duration: 0.012, peak: v * 0.35, attackSec: 0.001 });
+    },
+  },
+  'toggle-on': { room: 0.2, render: (ch, b, t, v) => { pop(ch, b, 330, 494, t, v * 0.8, 0.035); pop(ch, b, 494, 740, t + 0.05, v, 0.045); } },
+  'toggle-off': { room: 0.2, render: (ch, b, t, v) => { pop(ch, b, 740, 494, t, v * 0.8, 0.035); pop(ch, b, 494, 330, t + 0.05, v, 0.045); } },
   'chat-send': {
     room: 0.8,
     render(ch, b, t, v) {
@@ -435,7 +519,8 @@ export interface SoundManagerDiagnostics {
 }
 
 export interface SoundManager {
-  play(id: SoundId): boolean;
+  /** Plays a cue now, or `delayMs` from now on the audio clock. */
+  play(id: SoundId, delayMs?: number): boolean;
   prepareSound(id: SoundId): Promise<boolean>;
   playToCompletion(id: SoundId): Promise<boolean>;
   cancelCompletion(): void;
@@ -455,7 +540,7 @@ export interface SoundManager {
 }
 
 export const soundManager: SoundManager = {
-  play(id: SoundId): boolean {
+  play(id: SoundId, delayMs = 0): boolean {
     if (muted || typeof window === 'undefined' || isTabHidden()) return false;
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (nowMs - (lastPlayedAt[id] ?? -Infinity) < (DEBOUNCE_MS[id] ?? 80)) return false;
@@ -463,12 +548,14 @@ export const soundManager: SoundManager = {
     const ch = ensureChannel();
     if (!ch || ch.engine.ctx.state === 'closed') return false;
 
-    const t = ch.engine.ctx.currentTime;
+    const t = ch.engine.ctx.currentTime + delayMs / 1000;
     const cached = bufferCache.get(id);
     const proc = RENDERERS[id];
 
+    const layer = !cached && proc?.layer;
+
     try {
-      preemptActive(ch);
+      if (!layer) preemptActive(ch);
       let bundle: OneShotHandle;
       let hasRoom = false;
 
@@ -490,7 +577,8 @@ export const soundManager: SoundManager = {
       } else {
         return false;
       }
-      installActiveOneShot(ch, bundle, hasRoom);
+      if (layer) installLayer(bundle, hasRoom);
+      else installActiveOneShot(ch, bundle, hasRoom);
     } catch {
       return false;
     }

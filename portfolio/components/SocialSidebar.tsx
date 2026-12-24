@@ -20,7 +20,7 @@ const RAIL_SOCIALS: readonly SocialEntry[] = [
     { name: "CP History", icon: Trophy, url: PERSONAL_LINKS.cpHistory, color: SOCIAL_COLORS.cpHistory },
 ];
 
-const RAIL_ICON_CLASS = "relative flex size-11 shrink-0 items-center justify-center rounded-full text-gray-600 dark:text-gray-400 transition-[color,transform] duration-[var(--dur-quick)] hover:scale-110 focus-ring";
+const RAIL_ICON_CLASS = "wiggle press relative flex size-11 shrink-0 items-center justify-center rounded-full text-gray-600 dark:text-gray-400 transition-[color,transform] duration-[var(--dur-quick)] hover:scale-110 focus-ring";
 
 /**
  * A rail item with a handwritten label that slides out to its left on hover or keyboard focus. The label follows its

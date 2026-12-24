@@ -16,6 +16,6 @@ The chalkboard and paper pages share one grain tile at different CSS scales. Its
 | `canvas-spine.webp`, `wood-spine.webp` | 64×512 and 16×256 crops of the two above for the book spine, which only ever shows a sliver | as above | CC0 1.0 | 6508, 814 | `soft-light` / `normal` |
 | `chalk-grain.webp` | 256² seamless white RGBA chalk coverage (mean alpha ≈ 175) | Procedural (seed 10) | CC0 1.0 | 24674 | `mask-image` |
 | `coffee-ring-2.webp` | 384² RGBA coffee-cup ring stain (#7a4a1e, alpha ≤ 150) | Procedural (seed 30) | CC0 1.0 | 7478 | `normal` |
-| `torn-card-{1,2,3}.svg` | 240² torn cardboard card drawn as a cel: cast shadow, ink line, pale torn core, face | Procedural (seeds 71–73) | CC0 1.0 | 3370–3391 each | `border-image` (slice 24, `stretch`) |
+| `torn-{soft,card,plain}-{1,2,3}.svg` | 240² torn cardboard card for soft, bold and no ink: shadow, ink line, pale torn core, face | Procedural (seeds 71–73) | CC0 1.0 | 2532–3391 each | `border-image` (slice 24, `stretch`) |
 
 Regenerate the files from `portfolio/` with `python scripts/build-textures.py [--cache DIR] [--only NAMES]`. You can also set `TEXTURE_CACHE` to choose where downloaded sources are stored. The script needs numpy and Pillow with WebP support. The faint RGBA overlays use lossy alpha and the soft chalk smudge is stored at half size; both stay within 3/255 of the full-quality draw once composited. The grain and colour maps are already at WebP's floor for their quality, so AVIF or a lower quality would only add error.

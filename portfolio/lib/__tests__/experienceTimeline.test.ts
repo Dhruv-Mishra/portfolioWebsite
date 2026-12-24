@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ExperienceTimeline from '@/components/ExperienceTimeline';
 import AboutVoiceLink from '@/components/about/AboutVoiceLink';
 import { experienceTimelineEntries } from '@/lib/experienceTimeline';
+import { stripMarks } from '@/lib/markedText';
 
 vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
 
@@ -18,17 +19,22 @@ describe('experience timeline content', () => {
     expect(new Set(experienceTimelineEntries.map(({ id }) => id)).size).toBe(6);
   });
 
-  it.each(experienceTimelineEntries)('keeps a concise impact and full detail for $title', (entry) => {
-    expect(entry.impact.length).toBeLessThanOrEqual(90);
+  it.each(experienceTimelineEntries)('keeps one short line on the front and titled stories on the back for $title', (entry) => {
+    expect(stripMarks(entry.impact).length).toBeLessThanOrEqual(90);
     expect(entry.location).not.toBe('');
-    expect(entry.highlights.length).toBeGreaterThan(0);
+    expect(entry.stories.length).toBeGreaterThan(0);
+    for (const { title, text } of entry.stories) {
+      expect(title.length).toBeLessThanOrEqual(36);
+      expect(stripMarks(text)).not.toMatch(/\*\*|==|~~/);
+      expect(stripMarks(text).length).toBeLessThanOrEqual(260);
+    }
     expect(entry.tools.length).toBeGreaterThan(0);
   });
 
   it('retains the complete Microsoft achievements and skill set', () => {
     const microsoft = experienceTimelineEntries[0];
-    expect(microsoft.highlights).toHaveLength(5);
-    expect(microsoft.highlights.join(' ')).toContain('99.99%');
+    expect(microsoft.stories).toHaveLength(5);
+    expect(microsoft.stories.map(({ text }) => text).join(' ')).toContain('99.99%');
     expect(microsoft.tools).toContain('Jetpack Compose');
   });
 
@@ -81,8 +87,9 @@ describe('experience timeline photos', () => {
     await act(async () => openers()[0].props.onClick());
     const heading = root.find((node) => node.props.id === dialog().props['aria-labelledby']);
     expect(heading.children).toEqual([entry.title]);
-    const items = dialog().findAll((node) => node.type === 'li').map((node) => node.children.join(''));
-    expect(items).toEqual([...entry.highlights, ...entry.tools]);
+    expect(dialog().findAll((node) => node.type === 'h3').map((node) => node.children.join(''))).toEqual(entry.stories.map(({ title }) => title));
+    const written = JSON.stringify(renderer!.toJSON());
+    for (const tool of entry.tools) expect(written).toContain(tool);
     expect(feedback.tap).toHaveBeenCalledOnce();
   });
 

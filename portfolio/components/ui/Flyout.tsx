@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
-import { boxOf, fly, rotationOf, type Flight } from '@/lib/flight';
+import { boxOf, flip, fly, rotationOf, type Flight, type FlightOptions } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
 import { moveFocus } from '@/lib/quietFocus';
 import { soundManager } from '@/lib/soundManager';
@@ -18,11 +18,11 @@ const noteIn = (slot: HTMLElement | undefined) => slot?.querySelector<HTMLElemen
 
 /**
  * Opens a note from a wall (the pin board, the photo line) into a reading sheet in the top layer. Its pin, tape or
- * peg lets go, the note flies to the middle of the screen, and closing flies it home and fastens it again. Each slot
- * holds a `[data-flyout-note]`, a `[data-flyout-open]` control and any `[data-fastener]`. Reduced
+ * peg lets go, the note flies to the middle of the screen, and closing flies it home and fastens it again. With
+ * `turnsOver` it flips on the way, and the sheet is its back. Each slot holds a `[data-flyout-note]`, a `[data-flyout-open]` control and any `[data-fastener]`. Reduced
  * motion fades instead.
  */
-export function useFlyout() {
+export function useFlyout({ turnsOver = false } = {}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const phaseRef = useRef<Phase>('idle');
   const flightRef = useRef<Flight | null>(null);
@@ -35,6 +35,7 @@ export function useFlyout() {
   // A note closes the way it opened, even if the preference changes while it is out.
   const [mode, setMode] = useState(preferred);
   const { closePanel, openPanel, tap } = useAppHaptics();
+  const travel = useCallback((options: FlightOptions) => (turnsOver ? flip(options) : fly(options)), [turnsOver]);
 
   const slotRef = useCallback((id: string) => (node: HTMLElement | null) => {
     if (node) slots.current.set(id, node);
@@ -60,21 +61,23 @@ export function useFlyout() {
     // The dialog focused its first control; keep that quiet for a tap or a click.
     if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) moveFocus(document.activeElement);
     dialog.dataset.state = 'open';
-    soundManager.play('modal-open');
     openPanel();
     phaseRef.current = 'open';
-    if (mode === 'fade') return;
-    const fastener = shownFastener(slots.current.get(openId));
-    if (fastener) soundManager.play('fastener-off');
-    const delay = release(fastener, note);
-    const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, delay, onLaunch: () => { note.dataset.away = ''; } });
+    const cue = turnsOver ? 'card-flip' : 'modal-open';
+    if (mode === 'fade') {
+      soundManager.play(cue);
+      return;
+    }
+    const delay = release(shownFastener(slots.current.get(openId)), note);
+    soundManager.play(cue, delay);
+    const flight = travel({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, delay, onLaunch: () => { note.dataset.away = ''; } });
     flightRef.current = flight;
     void flight.finished.then(() => {
       if (flightRef.current !== flight) return;
       flight.cleanup();
       flightRef.current = null;
     });
-  }, [openId, mode, openPanel]);
+  }, [openId, mode, openPanel, travel, turnsOver]);
 
   const close = useCallback(async () => {
     const dialog = dialogRef.current;
@@ -87,13 +90,13 @@ export function useFlyout() {
     flightRef.current?.cleanup();
     flightRef.current = null;
     dialog.dataset.state = 'closing';
-    soundManager.play('modal-close');
+    soundManager.play(turnsOver ? 'card-flip' : 'modal-close');
     closePanel();
     if (mode === 'fade') {
       if (!reducedMotion) await wait(160);
       dialog.close();
     } else {
-      const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, back: true });
+      const flight = travel({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, back: true });
       await flight.finished;
       dialog.close();
       flight.cleanup();
@@ -105,10 +108,9 @@ export function useFlyout() {
     const fastener = shownFastener(slot);
     if (fastener?.dataset.off !== undefined) {
       await secure(fastener, note);
-      soundManager.play('fastener-on');
       tap();
     }
-  }, [openId, mode, reducedMotion, closePanel, tap]);
+  }, [openId, mode, reducedMotion, closePanel, tap, travel, turnsOver]);
 
   // A forced close (a second Escape, a same-page link, navigation) skips the flight; put the wall back as it was.
   const onClose = useCallback(() => {

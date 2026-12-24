@@ -209,9 +209,6 @@ function ShortcutsContent({
                 Keyboard shortcuts
               </h2>
               <WavyUnderline className="max-w-[260px] mx-auto" />
-              <p className="font-hand text-sm text-[var(--c-ink-muted)] mt-1 mb-3">
-                for the keyboard crowd
-              </p>
             </div>
 
             {SECTION_ORDER.map((group) => (

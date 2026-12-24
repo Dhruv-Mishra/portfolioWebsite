@@ -1,32 +1,47 @@
-/* The home title. Each line has a face and a shade; the ink and the block behind the letters are shared. */
+/* The home title. Paper: marker colour a little off its pen outline, with a few darker strokes. Board: the letters are
+   outlined in chalk and hatched in, and the board shows between the strokes. */
 .hero-title {
-  /* "Dhruv?" is about 5.4 sizes wide; it sets how big the title can be. */
-  --size: clamp(2.75rem, 15.6vw, 6rem);
+  /* "Dhruv?" is about 5.1 sizes wide; it sets how big the title can be. */
+  --size: clamp(2.75rem, 16.4vw, 6.25rem);
+  --ground: #fffdf6;
+  --outline: #2d2a2e;
   display: grid;
   justify-items: center;
   rotate: -3deg;
 }
-.hero-line { display: flex; }
-.hero-line[data-line="0"] { --face: #ff8a6b; --shade: #d9553f; font-size: calc(var(--size) * .92); translate: -22% 0; }
-.hero-line[data-line="1"] { --face: #7cb8ff; --shade: #3f7fd6; font-size: calc(var(--size) * .7); margin-top: -.42em; translate: 60% 0; }
-.hero-line[data-line="2"] { --face: #ffd25e; --shade: #eb9d2b; font-size: var(--size); margin-top: -.12em; }
-.dark .hero-line[data-line="0"] { --face: #f6bccb; --shade: #cf7f9b; }
-.dark .hero-line[data-line="1"] { --face: #b3daf3; --shade: #6fa9d2; }
-.dark .hero-line[data-line="2"] { --face: #fbf3c0; --shade: #d9bd62; }
+.hero-row, .hero-line { display: flex; }
+.hero-line[data-line="0"] { --colour: #ff9c80; --stroke: #d9553f; font-size: calc(var(--size) * .92); }
+/* Small, a step down, and tucked onto the "o". */
+.hero-line[data-line="1"] { --colour: #92c4ff; --stroke: #3f7fd6; align-self: flex-end; z-index: 1; margin: 0 0 -.2em -.36em; font-size: calc(var(--size) * .54); }
+.hero-line[data-line="2"] { --colour: #ffd76e; --stroke: #dd8f1e; margin-top: -.19em; font-size: var(--size); }
+.dark .hero-title { --ground: var(--c-paper); }
+.dark .hero-line[data-line="0"] { --colour: #f6bccb; }
+.dark .hero-line[data-line="1"] { --colour: #b3daf3; }
+.dark .hero-line[data-line="2"] { --colour: #fbf0b0; }
 
-/* Letters overlap by the padding their ink needs, so the word stays tightly set. */
+/* Letters overlap by the padding their line needs, so the word stays tightly set. */
 .hero-letter {
   width: calc(var(--w) * 1em);
-  margin-inline: calc(var(--pad) * -1.08em);
+  margin-inline: calc((var(--pad) * -1.08 - var(--kern)) * 1em) calc(var(--pad) * -1.08em);
   translate: 0 var(--sit);
   rotate: var(--tilt);
   transform-origin: 50% 88%;
 }
 .hero-letter svg { display: block; width: 100%; height: auto; overflow: visible; }
-.hero-block { fill: var(--cel-line); stroke: var(--cel-line); stroke-width: 9; }
-.hero-ink { fill: none; stroke: var(--cel-line); stroke-width: 9; }
-.hero-shade { fill: var(--shade); }
-.hero-face { fill: var(--face); }
+.hero-cast { fill: rgb(45 42 46 / .13); }
+.hero-ground { fill: var(--ground); }
+.hero-colour { fill: var(--colour); }
+.hero-hatch { fill: none; stroke: var(--stroke); stroke-width: 2.6; stroke-opacity: .5; }
+.hero-outline { fill: none; stroke: var(--outline); stroke-width: 4.5; }
+.hero-second-pass { stroke-width: 1.4; stroke-opacity: .75; }
+[data-ink="bold"] .hero-outline:not(.hero-second-pass) { stroke-width: 7; }
+
+.dark .hero-cast { fill: none; stroke: var(--colour); stroke-width: 3; stroke-opacity: .35; }
+.dark .hero-ground { stroke: var(--ground); stroke-width: 6; }
+.dark .hero-colour { fill-opacity: .42; }
+.dark .hero-hatch { stroke: var(--colour); stroke-width: 4.5; stroke-opacity: .72; }
+.dark .hero-outline { stroke: color-mix(in srgb, var(--colour) 45%, #fff); }
+.dark .hero-second-pass { stroke: #fff; stroke-width: 2; stroke-opacity: .35; }
 
 /* Dropped from above the page: it falls, lands flat, springs back up and settles. */
 @keyframes hero-drop {
@@ -49,6 +64,4 @@ html:not([data-reduced-motion]) .hero-letter { animation: hero-drop 820ms calc(v
 html[data-met-hero]:not([data-reduced-motion]) .hero-letter { animation: hero-hop 420ms calc(var(--i) * 28ms + 160ms) backwards; }
 @media (min-width: 1024px) {
   .hero-title { --size: clamp(4rem, 6.1vw, 5.5rem); justify-items: start; }
-  .hero-line[data-line="0"] { translate: 0 0; }
-  .hero-line[data-line="1"] { translate: 128% 0; margin-top: -.62em; }
 }

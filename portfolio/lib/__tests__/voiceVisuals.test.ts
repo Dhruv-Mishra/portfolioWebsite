@@ -1,9 +1,9 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VOICE_ORB_TOKENS } from '@/lib/designTokens';
+import { VOICE_DOODLE_TOKENS } from '@/lib/designTokens';
 import type { VoiceAgentPhase } from '@/lib/voiceAgentProtocol';
-import VoiceOrb from '@/components/voice/VoiceOrb';
+import VoiceDoodle from '@/components/voice/VoiceDoodle';
 import VoiceStage from '@/components/voice/VoiceStage';
 
 const state = vi.hoisted(() => ({
@@ -42,7 +42,11 @@ vi.mock('@/lib/voiceSessionRuntime', () => ({
 class ElementMock {
   constructor(readonly insideStage = true) {}
   focus = vi.fn();
-  style = { transform: '', opacity: '' };
+  style: Record<string, unknown> & { transform: string; opacity: string } = Object.assign(Object.create({
+    setProperty(this: Record<string, unknown>, name: string, value: string) { this[name] = value; },
+    removeProperty(this: Record<string, unknown>, name: string) { delete this[name]; },
+  }), { transform: '', opacity: '' });
+  dataset: Record<string, string> = {};
   animations = [{ updatePlaybackRate: vi.fn() }];
   getAnimations = () => this.animations;
   getBoundingClientRect = () => ({ x: 100, y: 100, width: 64, height: 64 });
@@ -70,6 +74,7 @@ const update = (element: React.ReactElement) => act(() => tree.update(element));
 /** Elements handed to refs, in the order they were attached. */
 const refs = (match: (props: Record<string, unknown>) => boolean) => mocks.filter(({ props }) => match(props)).map(({ node }) => node);
 const refByClass = (name: string) => refs(props => String(props.className).split(' ').includes(name)).at(-1)!;
+const mouthOpening = () => Number(/^scaleY\((.+)\)$/.exec(refByClass('doodle-talk').style.transform)?.[1] ?? 0);
 const hangupRefs = () => refs(props => props['aria-label'] === 'Hang up voice call');
 const runFrame = () => {
   now += 16;
@@ -82,7 +87,7 @@ const pressEscape = () => {
   keys.get('keydown')?.({ key: 'Escape', defaultPrevented: false, preventDefault } as unknown as KeyboardEvent);
   return preventDefault;
 };
-const orb = (phase: VoiceAgentPhase, reducedMotion = false) => React.createElement(VoiceOrb, { phase, reducedMotion });
+const portrait = (phase: VoiceAgentPhase, reducedMotion = false) => React.createElement(VoiceDoodle, { phase, reducedMotion });
 const stage = () => React.createElement(VoiceStage);
 const live = { hud: 'live', introComplete: true } as const;
 
@@ -117,61 +122,100 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('VoiceOrb', () => {
+describe('VoiceDoodle', () => {
   it.each(['idle', 'connecting', 'listening', 'thinking', 'speaking', 'acting', 'exiting', 'error'] as VoiceAgentPhase[])(
     'does no per-frame work while the agent is silent (%s)',
     phase => {
-      mount(orb(phase));
+      mount(portrait(phase));
       expect(frames.size).toBe(0);
-      expect(tree.root.findAllByType('svg')).toHaveLength(3);
-      expect(tree.root.findAllByType('img')).toHaveLength(0);
+      expect(refByClass('doodle-talk').style.transform).toBe('');
     },
   );
 
-  it('swells with agent audio on transform and opacity, survives a phase change, and settles to rest', () => {
+  it('opens the mouth with the voice, survives a phase change, and closes it again', () => {
     state.level = 1;
-    mount(orb('speaking'));
-    const level = refByClass('orb-level');
-    const flare = refByClass('orb-flare');
+    mount(portrait('speaking'));
     runFrame();
-    const swell = level.style.transform;
-    expect(swell).toMatch(/^scale\(1\.0\d+\)$/);
-    expect(Number(flare.style.opacity)).toBeGreaterThan(0);
-    expect(Number(flare.style.opacity)).toBeLessThanOrEqual(VOICE_ORB_TOKENS.flareOpacity);
+    const first = mouthOpening();
+    expect(first).toBeGreaterThan(VOICE_DOODLE_TOKENS.mouthRest);
+    expect(refByClass('doodle-mouths').style.opacity).toBe('0');
+    for (let i = 0; i < 30; i++) runFrame();
+    expect(mouthOpening()).toBe(1);
 
-    update(orb('listening'));
-    expect(level.style.transform).toBe(swell);
+    update(portrait('listening'));
+    expect(mouthOpening()).toBe(1);
     expect(frames.size).toBe(1);
 
     state.listeners.forEach(listener => listener(0));
     for (let i = 0; i < 200 && frames.size; i++) runFrame();
     expect(frames.size).toBe(0);
-    expect(level.style.transform).toBe('');
-    expect(flare.style.opacity).toBe('');
+    expect(refByClass('doodle-talk').style).toMatchObject({ transform: '', opacity: '' });
+    expect(refByClass('doodle-mouths').style.opacity).toBe('');
 
     state.listeners.forEach(listener => listener(0.5));
     expect(frames.size).toBe(1);
     runFrame();
   });
 
-  it('stays static under reduced motion, including when it is enabled mid-speech', () => {
+  it('stays still under reduced motion, including when it is enabled mid-speech', () => {
     state.level = 1;
-    mount(orb('speaking'));
+    mount(portrait('speaking'));
     runFrame();
-    update(orb('speaking', true));
+    update(portrait('speaking', true));
     expect(frames.size).toBe(0);
     expect(state.listeners.size).toBe(0);
-    expect(refByClass('orb-level').style.transform).toBe('');
+    expect(refByClass('doodle-talk').style.transform).toBe('');
+  });
+});
+
+describe('VoiceDoodle between lines', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Plays `seconds` of a call and returns everything he did. */
+  const watch = (seconds: number) => {
+    const figure = refByClass('voice-doodle');
+    const seen = new Set<string>();
+    for (let i = 0; i < seconds * 20; i++) {
+      now += 50;
+      vi.advanceTimersByTime(50);
+      if ('blink' in figure.dataset) seen.add('blink');
+      if (figure.dataset.bit) seen.add(figure.dataset.bit);
+    }
+    return seen;
+  };
+
+  it('blinks, looks around and keeps himself busy while he listens, without per-frame work', () => {
+    mount(portrait('listening'));
+    const early = watch(5);
+    expect(early).toContain('blink');
+    expect(early).not.toContain('sip');
+    expect([...watch(240)]).toEqual(expect.arrayContaining(['blink', 'look', 'brow', 'nod', 'sip', 'hum']));
+    expect(frames.size).toBe(0);
   });
 
-  it('changes ring speed through playbackRate so the rings never restart', () => {
-    mount(orb('listening'));
-    const [rings] = refByClass('orb-rings').animations;
-    expect(rings!.updatePlaybackRate).toHaveBeenLastCalledWith(1);
-    update(orb('thinking'));
-    expect(rings!.updatePlaybackRate).toHaveBeenLastCalledWith(VOICE_ORB_TOKENS.ringRate.thinking);
-    update(orb('acting'));
-    expect(rings!.updatePlaybackRate).toHaveBeenLastCalledWith(VOICE_ORB_TOKENS.ringRate.acting);
+  it('looks toward the pointer once it has moved', () => {
+    mount(portrait('listening'));
+    expect(watch(120)).not.toContain('page');
+    keys.get('pointermove')?.({ clientX: -900, clientY: 130 } as unknown as KeyboardEvent);
+    const figure = refByClass('voice-doodle');
+    for (let i = 0; i < 6000 && figure.dataset.bit !== 'page'; i++) vi.advanceTimersByTime(50);
+    expect(Number(figure.style['--look-x'])).toBeCloseTo(-1, 1);
+  });
+
+  it('drops what he was doing when the phase changes', () => {
+    mount(portrait('listening'));
+    const figure = refByClass('voice-doodle');
+    for (let i = 0; i < 400 && figure.dataset.bit !== 'look'; i++) vi.advanceTimersByTime(50);
+    update(portrait('acting'));
+    expect(figure.dataset).toEqual({});
+    expect(figure.style).not.toHaveProperty('--look-x');
+    expect([...watch(60)]).toEqual(['blink']);
+  });
+
+  it('holds still under reduced motion', () => {
+    mount(portrait('listening', true));
+    expect(watch(60).size).toBe(0);
   });
 });
 
@@ -180,7 +224,7 @@ describe('VoiceStage', () => {
     mount(stage());
     const root = tree.root.find(node => node.props['data-voice-stage'] === true);
     expect(root.props.role).toBe('dialog');
-    expect(tree.root.findByType(VoiceOrb).props.size).toBeUndefined();
+    expect(tree.root.findByType(VoiceDoodle).props.size).toBeUndefined();
     const [chromeHangup] = hangupRefs();
     expect(chromeHangup!.focus).toHaveBeenCalled();
     expect(pressEscape()).toHaveBeenCalled();
@@ -195,9 +239,9 @@ describe('VoiceStage', () => {
     mount(stage());
     state.snapshot = { ...state.snapshot, ...live };
     update(stage());
-    const orbs = tree.root.findAllByType(VoiceOrb);
-    expect(orbs.map(node => node.props.size)).toEqual(['dock']);
-    expect(refByClass('voice-dock-orb').animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    const portraits = tree.root.findAllByType(VoiceDoodle);
+    expect(portraits.map(node => node.props.size)).toEqual(['dock']);
+    expect(refByClass('voice-dock-portrait').animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
     const chrome = tree.root.find(node => typeof node.props.className === 'string' && node.props.className.startsWith('voice-stage-chrome'));
     expect(chrome.props.inert).toBe(true);
     expect(priorFocus.focus).toHaveBeenCalled();
@@ -221,9 +265,9 @@ describe('VoiceStage', () => {
     update(stage());
     const root = tree.root.find(node => node.props['data-voice-stage'] === true);
     expect(root.props.role).toBe(introComplete ? 'complementary' : 'dialog');
-    expect(tree.root.findByType(VoiceOrb).props.size).toBe(introComplete ? 'dock' : undefined);
+    expect(tree.root.findByType(VoiceDoodle).props.size).toBe(introComplete ? 'dock' : undefined);
     const farewells = tree.root.findAll(node => node.type === 'p' && node.children.includes('Catch you later.'));
-    expect(farewells.some(node => node.parent?.props.className.includes('voice-dock-transcript'))).toBe(introComplete);
+    expect(farewells.some(node => node.parent?.parent?.props.className?.includes('voice-dock-transcript') ?? false)).toBe(introComplete);
   });
 
   it('keeps retry and enable-mic controls usable', () => {

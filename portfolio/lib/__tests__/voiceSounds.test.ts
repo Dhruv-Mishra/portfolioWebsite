@@ -176,29 +176,31 @@ describe('voiceSounds', () => {
   });
 
   it.each([
-    ['connect', 'playVoiceConnect', T.chime.connect],
+    ['ring', 'playVoiceConnect', T.chime.connect],
+    ['pickup', 'playVoicePickup', T.chime.pickup],
     ['hangup', 'playVoiceHangup', T.chime.hangup],
-  ] as const)('plays the %s chime as notes that rise from silence and stop only once inaudible', (_cue, play, notes) => {
+  ] as const)('plays the %s cue as notes that rise from silence and stop only once inaudible', (_cue, play, { notes, peak }) => {
+    const score = notes as readonly (readonly [number, number])[];
     sounds[play]();
     const ctx = contexts[0]!;
     const fundamentals = ctx.oscillators()
-      .filter(osc => notes.some(hz => osc.frequency.value === hz))
+      .filter(osc => score.some(([hz]) => osc.frequency.value === hz))
       .sort((a, b) => a.startAt! - b.startAt!)
       .map(osc => osc.frequency.value);
-    expect(fundamentals).toEqual([...notes]);
+    expect(fundamentals).toEqual(score.map(([hz]) => hz));
     for (const osc of ctx.oscillators()) {
       const envelope = envelopeOf(osc).gain;
       expect(osc.startAt).toBeGreaterThan(ctx.currentTime);
       expect(envelope.at(osc.startAt!)).toBe(0);
-      expect(envelope.at(osc.startAt! + T.chime.attackSec)).toBeLessThanOrEqual(T.chime.peak);
-      expect(envelope.at(osc.stopAt!)).toBeLessThan(T.chime.peak * 1e-3);
+      expect(envelope.at(osc.startAt! + T.chime.attackSec)).toBeLessThanOrEqual(peak);
+      expect(envelope.at(osc.stopAt!)).toBeLessThan(peak * 1e-3);
     }
   });
 
   it('disconnects each cue once its last voice ends', () => {
     sounds.playVoiceConnect();
-    // Flush deferred idle room-convolver warmup before asserting the convolver bus.
-    vi.advanceTimersByTime(10);
+    // The room is built a moment after the first cue.
+    vi.advanceTimersByTime(1500);
     sounds.playVoiceAction();
     const ctx = contexts[0]!;
     expect(ctx.nodes.some(node => node.kind === 'convolver' && node.outputs.has(ctx.destination))).toBe(true);

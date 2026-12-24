@@ -2,9 +2,10 @@
  * What holds a note up: a push pin, a strip of tape or a binder clip, marked `data-fastener="pin|tape|clip"`.
  * `release` lets go before the note flies off; `secure` takes hold again once it is back. Both are drawn like cartoon
  * props: a small wind-up, a fast stretched move, then a squash and a settle. Only transforms and opacity animate, so
- * every motion stays on the compositor.
+ * every motion stays on the compositor. Each has its own sound, timed to these keyframes in lib/soundManager.ts.
  */
 import { MOTION } from '@/lib/designTokens';
+import { soundManager } from '@/lib/soundManager';
 
 type Kind = 'pin' | 'tape' | 'clip';
 interface Frames { off: Keyframe[]; on: Keyframe[] }
@@ -158,6 +159,7 @@ export function release(fastener: HTMLElement | null, note?: HTMLElement | null)
   const motion = motionOf(fastener);
   if (!fastener || !motion || fastener.dataset.off !== undefined) return 0;
   fastener.dataset.off = '';
+  soundManager.play(`${fastener.dataset.fastener as Kind}-off`);
   for (const animation of play(fastener, motion, 'off')) {
     // The aside pose is then held as plain style, so nothing rests on a filling animation.
     void animation.finished.then(() => {
@@ -177,6 +179,7 @@ export function secure(fastener: HTMLElement | null, note?: HTMLElement | null):
   const motion = motionOf(fastener);
   if (!fastener || !motion || fastener.dataset.off === undefined) return Promise.resolve();
   delete fastener.dataset.off;
+  soundManager.play(`${fastener.dataset.fastener as Kind}-on`);
   play(fastener, motion, 'on');
   const delay = motion.onMs * motion.hit;
   if (note) {

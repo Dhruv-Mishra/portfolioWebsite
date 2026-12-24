@@ -7,6 +7,7 @@ const voiceSounds = vi.hoisted(() => ({
   playVoiceAction: vi.fn(),
   playVoiceConnect: vi.fn(),
   playVoiceHangup: vi.fn(),
+  playVoicePickup: vi.fn(),
   startVoiceAmbient: vi.fn(),
   stopVoiceSounds: vi.fn(),
 }));

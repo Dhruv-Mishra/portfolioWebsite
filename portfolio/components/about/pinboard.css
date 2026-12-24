@@ -4,10 +4,10 @@
 .pinboard {
   position: relative;
   padding: .625rem;
-  border: 3px solid var(--cel-line);
+  border: calc(var(--cel-w) * 1.5) solid var(--cel-line);
   border-radius: .75rem;
   background: var(--tex-wood) 0 0 / 420px auto, #7c5130;
-  box-shadow: 7px 9px 0 var(--cel-cast);
+  box-shadow: calc(7px * var(--cel-reach)) calc(9px * var(--cel-reach)) 0 var(--cel-cast), var(--cel-drop);
 }
 
 .pinboard-surface {
@@ -16,7 +16,7 @@
   padding: 2.5rem .875rem 2.25rem;
   border-radius: 3px;
   background: var(--tex-cork) 0 0 / 360px, #b98b5c;
-  border: 3px solid var(--cel-line);
+  border: calc(var(--cel-w) * 1.5) solid var(--cel-line);
   box-shadow: inset 6px 7px 0 rgb(40 20 0 / .3);
 }
 html[data-lite] .pinboard { background: #7c5130; }
@@ -156,7 +156,7 @@ html:not(.dark) :is([data-paper="index"], [data-paper="blue"], [data-paper="pink
 @media (hover: hover) and (pointer: fine) {
   .board-slot:hover .board-note:not([data-away]) {
     translate: 0 -3px;
-    box-shadow: 0 0 0 2px var(--cel-line), 9px 11px 0 2px var(--cel-cast);
+    box-shadow: 0 0 0 var(--cel-w) var(--cel-line), calc(9px * var(--cel-reach)) calc(11px * var(--cel-reach)) 0 var(--cel-w) var(--cel-cast), var(--cel-drop);
   }
 }
 

@@ -580,7 +580,7 @@ html:not([data-reduced-motion]):not([data-disco="on"]) .chat-chip[data-enter] { 
   rotate: -.35deg;
   outline: 2px solid transparent;
   outline-offset: 4px;
-  box-shadow: 0 0 0 2px var(--cel-line), 2px 5px 0 1px var(--material-tint), 2px 5px 0 3px var(--cel-line), 7px 11px 0 3px var(--cel-cast);
+  box-shadow: 0 0 0 var(--cel-w) var(--cel-line), 2px 5px 0 1px var(--material-tint), 2px 5px 0 3px var(--cel-line), calc(7px * var(--cel-reach)) calc(11px * var(--cel-reach)) 0 calc(var(--cel-w) * 1.5) var(--cel-cast), var(--cel-drop);
   transition: outline-color var(--dur-quick);
 }
 .chat-dock > .chat-pad:has(textarea:focus-visible) { outline-color: var(--board-focus); }
@@ -646,7 +646,6 @@ html.dark .chat-pad .dark\:text-red-400 { color: color-mix(in srgb, var(--color-
   width: min(92vw, 26rem);
   margin-top: 20vh;
   padding: 1.5rem 1.25rem 1.25rem;
-  box-shadow: 0 30px 50px -20px rgb(0 0 0 / .55), 0 3px 8px rgb(0 0 0 / .18);
   rotate: -.5deg;
 }
 .chat-btn {

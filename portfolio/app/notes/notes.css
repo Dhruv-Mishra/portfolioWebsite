@@ -161,7 +161,7 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 
 @media (hover: hover) and (pointer: fine) {
   .notes-card:hover {
-    box-shadow: 0 0 0 2px var(--cel-line), 8px 10px 0 2px var(--cel-cast);
+    box-shadow: 0 0 0 var(--cel-w) var(--cel-line), calc(8px * var(--cel-reach)) calc(10px * var(--cel-reach)) 0 var(--cel-w) var(--cel-cast), var(--cel-drop);
   }
 }
 

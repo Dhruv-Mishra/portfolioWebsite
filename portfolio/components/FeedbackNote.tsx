@@ -11,8 +11,9 @@ import { cn } from '@/lib/utils';
 import { rateLimiter, RATE_LIMITS } from '@/lib/rateLimit';
 import { Modal } from '@/components/ui/Modal';
 import { TapeStrip } from '@/components/ui/TapeStrip';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
-import { TIMING_TOKENS, LAYOUT_TOKENS, FEEDBACK_COLORS, SHADOW_TOKENS, GRADIENT_TOKENS } from '@/lib/designTokens';
+import { TIMING_TOKENS, LAYOUT_TOKENS, FEEDBACK_COLORS, SHADOW_TOKENS } from '@/lib/designTokens';
 import {
   SUBMIT_FEEDBACK_EVENT,
   attachSiteActionResult,
@@ -298,12 +299,11 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
       className={cn(
         "md:w-[var(--c-feedback-w)] max-w-[var(--c-feedback-w)]",
         "my-[var(--c-modal-top)] md:my-[var(--c-modal-top-md)]",
-        "bg-[var(--note-user)] shadow-xl",
-        "font-hand",
+        "torn-sheet font-hand [--torn-tint:var(--note-user)]",
       )}
       ariaLabelledBy="feedback-heading"
     >
-            {/* Tape strip */}
+            <TornPaper />
             <TapeStrip size="md" />
 
             {/* Close button */}
@@ -485,13 +485,6 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
               )}
             </div>
 
-            {/* Folded corner */}
-            <div
-              className="absolute bottom-0 right-0 w-[20px] h-[20px] pointer-events-none"
-              style={{
-                background: GRADIENT_TOKENS.foldCorner,
-              }}
-            />
     </Modal>
   );
 }

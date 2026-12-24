@@ -434,9 +434,9 @@ export default function Terminal() {
             className="w-full max-w-[var(--c-terminal-max-w)] mx-auto relative group perspective-[1000px]"
             data-disco-motion="wiggle"
         >
-            {/* Hard cast shadow */}
+            {/* Cast shadow */}
             <div
-                className="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-2 bg-[var(--cel-cast)] md:translate-x-2 md:translate-y-2.5"
+                className="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-2 bg-[var(--cel-cast)] [box-shadow:var(--cel-drop)] md:translate-x-2 md:translate-y-2.5"
                 style={shadowStyle}
             />
 

@@ -18,6 +18,7 @@ import { loadFacts } from '@/lib/factLoader';
 import type { Fact, FactCategory } from '@/lib/factTypes';
 import { experienceTimelineEntries } from '@/lib/experienceTimeline';
 import { SITE, PERSONAL_LINKS, PROJECT_LINKS } from '@/lib/links';
+import { stripMarks } from '@/lib/markedText';
 
 const FACTS_DIR = path.resolve(process.cwd(), 'content', 'facts');
 
@@ -47,11 +48,11 @@ function buildExperienceTimelineMarkdown(): string {
       `- Category: ${entry.category}`,
       `- Dates: ${entry.dateLabel}`,
       `- Location: ${entry.location}`,
-      `- Impact: ${entry.impact}`,
+      `- In short: ${stripMarks(entry.impact)}`,
       `- Tools: ${entry.tools.join(', ')}`,
       ``,
       `Highlights:`,
-      ...entry.highlights.map((highlight) => `- ${highlight}`),
+      ...entry.stories.map(({ title, text }) => `- ${title}: ${stripMarks(text)}`),
     ];
 
     return lines.join('\n');

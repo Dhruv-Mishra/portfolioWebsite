@@ -1,7 +1,8 @@
 /**
- * Container-transform flights between a small card on the page and the large sheet it opens into.
- * Only translate/scale/rotate and opacity animate, so the work stays on the compositor. A clone of the card's face
- * rides on the sheet and cross-fades with the sheet's own content, so the card appears to grow into the sheet.
+ * Flights between a small card on the page and the large sheet it opens into. Only transforms and opacity animate, so
+ * the work stays on the compositor, and a clone of the card's face stands in for it.
+ *   fly:  the clone rides the sheet and cross-fades with its content, so the card appears to grow into the sheet.
+ *   flip: the card turns over in the air and the sheet is what is written on its back.
  */
 
 export interface Box {
@@ -29,7 +30,7 @@ export function rotationOf(el: Element, depth = 1): number {
   return total;
 }
 
-export const FLIGHT = { outMs: 500, backMs: 440 };
+export const FLIGHT = { outMs: 500, backMs: 440, flipMs: 640, flipBackMs: 520 };
 
 const LAUNCH = 'cubic-bezier(0.3, 0, 0.6, 0.6)';
 const GLIDE = 'cubic-bezier(0.2, 0.7, 0.25, 1)';
@@ -116,20 +117,23 @@ function faceHost(face: HTMLElement, clone: HTMLElement): HTMLElement {
 /** Custom properties cards inherit from their list item that change how the face looks. */
 const FACE_VARS = ['--photo-tilt', '--tape-x', '--torn-card', '--tilt', '--accent'] as const;
 
-export interface FlightOptions {
+export interface FlipOptions {
   /** Laid out at its final, open position. */
   sheet: HTMLElement;
-  /** The card on the page; its clone rides the sheet. */
+  /** The card on the page; its clone makes the trip. */
   face: HTMLElement;
   from: Box;
-  /** Fade the contents as one layer instead of promoting every control. */
-  content: HTMLElement;
   /** Fly the open sheet back into `from`. */
   back?: boolean;
   /** Wait this long before leaving, while the card's fastener lets go in plain view. The sheet stays unseen until then. */
   delay?: number;
-  /** The sheet has taken the card's place: hide the card now. */
+  /** The clone has taken the card's place: hide the card now. */
   onLaunch?: () => void;
+}
+
+export interface FlightOptions extends FlipOptions {
+  /** Fade the contents as one layer instead of promoting every control. */
+  content: HTMLElement;
   /** The sheet's own resting rotation. */
   restRotate?: number;
 }
@@ -143,12 +147,43 @@ export interface Flight {
 /** The newest flight on each sheet; an older flight's cleanup must not end a newer one. */
 const latestFlight = new WeakMap<HTMLElement, object>();
 
-export function fly({ sheet, face, from, content, back = false, delay = 0, onLaunch, restRotate = 0 }: FlightOptions): Flight {
+/** Marks the sheet as flying. Call it before measuring: that switches off the sheet's own entrance, which would skew its resting box. */
+function board(sheet: HTMLElement): object {
   const token = {};
   latestFlight.set(sheet, token);
-  // Set before measuring: they switch off the sheet's own entrance animation, which would skew its resting box.
   sheet.dataset.flying = '';
   sheet.dataset.flown = '';
+  return token;
+}
+
+/** Keeps `held` unseen for `delay`, then launches. Hidden by opacity, not visibility: focus is already inside the sheet. */
+function track(sheet: HTMLElement, token: object, held: HTMLElement, host: HTMLElement, animations: Animation[], delay: number, onLaunch?: () => void): Flight {
+  let launch: ReturnType<typeof setTimeout> | undefined;
+  if (delay > 0) {
+    held.dataset.held = '';
+    launch = setTimeout(() => {
+      delete held.dataset.held;
+      onLaunch?.();
+    }, delay);
+  } else {
+    onLaunch?.();
+  }
+  return {
+    finished: Promise.all(animations.map((animation) => animation.finished)).then(() => undefined, () => undefined),
+    cleanup: () => {
+      clearTimeout(launch);
+      host.remove();
+      if (latestFlight.get(sheet) === token) {
+        delete sheet.dataset.flying;
+        delete sheet.dataset.held;
+      }
+      for (const animation of animations) animation.cancel();
+    },
+  };
+}
+
+export function fly({ sheet, face, from, content, back = false, delay = 0, onLaunch, restRotate = 0 }: FlightOptions): Flight {
+  const token = board(sheet);
   const to = boxOf(sheet, restRotate);
   const card: Pose = { x: from.x - to.x, y: from.y - to.y, sx: from.w / to.w, sy: from.h / to.h, rotate: from.rotate };
   const open: Pose = { x: 0, y: 0, sx: 1, sy: 1, rotate: restRotate };
@@ -169,28 +204,64 @@ export function fly({ sheet, face, from, content, back = false, delay = 0, onLau
       : [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }], timing),
   ];
 
-  // Hidden by opacity, not visibility: the dialog has already moved focus inside the sheet.
-  let launch: ReturnType<typeof setTimeout> | undefined;
-  if (delay > 0) {
-    sheet.dataset.held = '';
-    launch = setTimeout(() => {
-      delete sheet.dataset.held;
-      onLaunch?.();
-    }, delay);
-  } else {
-    onLaunch?.();
-  }
+  return track(sheet, token, sheet, host, animations, delay, onLaunch);
+}
 
-  return {
-    finished: Promise.all(animations.map((animation) => animation.finished)).then(() => undefined, () => undefined),
-    cleanup: () => {
-      clearTimeout(launch);
-      host.remove();
-      if (latestFlight.get(sheet) === token) {
-        delete sheet.dataset.flying;
-        delete sheet.dataset.held;
-      }
-      for (const animation of animations) animation.cancel();
-    },
-  };
+/** Where in the trip the card is edge-on, and how large both sides are there compared with the open sheet. */
+const EDGE = { out: .44, back: .5, scale: .82 };
+/** How much of the way to the wall is left at that moment. */
+const EDGE_TRAVEL = .28;
+
+export function flip({ sheet, face, from, back = false, delay = 0, onLaunch }: FlipOptions): Flight {
+  const token = board(sheet);
+  const to = boxOf(sheet);
+  const x = from.x - to.x;
+  const y = from.y - to.y;
+  // A wide photo turns head over heels and a tall one like a page, so both sides meet edge-on at the same length.
+  const wide = from.w > from.h;
+  const met = EDGE.scale * (wide ? to.w / from.w : to.h / from.h);
+  const pose = (left: number, turn: number, scale: number, tilt: number, lift = 0) =>
+    `perspective(1600px) translate(${x * left}px, ${y * left + lift}px) ${wide ? 'rotateX' : 'rotateY'}(${turn}deg) rotate(${tilt}deg) scale(${scale})`;
+
+  const clone = cloneFace(face, from, from);
+  clone.style.transformOrigin = '50% 50%';
+  const host = faceHost(face, clone);
+  // Centred on the open sheet, so both sides share one set of poses.
+  Object.assign(host.style, { position: 'fixed', left: `${to.x - from.w / 2}px`, top: `${to.y - from.h / 2}px` });
+  sheet.after(host);
+
+  const timing = { duration: back ? FLIGHT.flipBackMs : FLIGHT.flipMs, delay, fill: 'both' as const };
+  const animations = back
+    ? [
+      sheet.animate([
+        { transform: pose(0, 0, 1, 0), opacity: 1, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)' },
+        { transform: pose(EDGE_TRAVEL, 90, EDGE.scale, 0), opacity: 1, offset: EDGE.back },
+        { transform: pose(EDGE_TRAVEL, 90, EDGE.scale, 0), opacity: 0, offset: EDGE.back },
+        { transform: pose(EDGE_TRAVEL, 90, EDGE.scale, 0), opacity: 0 },
+      ], timing),
+      clone.animate([
+        { transform: pose(EDGE_TRAVEL, -90, met, 0), opacity: 0 },
+        { transform: pose(EDGE_TRAVEL, -90, met, 0), opacity: 0, offset: EDGE.back },
+        { transform: pose(EDGE_TRAVEL, -90, met, 0), opacity: 1, offset: EDGE.back, easing: GLIDE },
+        { transform: pose(1, 0, 1.06, from.rotate, -10), opacity: 1, offset: .86, easing: DROP },
+        { transform: pose(1, 0, 1, from.rotate), opacity: 1 },
+      ], timing),
+    ]
+    : [
+      clone.animate([
+        { transform: pose(1, 0, 1, from.rotate), opacity: 1, easing: GLIDE },
+        { transform: pose(.96, -10, 1.05, from.rotate, -10), opacity: 1, offset: .16, easing: 'cubic-bezier(0.5, 0, 0.8, 0.7)' },
+        { transform: pose(EDGE_TRAVEL, 90, met, 0), opacity: 1, offset: EDGE.out },
+        { transform: pose(EDGE_TRAVEL, 90, met, 0), opacity: 0, offset: EDGE.out },
+        { transform: pose(EDGE_TRAVEL, 90, met, 0), opacity: 0 },
+      ], timing),
+      sheet.animate([
+        { transform: pose(EDGE_TRAVEL, -90, EDGE.scale, 0), opacity: 0 },
+        { transform: pose(EDGE_TRAVEL, -90, EDGE.scale, 0), opacity: 0, offset: EDGE.out },
+        { transform: pose(EDGE_TRAVEL, -90, EDGE.scale, 0), opacity: 1, offset: EDGE.out, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)' },
+        { transform: pose(0, 7, 1.015, 0), opacity: 1, offset: .8, easing: 'ease-in-out' },
+        { transform: pose(0, 0, 1, 0), opacity: 1 },
+      ], timing),
+    ];
+  return track(sheet, token, host, host, animations, delay, onLaunch);
 }

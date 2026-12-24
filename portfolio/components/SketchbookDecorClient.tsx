@@ -29,7 +29,6 @@ interface Sprite {
     mobile?: true;
     /** Only where wide margins leave room (≥1280px). */
     wide?: true;
-    /** Drifts gently, like paper in a draught. */
     /** --t/--l/--r/--b/--w place it on desktop; --mt/--ml/--mr/--mb/--mw on phones; --rot tilts it. */
     place: SpriteStyle;
     art: ReactNode;
@@ -43,12 +42,12 @@ const SPRITES: readonly Sprite[] = [
         art: <svg viewBox="-2 -3 68 41" {...LINE}><path d="M14 34h36a10 10 0 0 0 1.5-19.9A14 14 0 0 0 24.6 9.6 11 11 0 0 0 7.2 19.4 7.5 7.5 0 0 0 14 34z" /></svg>,
     },
     {
-        id: 'pencil-line', theme: 'paper', tier: 'some',
+        id: 'pencil-line', theme: 'paper', tier: 'some', wide: true,
         place: { '--t': '33%', '--l': '2rem', '--w': '70px', '--rot': '-45deg', color: 'var(--d-amber)' },
         art: <svg viewBox="0 0 24 24" {...LINE}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>,
     },
     {
-        id: 'bug', theme: 'paper', tier: 'lots',
+        id: 'bug', theme: 'paper', tier: 'lots', wide: true,
         place: { '--b': '8rem', '--l': '4rem', '--w': '50px', '--rot': '12deg', color: 'var(--d-red)' },
         art: (
             <svg viewBox="0 0 24 24" {...LINE}>

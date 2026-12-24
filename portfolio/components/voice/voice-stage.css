@@ -1,13 +1,8 @@
-/* Voice call stage and orb. Only transform and opacity animate; html[data-reduced-motion] makes it static. */
-
-@property --orb-a { syntax: '<color>'; inherits: true; initial-value: rgb(99 102 241); }
-@property --orb-b { syntax: '<color>'; inherits: true; initial-value: rgb(139 92 246); }
-@property --orb-c { syntax: '<color>'; inherits: true; initial-value: rgb(56 189 248); }
+/* The call: a board pulled down over the page, AI Dhruv drawn on the phone, and the dock he moves to once connected.
+   Only transform and opacity animate; html[data-reduced-motion] makes it static. */
 
 [data-voice-stage] {
   --voice-tint: 420ms;
-  --voice-veil-ink: 0 0 0;
-  --voice-veil-wash: 99 102 241;
   --voice-dock-right: max(1.25rem, calc(env(safe-area-inset-right, 0px) + 1rem));
   --voice-dock-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 1rem));
 }
@@ -16,81 +11,23 @@
   [data-voice-stage] { --voice-dock-right: var(--c-dock-right); --voice-dock-bottom: var(--c-dock-bottom); }
 }
 
-/* ── Orb ── */
-.voice-orb {
-  --orb-a: rgb(99 102 241);
-  --orb-b: rgb(139 92 246);
-  --orb-c: rgb(56 189 248);
-  --orb-stroke: 2.5px;
-  pointer-events: none;
-  transition: --orb-a var(--voice-tint) var(--ease-standard), --orb-b var(--voice-tint) var(--ease-standard), --orb-c var(--voice-tint) var(--ease-standard);
-}
-.voice-orb[data-size="dock"] { --orb-stroke: 1.75px; }
-.voice-orb[data-phase="acting"] { --orb-a: rgb(16 185 129); --orb-b: rgb(45 212 191); }
-.voice-orb[data-phase="error"] { --orb-a: rgb(244 63 94); --orb-b: rgb(251 113 133); --orb-c: rgb(253 164 175); }
-
-.orb-glow, .orb-ripples, .orb-ripples > span, .orb-level, .orb-body, .orb-rings, .orb-rings > svg, .orb-core { position: absolute; }
-.orb-glow, .orb-ripples, .orb-level, .orb-body, .orb-rings, .orb-rings > svg { inset: 0; }
-.orb-glow {
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--orb-a) 45%, transparent), transparent 70%);
-  opacity: .35;
-  transition: opacity var(--voice-tint) var(--ease-standard);
-}
-/* Driven per frame from the agent's audio level (VoiceOrb). */
-.orb-flare { opacity: 0; transform: scale(1.12); transition: none; will-change: opacity; }
-.orb-level { will-change: transform; }
-.orb-body { animation: voice-orb-breathe 3.2s ease-in-out infinite; }
-.orb-rings > svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: var(--orb-a);
-  opacity: .85;
-  animation: voice-ring-turn 18s linear infinite;
-}
-.orb-rings > svg:nth-child(2) { stroke: var(--orb-b); animation-duration: 26s; animation-direction: reverse; }
-.orb-rings > svg:nth-child(3) { stroke: var(--orb-c); animation-duration: 34s; }
-.orb-rings path { stroke-width: var(--orb-stroke); stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.orb-core {
-  inset: 24%;
-  border-radius: 48% 52% 51% 49% / 51% 47% 53% 49%;
-  background: radial-gradient(circle at 38% 34%, rgb(255 255 255) 0 8%, var(--orb-a) 42%, var(--orb-b) 100%);
-}
-/* Ripples keep their place when paused, so speech starting or stopping fades them instead of popping. */
-.orb-ripples { opacity: 0; transition: opacity var(--voice-tint) var(--ease-standard); }
-.orb-ripples > span {
-  inset: 12%;
-  border: 2px solid var(--orb-a);
-  border-radius: 50%;
-  opacity: 0;
-  animation: voice-orb-ripple 1.3s cubic-bezier(.2, .6, .35, 1) infinite paused;
-}
-.orb-ripples > span + span { animation-delay: -.65s; }
-.voice-orb:is([data-phase="speaking"], [data-phase="acting"]) .orb-ripples { opacity: 1; }
-.voice-orb:is([data-phase="speaking"], [data-phase="acting"]) .orb-ripples > span { animation-play-state: running; }
-.voice-orb:is([data-phase="error"], [data-phase="exiting"]) :is(.orb-body, .orb-rings > svg) { animation-play-state: paused; }
-.voice-orb[data-phase="error"] .orb-glow { opacity: .3; }
-.voice-orb-label { font-size: var(--t-hand-sm); }
-
 /* ── Live edge halo: calm and acting layers cross-fade; each breathes at its own pace. ── */
 .voice-edge-halo {
-  --edge-calm: 126 64 184;
+  --edge-calm: 74 143 231;
   --edge-act: 22 163 74;
   --edge-width: 1.5rem;
   overflow: hidden;
   contain: paint;
   animation: voice-fade-in var(--voice-veil-out) var(--ease-standard) both;
 }
-.dark .voice-edge-halo { --edge-calm: 202 148 255; --edge-act: 74 222 128; }
+.dark .voice-edge-halo { --edge-calm: 251 240 176; --edge-act: 134 239 172; }
 .voice-edge-halo > span { --edge-dir: 90deg; position: absolute; inset-block: 0; left: 0; width: var(--edge-width); transform-origin: left center; }
 .voice-edge-halo > span + span { --edge-dir: 270deg; left: auto; right: 0; transform-origin: right center; }
 .voice-edge-halo > span > span {
   position: absolute;
   inset: 0;
   transform-origin: inherit;
-  background: linear-gradient(var(--edge-dir), rgb(var(--edge) / .55), rgb(var(--edge) / .16) 45%, transparent);
+  background: linear-gradient(var(--edge-dir), rgb(var(--edge) / .4), rgb(var(--edge) / .1) 45%, transparent);
   animation: voice-edge-breathe 4.4s ease-in-out infinite;
   transition: opacity var(--voice-tint) var(--ease-standard);
 }
@@ -101,43 +38,55 @@
 .voice-edge-halo[data-phase="acting"] .act { opacity: 1; }
 @media (min-width: 768px) { .voice-edge-halo { --edge-width: 2.5rem; } }
 
-/* ── Intro veil and chrome: transitions run from wherever they are, so early hang-ups never jump. ── */
+/* ── The board comes down over the page like a classroom chart, and rolls back up once he picks up. It transitions from
+   wherever it is, so hanging up early never jumps. ── */
 .voice-stage-veil {
-  background: radial-gradient(circle at 50% 38%, rgb(var(--voice-veil-wash) / .12), transparent 48%), rgb(var(--voice-veil-ink));
-  opacity: 0;
-  transition: opacity var(--voice-veil-out) var(--ease-standard);
+  background: var(--paper-pattern) var(--c-paper);
+  transform: translateY(-103%);
+  transition: transform var(--voice-veil-out) var(--ease-paper-in);
+}
+.dark .voice-stage-veil { background: var(--tex-smudge) 0 0 / 1024px var(--c-paper); }
+/* The wooden rail along its lower edge. */
+.voice-stage-veil::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: .875rem;
+  border-top: max(var(--cel-w), 1px) solid rgb(0 0 0 / .4);
+  background: linear-gradient(rgb(255 255 255 / .16) 34%, transparent 0) #8a5c36;
 }
 .voice-stage-chrome {
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--voice-chrome-out) var(--ease-standard), visibility 0s linear var(--voice-chrome-out);
 }
-[data-veil="intro"] > :is(.voice-stage-veil, .voice-stage-chrome) {
-  opacity: 1;
-  visibility: visible;
-  transition: none;
-  animation: voice-fade-in var(--voice-veil-in) var(--ease-paper);
-}
-[data-veil="intro"] > .voice-stage-veil { pointer-events: auto; }
+[data-veil="intro"] > .voice-stage-veil { transform: none; pointer-events: auto; transition: none; animation: voice-board-down var(--voice-veil-in) var(--ease-lift); }
+[data-veil="intro"] > .voice-stage-chrome { opacity: 1; visibility: visible; transition: none; animation: voice-fade-in 160ms ease-out calc(var(--voice-veil-in) * .6) backwards; }
 [data-veil="exiting"] > .voice-stage-veil { transition-duration: var(--voice-chrome-out); }
-[data-veil="intro"] .voice-hero-orb { animation: voice-hero-in var(--voice-morph) var(--ease-paper) 80ms both; }
-[data-veil="intro"] .voice-stage-caption { animation: voice-caption-in var(--voice-caption-fade) var(--ease-paper) 200ms both; }
+[data-veil="intro"] .voice-hero { animation: voice-hero-in 560ms cubic-bezier(.3, .6, .4, 1) calc(var(--voice-veil-in) * .7) backwards; }
+[data-veil="intro"] .voice-stage-caption { animation: voice-caption-in var(--voice-caption-fade) var(--ease-paper) calc(var(--voice-veil-in) + 120ms) backwards; }
 
 /* ── Live dock and captions ── */
 .voice-live-dock { right: var(--voice-dock-right); bottom: var(--voice-dock-bottom); }
 .voice-live-captions { right: var(--voice-dock-right); bottom: calc(var(--voice-dock-bottom) + 5.5rem); }
+.voice-hangup:hover svg { animation: icon-wiggle 420ms ease-in-out; }
 .voice-dock-controls { animation: voice-fade-in var(--dur-quick) var(--ease-paper) 320ms both; }
+/* What he says, in a speech bubble that points at him. */
 .voice-dock-transcript {
-  background: color-mix(in srgb, var(--c-paper) 92%, transparent);
-  border: 1px solid var(--c-ink-faint);
-  box-shadow: var(--shadow-sticker);
-  padding: .65rem .8rem;
-  border-radius: .75rem;
-  animation: voice-caption-in var(--voice-caption-fade) var(--ease-paper);
+  position: relative;
+  padding: .7rem .9rem;
+  border: max(var(--cel-w), 1px) solid var(--c-ink-muted);
+  border-radius: 1.1rem 1rem 1.2rem .9rem;
+  background: var(--c-paper);
+  transform-origin: calc(100% - 7rem) calc(100% + 1rem);
+  animation: voice-bubble-in var(--dur-panel) var(--ease-lift);
   transition: opacity var(--voice-caption-fade) var(--ease-standard);
 }
+.voice-bubble-tail { position: absolute; top: calc(100% - 2px); right: 5.75rem; width: 1.5rem; height: 1rem; fill: var(--c-paper); stroke: var(--c-ink-muted); stroke-width: 1.5; }
 .voice-dock-transcript[data-subtitle-phase="exiting"] { opacity: 0; }
-[data-veil="exiting"] .voice-live-dock { animation: voice-dock-out var(--voice-dock-out) var(--ease-paper) forwards; }
+/* He stays to say goodbye; only the buttons go at once. */
+[data-veil="exiting"] .voice-live-dock { animation: voice-dock-out var(--voice-dock-out) var(--ease-paper-in) calc(var(--voice-farewell) - var(--voice-dock-out)) forwards; }
+[data-veil="exiting"] .voice-dock-controls { pointer-events: none; animation: voice-fade-out var(--dur-quick) var(--ease-standard) forwards; }
 [data-veil="exiting"] .voice-edge-halo { animation: voice-fade-out var(--voice-dock-out) var(--ease-standard) forwards; }
 [data-veil="exiting"] .voice-live-captions { animation: voice-farewell-out var(--voice-farewell) var(--ease-standard) forwards; }
 
@@ -200,24 +149,23 @@
 .voice-scratchpad-item[data-status="cancelled"] { opacity: .65; }
 @media (max-width: 767px) {
   .voice-scratchpad-chip {
-    right: var(--voice-dock-right);
-    bottom: calc(var(--voice-dock-bottom) + 3.55rem);
-    max-width: min(16rem, calc(100vw - 2rem));
+    right: calc(var(--voice-dock-right) + 11.25rem);
+    max-width: calc(100vw - 12.75rem);
   }
   .voice-live-captions[data-scratchpad-open="true"] .voice-dock-transcript {
     display: none;
   }
 }
 
-@keyframes voice-ring-turn { to { transform: rotate(360deg); } }
-@keyframes voice-orb-breathe { 50% { transform: scale(1.035); } }
-@keyframes voice-orb-ripple { from { transform: scale(1); opacity: .55; } to { transform: scale(1.55); opacity: 0; } }
 @keyframes voice-edge-breathe { 0%, 100% { transform: scaleX(.7); } 50% { transform: scaleX(1.05); } }
 @keyframes voice-fade-in { from { opacity: 0; } }
 @keyframes voice-fade-out { to { opacity: 0; } }
-@keyframes voice-hero-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes voice-board-down { from { transform: translateY(-103%); } }
+/* Slapped onto the board like a sticker. */
+@keyframes voice-hero-in { from { opacity: 0; transform: scale(1.5) rotate(-14deg); animation-timing-function: var(--ease-paper-in); } 45% { opacity: 1; transform: scale(.88, .92) rotate(3deg); } 72% { transform: scale(1.05, 1.03) rotate(-1.5deg); } }
+@keyframes voice-bubble-in { from { opacity: 0; transform: scale(.7); } }
 @keyframes voice-caption-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes voice-dock-out { to { opacity: 0; transform: scale(.92); } }
+@keyframes voice-dock-out { 30% { transform: translateY(-8%) scale(.96, 1.06); } to { opacity: 0; transform: translateY(140%) scale(1.05, .9); } }
 @keyframes voice-farewell-out { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
 
 html[data-reduced-motion] [data-voice-stage] * {

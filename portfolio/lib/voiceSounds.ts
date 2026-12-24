@@ -18,8 +18,8 @@ import {
 import { VOICE_SOUND_TOKENS as T } from '@/lib/designTokens';
 
 /**
- * Voice-call cues synthesized with Web Audio on the shared AudioEngine: a rising chime
- * on connect, a falling chime on hang-up, a soft tick when the agent acts, and a
+ * Voice-call cues synthesized with Web Audio on the shared AudioEngine: a desk
+ * phone ringing on connect, a click as it is picked up, a hang-up, a soft tick when the agent acts, and a
  * breathing room tone that ducks under speech and yields to disco.
  */
 
@@ -132,13 +132,15 @@ function playCue(ch: VoiceChannel, voices: (bus: GainNode, at: number) => Voice[
   return bus;
 }
 
-function playChime(notes: readonly number[]): void {
+type Chime = typeof T.chime.connect | typeof T.chime.pickup | typeof T.chime.hangup;
+
+function playChime({ notes, ring, peak }: Chime): void {
   const ch = ensureChannel();
   if (!ch) return;
   const { ctx } = ch.engine;
   if (ch.chime) fadeOutParam(ch.chime.gain, ctx.currentTime, T.chime.stealSec);
-  ch.chime = playCue(ch, (bus, at) => notes.flatMap((hz, index) => T.chime.partials.map(([ratio, gain, tau]) => (
-    tone(ctx, bus, hz * ratio, at + index * T.chime.noteGapSec, T.chime.peak * gain, T.chime.attackSec, tau)
+  ch.chime = playCue(ch, (bus, at) => notes.flatMap(([hz, after]) => T.chime.partials.map(([ratio, gain, tau]) => (
+    tone(ctx, bus, hz * ratio, at + after, peak * gain, T.chime.attackSec, tau * ring)
   ))));
 }
 
@@ -188,9 +190,14 @@ function startBed(ch: VoiceChannel): Bed {
   return { level, sources };
 }
 
-/** Connect chime. Call it from the user's click: it also creates and unlocks the shared audio context. */
+/** The phone rings. Call it from the user's click: it also creates and unlocks the shared audio context. */
 export function playVoiceConnect(): void {
   playChime(T.chime.connect);
+}
+
+/** The other end picks up. */
+export function playVoicePickup(): void {
+  playChime(T.chime.pickup);
 }
 
 export function playVoiceHangup(): void {

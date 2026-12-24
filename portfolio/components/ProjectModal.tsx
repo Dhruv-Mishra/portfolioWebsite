@@ -7,6 +7,7 @@ import MediaCarousel, { type MediaCarouselHandle, type MediaSlide } from '@/comp
 import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import ProjectActions from '@/components/projects/ProjectActions';
@@ -65,11 +66,13 @@ function useCardFlight(slug: string) {
     const card = candidate && Number.parseFloat(getComputedStyle(hostItem!).opacity || '1') >= 0.99
       ? candidate
       : null;
-    if (!card) return;
+    if (!card) {
+      soundManager.play('modal-open');
+      return;
+    }
     flownRef.current = card;
-    const fastener = shownFastener(card);
-    if (fastener) soundManager.play('fastener-off');
-    const delay = release(fastener, card);
+    const delay = release(shownFastener(card), card);
+    soundManager.play('modal-open', delay);
     const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content, delay, onLaunch: () => { card.dataset.away = ''; } });
     flightRef.current = flight;
     takeoffFinishedRef.current = flight.finished;
@@ -82,6 +85,7 @@ function useCardFlight(slug: string) {
 
   const land = useEffectEvent(() => {
     ground();
+    soundManager.play('modal-close');
     const content = sheetRef.current;
     const sheet = content?.parentElement;
     const card = flownRef.current;
@@ -92,7 +96,7 @@ function useCardFlight(slug: string) {
         delete card.dataset.away;
         const fastener = shownFastener(card);
         if (fastener?.dataset.off !== undefined) {
-          if (enabled) void secure(fastener, card).then(() => soundManager.play('fastener-on'));
+          if (enabled) void secure(fastener, card);
           else reset(fastener);
         }
       }
@@ -154,6 +158,7 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       ariaLabelledBy={titleId}
       backdropClassName="bg-black/60"
       exitDurationMs={FLIGHT.backMs + 40}
+      silent
     >
       {/* Keyed so switching projects (voice can) resets the video and carousel state. */}
       {project ? <ProjectSheet key={project.slug} project={project} titleId={titleId} onClose={onClose} /> : null}
@@ -204,11 +209,12 @@ function ProjectSheet({ project, titleId, onClose }: { project: ProjectRecord; t
       <span aria-hidden="true" data-tape-strip className="project-sheet-tape" style={TAPE_STYLE_DECOR} />
       <article
         ref={sheetRef}
-        className="project-sheet note-material"
+        className="project-sheet torn-sheet note-material"
         data-accent={project.accent}
         data-site-context="project-preview"
         data-site-project={project.slug}
       >
+        <TornPaper />
         <div className="project-sheet-close-bar">
           <button ref={closeRef} type="button" onClick={onClose} className="project-sheet-close focus-ring" aria-label="Close project" data-clickable>
             <X size={20} aria-hidden="true" />

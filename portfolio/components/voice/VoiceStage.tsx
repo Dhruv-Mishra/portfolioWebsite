@@ -16,6 +16,7 @@ import {
   VOICE_SUBTITLE_FADE_MS,
   type VoiceToolTraceEntry,
 } from '@/lib/voiceSessionRuntime';
+import { createDoodleRig } from '@/components/voice/doodleRig';
 import VoiceDoodle from '@/components/voice/VoiceDoodle';
 
 const SCRATCHPAD_CHIP_HIDE_MS = 2_500;
@@ -63,6 +64,7 @@ export default function VoiceStage() {
   const modalHangupRef = useRef<HTMLButtonElement>(null);
   const dockHangupRef = useRef<HTMLButtonElement>(null);
   const wasModalRef = useRef(false);
+  const [rig] = useState(createDoodleRig);
   const [scratchpadGen, setScratchpadGen] = useState<number | null>(null);
   const [dismissedTraceKey, setDismissedTraceKey] = useState<string | null>(null);
 
@@ -200,7 +202,7 @@ export default function VoiceStage() {
         </header>
         <div className="relative flex flex-1 flex-col items-center justify-center px-6">
           <div ref={heroRef} className="voice-hero size-44 md:size-56">
-            {modal ? <VoiceDoodle phase={snapshot.phase} reducedMotion={reducedMotion} /> : null}
+            {modal ? <VoiceDoodle phase={snapshot.phase} rig={rig} reducedMotion={reducedMotion} /> : null}
           </div>
           <p role="status" aria-live="polite" className="voice-stage-caption mt-10 max-w-xl text-center font-body text-2xl leading-snug text-[var(--c-heading)] md:text-3xl">
             {caption}
@@ -228,7 +230,7 @@ export default function VoiceStage() {
           ) : null}
 
           <div className="voice-live-dock pointer-events-auto absolute flex items-center gap-3">
-            <div ref={dockPortraitRef} className="voice-dock-portrait"><VoiceDoodle phase={snapshot.phase} reducedMotion={reducedMotion} size="dock" /></div>
+            <div ref={dockPortraitRef} className="voice-dock-portrait"><VoiceDoodle phase={snapshot.phase} rig={rig} reducedMotion={reducedMotion} size="dock" /></div>
             <div className="voice-dock-controls flex items-center gap-2.5">
               {toolTrace.length > 0 && !exiting ? (
                 <button

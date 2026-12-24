@@ -1,4 +1,5 @@
 import { getEffectiveAudioCategoryVolumeSync, subscribeAudioCategoryVolume } from '@/hooks/useStickers';
+import { createMouthTrack, type MouthShape } from '@/lib/mouthTrack';
 import { SITE_VERSION } from '@/lib/siteVersion';
 import {
   VOICE_AGENT_INPUT_RATE,
@@ -132,9 +133,6 @@ export interface VoicePlayback {
   close(): void;
   isBusy(): boolean;
   subscribeIdle(cb: () => void): () => void;
-  /** Present on live playback. Optional so unowned runtime mocks stay typed. */
-  subscribeLevel?(cb: (level: number) => void): () => void;
-  getLevel?(): number;
 }
 
 export interface VoicePlaybackOptions {
@@ -148,35 +146,23 @@ export const VOICE_PLAYBACK_FADE_IN_S = 0.006;
 export const VOICE_PLAYBACK_FADE_OUT_S = 0.008;
 export const VOICE_PLAYBACK_UNDERRUN_SLACK_S = 0.005;
 
-const PLAYBACK_LEVEL_EMA = 0.38;
-const PLAYBACK_LEVEL_DECAY = 0.8;
-const PLAYBACK_LEVEL_DECAY_MS = 48;
-const PLAYBACK_LEVEL_SILENCE = 0.01;
+/** Lips start to move a little before the sound they make. */
+const MOUTH_LEAD_S = 0.045;
 const PCM16_BYTES = 2;
 const PCM16_SCALE = 0x8000;
 
-let voicePlaybackLevel = 0;
-let voicePlaybackMeterOwner: symbol | null = null;
-const voicePlaybackLevelListeners = new Set<(level: number) => void>();
+let readMouth: (() => MouthShape | null) | null = null;
+const mouthListeners = new Set<() => void>();
 
-function clamp01(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
+/** The mouth for the speech being heard right now, or null when nothing is being said. */
+export function readVoiceMouth(): MouthShape | null {
+  return readMouth?.() ?? null;
 }
 
-function measurePcmLevel(samples: Float32Array): number {
-  if (samples.length === 0) return 0;
-  let sumSq = 0;
-  let peak = 0;
-  for (let index = 0; index < samples.length; index += 1) {
-    const sample = samples[index] ?? 0;
-    const abs = sample < 0 ? -sample : sample;
-    if (abs > peak) peak = abs;
-    sumSq += sample * sample;
-  }
-  const rms = Math.sqrt(sumSq / samples.length);
-  return clamp01(peak * 0.35 + rms * 1.8);
+/** Runs `cb` whenever more speech is about to be heard. */
+export function subscribeVoiceMouth(cb: () => void): () => void {
+  mouthListeners.add(cb);
+  return () => { mouthListeners.delete(cb); };
 }
 
 export type Pcm16LeDecodeResult =
@@ -193,30 +179,6 @@ export function decodePcm16Le(chunk: ArrayBuffer): Pcm16LeDecodeResult {
     samples[index] = view.getInt16(index * PCM16_BYTES, true) / PCM16_SCALE;
   }
   return { ok: true, samples };
-}
-
-function publishVoicePlaybackLevel(owner: symbol, level: number, claim: boolean): void {
-  if (claim && level > 0) {
-    voicePlaybackMeterOwner = owner;
-  } else if (voicePlaybackMeterOwner !== owner) {
-    return;
-  }
-  if (level <= 0) voicePlaybackMeterOwner = null;
-  const next = clamp01(level);
-  if (next === voicePlaybackLevel) return;
-  voicePlaybackLevel = next;
-  for (const listener of voicePlaybackLevelListeners) listener(next);
-}
-
-export function getVoicePlaybackLevel(): number {
-  return voicePlaybackLevel;
-}
-
-export function subscribeVoicePlaybackLevel(cb: (level: number) => void): () => void {
-  voicePlaybackLevelListeners.add(cb);
-  return () => {
-    voicePlaybackLevelListeners.delete(cb);
-  };
 }
 
 export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePlayback {
@@ -236,12 +198,12 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
   let prebufferTimer: ReturnType<typeof setTimeout> | null = null;
   let hangoverTimer: ReturnType<typeof setTimeout> | null = null;
   let hangoverUntil = 0;
-  let decayTimer: ReturnType<typeof setTimeout> | null = null;
-  let level = 0;
-  const owner = Symbol('voice-playback');
+  const mouth = createMouthTrack(VOICE_AGENT_OUTPUT_RATE);
+  const readOwnMouth = () => (context
+    ? mouth.read(context.currentTime - (context.outputLatency || context.baseLatency || 0) + MOUTH_LEAD_S)
+    : null);
   const sources = new Set<AudioBufferSourceNode>();
   const idleListeners = new Set<() => void>();
-  const levelListeners = new Set<(level: number) => void>();
   const prebufferSamples = Math.round(
     VOICE_AGENT_OUTPUT_RATE * (VOICE_PLAYBACK_PREBUFFER_MS / 1000),
   );
@@ -353,41 +315,8 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
     hangoverUntil = 0;
   }
 
-  function emitLevel(next: number, claim: boolean): void {
-    const clamped = clamp01(next);
-    const changed = clamped !== level;
-    level = clamped;
-    publishVoicePlaybackLevel(owner, clamped, claim);
-    if (!changed) return;
-    for (const listener of levelListeners) listener(clamped);
-  }
-
-  function clearDecay(): void {
-    if (decayTimer == null) return;
-    clearTimeout(decayTimer);
-    decayTimer = null;
-  }
-
-  function beginDecay(): void {
-    if (decayTimer != null) return;
-    if (level <= PLAYBACK_LEVEL_SILENCE) {
-      if (level !== 0) emitLevel(0, false);
-      return;
-    }
-    decayTimer = setTimeout(() => {
-      decayTimer = null;
-      if (level <= PLAYBACK_LEVEL_SILENCE) {
-        emitLevel(0, false);
-        return;
-      }
-      emitLevel(level * PLAYBACK_LEVEL_DECAY, false);
-      beginDecay();
-    }, PLAYBACK_LEVEL_DECAY_MS);
-  }
-
   function emitIdle(): void {
     if (isBusy()) return;
-    beginDecay();
     for (const listener of idleListeners) listener();
   }
 
@@ -466,6 +395,9 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
     }
     fadeMasterIn(startAt);
     source.start(startAt);
+    mouth.add(samples, startAt);
+    readMouth = readOwnMouth;
+    for (const listener of mouthListeners) listener();
     nextTime = startAt + buffer.duration;
     hangoverUntil = Math.max(
       hangoverUntil,
@@ -523,8 +455,6 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
     const audio = ensure();
     if (!audio) return;
     requestResume(audio);
-    clearDecay();
-    emitLevel(level + (measurePcmLevel(decoded.samples) - level) * PLAYBACK_LEVEL_EMA, true);
     enqueueSamples(decoded.samples);
     flushPending(false);
     if (pendingSamples > 0) {
@@ -565,7 +495,7 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
     stopSources();
     started = false;
     nextTime = context?.currentTime ?? 0;
-    beginDecay();
+    mouth.clear();
     scheduleIdleWatch();
   }
 
@@ -580,8 +510,8 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
       tailTimer = null;
     }
     clearHangover();
-    clearDecay();
-    emitLevel(0, false);
+    mouth.clear();
+    if (readMouth === readOwnMouth) readMouth = null;
     fadeMasterOut();
     stopSources(context ? context.currentTime + VOICE_PLAYBACK_FADE_OUT_S : undefined);
     if (volumeUnsubscribe) {
@@ -614,15 +544,6 @@ export function createVoicePlayback(options: VoicePlaybackOptions = {}): VoicePl
       return () => {
         idleListeners.delete(cb);
       };
-    },
-    subscribeLevel(cb) {
-      levelListeners.add(cb);
-      return () => {
-        levelListeners.delete(cb);
-      };
-    },
-    getLevel() {
-      return level;
     },
   };
 }

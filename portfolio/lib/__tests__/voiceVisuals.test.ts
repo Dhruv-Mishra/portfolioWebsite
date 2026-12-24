@@ -1,15 +1,15 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VOICE_DOODLE_TOKENS } from '@/lib/designTokens';
 import type { VoiceAgentPhase } from '@/lib/voiceAgentProtocol';
+import { createDoodleRig, type DoodleRig } from '@/components/voice/doodleRig';
 import VoiceDoodle from '@/components/voice/VoiceDoodle';
 import VoiceStage from '@/components/voice/VoiceStage';
 
 const state = vi.hoisted(() => ({
   reduced: false,
-  level: 0,
-  listeners: new Set<(value: number) => void>(),
+  mouth: null as { open: number; wide: number; teeth: number } | null,
+  listeners: new Set<() => void>(),
   hangup: vi.fn(),
   retry: vi.fn(),
   enableMic: vi.fn(),
@@ -21,8 +21,8 @@ const state = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/lib/voiceAudio', () => ({
-  getVoicePlaybackLevel: () => state.level,
-  subscribeVoicePlaybackLevel: (listener: (value: number) => void) => {
+  readVoiceMouth: () => state.mouth,
+  subscribeVoiceMouth: (listener: () => void) => {
     state.listeners.add(listener);
     return () => state.listeners.delete(listener);
   },
@@ -42,13 +42,17 @@ vi.mock('@/lib/voiceSessionRuntime', () => ({
 class ElementMock {
   constructor(readonly insideStage = true) {}
   focus = vi.fn();
-  style: Record<string, unknown> & { transform: string; opacity: string } = Object.assign(Object.create({
-    setProperty(this: Record<string, unknown>, name: string, value: string) { this[name] = value; },
-    removeProperty(this: Record<string, unknown>, name: string) { delete this[name]; },
-  }), { transform: '', opacity: '' });
+  style: Record<string, string> = {};
   dataset: Record<string, string> = {};
-  animations = [{ updatePlaybackRate: vi.fn() }];
-  getAnimations = () => this.animations;
+  attributes: Record<string, string> = {};
+  parts = new Map<string, ElementMock>();
+  setAttribute = (name: string, value: string) => { this.attributes[name] = value; };
+  getAttribute = (name: string) => this.attributes[name] ?? null;
+  querySelector = (selector: string) => {
+    const name = /data-part="(.+)"/.exec(selector)![1]!;
+    if (!this.parts.has(name)) this.parts.set(name, new ElementMock());
+    return this.parts.get(name)!;
+  };
   getBoundingClientRect = () => ({ x: 100, y: 100, width: 64, height: 64 });
   animate = vi.fn(() => ({ cancel: vi.fn() }));
   contains = (node: unknown) => node instanceof ElementMock && node.insideStage;
@@ -62,6 +66,7 @@ let keys: Map<string, (event: KeyboardEvent) => void>;
 let priorFocus: ElementMock;
 let now: number;
 let doc: { activeElement: unknown };
+let rig: DoodleRig;
 
 const mount = (element: React.ReactElement) => act(() => {
   tree = TestRenderer.create(element, { createNodeMock: ({ props }) => {
@@ -74,11 +79,17 @@ const update = (element: React.ReactElement) => act(() => tree.update(element));
 /** Elements handed to refs, in the order they were attached. */
 const refs = (match: (props: Record<string, unknown>) => boolean) => mocks.filter(({ props }) => match(props)).map(({ node }) => node);
 const refByClass = (name: string) => refs(props => String(props.className).split(' ').includes(name)).at(-1)!;
-const mouthOpening = () => Number(/^scaleY\((.+)\)$/.exec(refByClass('doodle-talk').style.transform)?.[1] ?? 0);
+const figure = () => refByClass('voice-doodle');
+const part = (name: string) => figure().querySelector(`[data-part="${name}"]`);
+const numbers = (text = '') => (text.match(/-?[\d.]+/g) ?? []).map(Number);
+/** How far his mouth is open: the drop from its upper to its lower edge. */
+const mouthOpening = () => { const d = numbers(part('mouth').attributes.d); return d[11]! - d[3]!; };
+const eyeOpening = () => { const d = numbers(part('whiteL').attributes.d); return d[7]! - d[3]!; };
 const hangupRefs = () => refs(props => props['aria-label'] === 'Hang up voice call');
 const runFrame = () => {
   now += 16;
-  const [id, callback] = [...frames][0]!;
+  const [id, callback] = [...frames][0] ?? [];
+  if (!id || !callback) return;
   frames.delete(id);
   act(() => callback(now));
 };
@@ -87,7 +98,8 @@ const pressEscape = () => {
   keys.get('keydown')?.({ key: 'Escape', defaultPrevented: false, preventDefault } as unknown as KeyboardEvent);
   return preventDefault;
 };
-const portrait = (phase: VoiceAgentPhase, reducedMotion = false) => React.createElement(VoiceDoodle, { phase, reducedMotion });
+const runFrames = (count: number) => { for (let i = 0; i < count; i++) runFrame(); };
+const portrait = (phase: VoiceAgentPhase, reducedMotion = false) => React.createElement(VoiceDoodle, { phase, reducedMotion, rig });
 const stage = () => React.createElement(VoiceStage);
 const live = { hud: 'live', introComplete: true } as const;
 
@@ -110,7 +122,8 @@ beforeEach(() => {
     removeEventListener: (key: string) => keys.delete(key),
   });
   state.reduced = false;
-  state.level = 0;
+  state.mouth = null;
+  rig = createDoodleRig();
   state.snapshot = { ...state.snapshot, hud: 'intro', introComplete: false, phase: 'listening', recovery: 'none', error: null, micLive: true, agentLine: '' };
   vi.clearAllMocks();
 });
@@ -123,48 +136,91 @@ afterEach(() => {
 });
 
 describe('VoiceDoodle', () => {
-  it.each(['idle', 'connecting', 'listening', 'thinking', 'speaking', 'acting', 'exiting', 'error'] as VoiceAgentPhase[])(
-    'does no per-frame work while the agent is silent (%s)',
-    phase => {
-      mount(portrait(phase));
-      expect(frames.size).toBe(0);
-      expect(refByClass('doodle-talk').style.transform).toBe('');
-    },
-  );
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+  afterEach(() => { vi.useRealTimers(); });
 
-  it('opens the mouth with the voice, survives a phase change, and closes it again', () => {
-    state.level = 1;
-    mount(portrait('speaking'));
-    runFrame();
-    const first = mouthOpening();
-    expect(first).toBeGreaterThan(VOICE_DOODLE_TOKENS.mouthRest);
-    expect(refByClass('doodle-mouths').style.opacity).toBe('0');
-    for (let i = 0; i < 30; i++) runFrame();
-    expect(mouthOpening()).toBe(1);
-
-    update(portrait('listening'));
-    expect(mouthOpening()).toBe(1);
-    expect(frames.size).toBe(1);
-
-    state.listeners.forEach(listener => listener(0));
-    for (let i = 0; i < 200 && frames.size; i++) runFrame();
+  it('comes to rest and stops the loop when nothing is happening', () => {
+    mount(portrait('listening'));
+    runFrames(5);
     expect(frames.size).toBe(0);
-    expect(refByClass('doodle-talk').style).toMatchObject({ transform: '', opacity: '' });
-    expect(refByClass('doodle-mouths').style.opacity).toBe('');
-
-    state.listeners.forEach(listener => listener(0.5));
-    expect(frames.size).toBe(1);
-    runFrame();
+    expect(mouthOpening()).toBe(0);
   });
 
-  it('stays still under reduced motion, including when it is enabled mid-speech', () => {
-    state.level = 1;
+  it('opens his mouth with the voice, closes it after, and then stops the loop', () => {
+    mount(portrait('listening'));
+    runFrames(5);
+    state.mouth = { open: 1, wide: 0.5, teeth: 0 };
+    state.listeners.forEach(listener => listener());
+    runFrames(60);
+    expect(mouthOpening()).toBeGreaterThan(8);
+    update(portrait('listening'));
+    expect(mouthOpening()).toBeGreaterThan(8);
+
+    state.mouth = null;
+    runFrames(300);
+    expect(mouthOpening()).toBe(0);
+    expect(frames.size).toBe(0);
+  });
+
+  it('never jumps between poses, even when the call changes phase mid-movement', () => {
+    mount(portrait('connecting'));
+    const phases: VoiceAgentPhase[] = ['speaking', 'thinking', 'acting', 'listening', 'error', 'exiting'];
+    const moving = ['phone', 'hand'] as const;
+    let before = moving.map(name => numbers(part(name).style.transform));
+    for (const phase of phases) {
+      update(portrait(phase));
+      for (let i = 0; i < 25; i++) {
+        runFrame();
+        const after = moving.map(name => numbers(part(name).style.transform));
+        after.forEach((values, k) => {
+          expect(Math.hypot(values[0]! - before[k]![0]!, values[1]! - before[k]![1]!)).toBeLessThan(6);
+        });
+        before = after;
+      }
+    }
+  });
+
+  it('picks up and puts down what he holds only while his hand is out of the picture', () => {
+    mount(portrait('thinking'));
+    runFrames(120);
+    const holding = () => part('pencil').attributes.visibility === 'inherit';
+    const height = () => numbers(part('hand').style.transform)[1]!;
+    expect(height()).toBeLessThan(100);
+    expect(holding()).toBe(false);
+    for (const phase of ['acting', 'listening'] as VoiceAgentPhase[]) {
+      const was = holding();
+      update(portrait(phase));
+      let lowest = 0;
+      for (let i = 0; i < 200 && holding() === was; i++) { runFrame(); lowest = Math.max(lowest, height()); }
+      if (phase === 'acting') expect(holding()).toBe(true);
+      expect(lowest).toBeGreaterThan(110);
+      runFrames(120);
+    }
+  });
+
+  it('carries on from the same pose when the dock takes over', () => {
+    mount(portrait('thinking'));
+    runFrames(20);
+    const mid = part('hand').style.transform;
+    act(() => tree.unmount());
+    mount(portrait('thinking'));
+    expect(part('hand').style.transform).toBe(mid);
+  });
+
+  it('takes each pose at once and holds it under reduced motion, including when it is enabled mid-speech', () => {
+    state.mouth = { open: 1, wide: 0.5, teeth: 0 };
     mount(portrait('speaking'));
-    runFrame();
+    runFrames(10);
     update(portrait('speaking', true));
     expect(frames.size).toBe(0);
     expect(state.listeners.size).toBe(0);
-    expect(refByClass('doodle-talk').style.transform).toBe('');
+    expect(mouthOpening()).toBe(0);
+    update(portrait('thinking', true));
+    expect(numbers(part('hand').style.transform)[1]).toBeLessThan(100);
+    expect(frames.size).toBe(0);
   });
 });
 
@@ -174,48 +230,50 @@ describe('VoiceDoodle between lines', () => {
 
   /** Plays `seconds` of a call and returns everything he did. */
   const watch = (seconds: number) => {
-    const figure = refByClass('voice-doodle');
     const seen = new Set<string>();
-    for (let i = 0; i < seconds * 20; i++) {
-      now += 50;
-      vi.advanceTimersByTime(50);
-      if ('blink' in figure.dataset) seen.add('blink');
-      if (figure.dataset.bit) seen.add(figure.dataset.bit);
+    for (let i = 0; i < seconds * 60; i++) {
+      runFrame();
+      if (!frames.size) now += 16;
+      vi.advanceTimersByTime(16);
+      if (eyeOpening() < 1) seen.add('blink');
+      if (figure().dataset.bit) seen.add(figure().dataset.bit!);
     }
     return seen;
   };
 
-  it('blinks, looks around and keeps himself busy while he listens, without per-frame work', () => {
+  it('blinks, looks around and keeps himself busy while he listens', () => {
     mount(portrait('listening'));
-    const early = watch(5);
+    const early = watch(5.5);
     expect(early).toContain('blink');
     expect(early).not.toContain('sip');
     expect([...watch(240)]).toEqual(expect.arrayContaining(['blink', 'look', 'brow', 'nod', 'sip', 'hum']));
-    expect(frames.size).toBe(0);
+  });
+
+  it('waves hello once, then talks with his hands', () => {
+    mount(portrait('speaking'));
+    expect(watch(1)).toContain('hello');
+    update(portrait('listening'));
+    update(portrait('speaking'));
+    const later = watch(60);
+    expect(later).not.toContain('hello');
+    expect([...later]).toEqual(expect.arrayContaining(['explain', 'point', 'chest']));
   });
 
   it('looks toward the pointer once it has moved', () => {
     mount(portrait('listening'));
-    expect(watch(120)).not.toContain('page');
+    expect(watch(60)).not.toContain('page');
     keys.get('pointermove')?.({ clientX: -900, clientY: 130 } as unknown as KeyboardEvent);
-    const figure = refByClass('voice-doodle');
-    for (let i = 0; i < 6000 && figure.dataset.bit !== 'page'; i++) vi.advanceTimersByTime(50);
-    expect(Number(figure.style['--look-x'])).toBeCloseTo(-1, 1);
+    for (let i = 0; i < 9000 && figure().dataset.bit !== 'page'; i++) { runFrame(); vi.advanceTimersByTime(16); }
+    for (let i = 0; i < 40; i++) { runFrame(); vi.advanceTimersByTime(16); }
+    expect(numbers(part('irisL').style.transform)[0]).toBeLessThan(-2);
   });
 
   it('drops what he was doing when the phase changes', () => {
     mount(portrait('listening'));
-    const figure = refByClass('voice-doodle');
-    for (let i = 0; i < 400 && figure.dataset.bit !== 'look'; i++) vi.advanceTimersByTime(50);
+    for (let i = 0; i < 9000 && !figure().dataset.bit; i++) vi.advanceTimersByTime(16);
     update(portrait('acting'));
-    expect(figure.dataset).toEqual({});
-    expect(figure.style).not.toHaveProperty('--look-x');
-    expect([...watch(60)]).toEqual(['blink']);
-  });
-
-  it('holds still under reduced motion', () => {
-    mount(portrait('listening', true));
-    expect(watch(60).size).toBe(0);
+    expect(figure().dataset).toEqual({});
+    expect([...watch(20)]).toEqual(['blink']);
   });
 });
 

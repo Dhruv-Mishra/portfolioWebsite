@@ -434,9 +434,9 @@ export default function Terminal() {
             className="w-full max-w-[var(--c-terminal-max-w)] mx-auto relative group perspective-[1000px]"
             data-disco-motion="wiggle"
         >
-            {/* Rough Shadow */}
+            {/* Hard cast shadow */}
             <div
-                className="absolute inset-0 bg-black/8 rounded-lg transform translate-x-1 translate-y-2 md:translate-x-2 md:translate-y-3 rotate-2 pointer-events-none"
+                className="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-2 bg-[var(--cel-cast)] md:translate-x-2 md:translate-y-2.5"
                 style={shadowStyle}
             />
 

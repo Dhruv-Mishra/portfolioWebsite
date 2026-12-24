@@ -27,9 +27,9 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 
 | Light Sketchbook Home | Projects Wall |
 |---|---|
-| ![Light textured canvas sketchbook home with clipboard showcase, terminal, and inline chat](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
+| ![Light canvas sketchbook home with the cartoon Who is Dhruv? title, terminal, and inline chat](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
 | **About, Resume & Timeline** | **Engineering Lab Notes** |
-| ![Cork pin board with About note, Resume download, and Polaroid experience S-curve](docs/screenshots/about-desktop.webp) | ![Engineering Notes on green chalkboard with taped lined cards](docs/screenshots/notes-desktop.webp) |
+| ![Cork pin board with inked notes, a portrait, and Resume and contact cards](docs/screenshots/about-desktop.webp) | ![Engineering Notes on green chalkboard with taped lined cards](docs/screenshots/notes-desktop.webp) |
 | **Multimodal AI Chat** | **Public Guestbook** |
 | ![Pass me a note chat page with Hear Dhruv, disco foil chip, and Qwen 3.8 27B vision picker](docs/screenshots/chat-desktop.webp) | ![Guestbook wall with sticky notes and mini-doodle composer](docs/screenshots/guestbook-desktop.webp) |
 | **The Sticker Drawer** | **Customization & Settings** |
@@ -41,7 +41,7 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 
 ### Tactile UI Without Heavy Runtime Overhead
 
-- **Real surface physics:** procedural/scanned canvas paper, cork pin board, torn cardboard cards, and green chalkboard textures; push-pinned notes fly out and land back using pure CSS `linear()` springs and native WAAPI flights (no `framer-motion`).
+- **A cartoon sketchbook:** painted canvas, cork and chalkboard pages with cel-shaded, inked props on top. The title drops in letter by letter, pages turn, and pins, tape and clips let go of notes as they fly open, all in CSS and native WAAPI (no `framer-motion`).
 - **Tunable feel:** switch between handwritten (`Patrick Hand`) and clean (`Atkinson Hyperlegible`) paragraph fonts, paper stocks, doodle density, wear, sound effects, haptics, and reduced motion in `/settings`.
 - **Deep case studies & writing:** 11 projects with shareable `/projects/[slug]` case studies and Polaroid Open Graph cards, plus an Engineering Lab Notebook at `/notes`.
 

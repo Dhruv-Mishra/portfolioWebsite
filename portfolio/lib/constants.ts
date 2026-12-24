@@ -16,12 +16,12 @@ export const TAPE_CLIP_PATH = 'polygon(5% 0%, 95% 0%, 100% 5%, 98% 10%, 100% 15%
 
 /** Shared style objects for tape strips — module-level to avoid re-creation per render */
 export const TAPE_STYLE = {
-  backgroundColor: 'var(--tape-color, rgba(210, 180, 140, 0.55))',
+  backgroundColor: 'var(--tape-color)',
   clipPath: TAPE_CLIP_PATH,
 } as const;
 
 /** Tape style with default brownish color for decorative tape on pages */
 export const TAPE_STYLE_DECOR = {
-  backgroundColor: 'var(--tape-color, rgba(194, 163, 120, 0.6))',
+  backgroundColor: 'var(--tape-color)',
   clipPath: TAPE_CLIP_PATH,
 } as const;

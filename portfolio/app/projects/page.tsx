@@ -67,15 +67,12 @@ export default function Projects() {
                 className="project-card"
                 data-project-card={project.slug}
                 data-accent={project.accent}
-                data-torn-host
                 data-hover-tilt
-                data-tilt-3d="paper"
                 data-disco-motion="wiggle"
                 aria-labelledby={`${id}-name`}
               >
                 <NoteTape className="project-card-tape" />
-                <div className="project-card-paper note-material" data-torn-edge="all">
-                  <span aria-hidden="true" data-tilt-sheen />
+                <div className="project-card-paper note-material">
                   {index === STAINED ? <span aria-hidden="true" className="stain project-card-stain" /> : null}
                   <div className="project-card-photo">
                     <div className="project-card-image">

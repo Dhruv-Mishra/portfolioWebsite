@@ -40,7 +40,7 @@ function Picture({ entry, heading }: { entry: ExperienceTimelineEntry; heading: 
 }
 
 /**
- * The experience timeline as instant photos pegged to a line (or clipped to a wire mesh), newest first. Each photo
+ * The experience timeline as instant photos clipped to a wire mesh, newest first. Each photo
  * develops as it is hung, with its one-line result written underneath. Opening one unclips it and flies it to the middle
  * of the screen with the full story.
  */
@@ -50,38 +50,17 @@ export default function ExperienceTimeline() {
   const shown = experienceTimelineEntries.find((entry) => entry.id === openId) ?? null;
 
   // Photos below the fold wait to be hung until the line scrolls in; without script they simply show.
-  // Heavy print textures defer until the line nears the viewport so initial /about loads skip ~40 KB of below-fold rasters.
   useEffect(() => {
     const line = lineRef.current;
-    if (!line || typeof IntersectionObserver === 'undefined') {
-      if (line) line.dataset.polTex = 'ready';
-      return;
-    }
-    const top = line.getBoundingClientRect().top;
-    if (top < window.innerHeight) {
-      line.dataset.polTex = 'ready';
-      return;
-    }
+    if (!line || typeof IntersectionObserver === 'undefined' || line.getBoundingClientRect().top < window.innerHeight) return;
     line.dataset.hang = 'wait';
-    const texObserver = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      line.dataset.polTex = 'ready';
-      texObserver.disconnect();
-    }, { rootMargin: '250px 0px' });
-    texObserver.observe(line);
-
     const hangObserver = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
-      line.dataset.polTex = 'ready';
       line.dataset.hang = 'go';
       hangObserver.disconnect();
-      texObserver.disconnect();
     }, { threshold: 0.2 });
     hangObserver.observe(line);
-    return () => {
-      texObserver.disconnect();
-      hangObserver.disconnect();
-    };
+    return () => hangObserver.disconnect();
   }, []);
 
   return (
@@ -98,7 +77,7 @@ export default function ExperienceTimeline() {
               style={{ '--tilt': `${TILTS[index % TILTS.length]}deg`, '--i': index } as CSSProperties}
             >
               <article className="pol-photo" data-flyout-note data-category={entry.category} aria-labelledby={`${id}-title`}>
-                <div className="pol-frame paper-texture">
+                <div className="pol-frame">
                   <Picture
                     entry={entry}
                     heading={(
@@ -123,7 +102,7 @@ export default function ExperienceTimeline() {
 
       <FlyoutDialog dialogRef={dialogRef} mode={mode} onDismiss={close} onClose={onClose} labelledBy={shown ? `tl-${shown.id}-sheet` : undefined}>
         {shown ? (
-          <article ref={sheetRef} className="flyout-sheet pol-sheet paper-texture" data-category={shown.category}>
+          <article ref={sheetRef} className="flyout-sheet pol-sheet" data-category={shown.category}>
             <div ref={contentRef} className="pol-sheet-content">
               <FlyoutClose onClose={close} label="Close photo" />
               <Picture entry={shown} heading={<h2 id={`tl-${shown.id}-sheet`} className="pol-title font-hand">{shown.title}</h2>} />

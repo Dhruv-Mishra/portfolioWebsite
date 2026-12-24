@@ -33,8 +33,6 @@ UA = {"User-Agent": "Mozilla/5.0 (portfolio build-textures)"}
 SOURCES = {
     "canvas": ("polyhaven", "rough_linen", "2k"),
     "cork": ("ambientcg", "Cork004", "1K"),
-    "burlap": ("polyhaven", "hessian_380", "2k"),
-    "cardboard": ("ambientcg", "Paper006", "1K"),
     "wood": ("polyhaven", "oak_veneer_01", "1k"),
 }
 
@@ -151,16 +149,6 @@ def cork(cache):
     c, _ = fetch("cork", cache)
     c = tile(highpass(c, 40), 512, at=(80, 80), scale=0.75)
     return 255 * np.clip(c, 0, 1) ** 0.72
-
-
-def burlap(cache):
-    c, _ = fetch("burlap", cache)
-    return 255 * np.clip(tile(highpass(c, 48), 512, b=64, search=(14, 14), at=(600, 600)), 0, 1)
-
-
-def cardboard(cache):
-    c, _ = fetch("cardboard", cache)
-    return 255 * np.clip(tile(highpass(c, 40), 512, b=128, at=(150, 150)), 0, 1)
 
 
 def wood(cache):
@@ -296,120 +284,28 @@ def coffee_ring(n=384, seed=30):
     return np.clip(a, 0, 150)
 
 
-def foxing(n=512, seed=40):
-    """RGBA of foxing: clustered small age spots and two faint tide-line water stains (tileable)."""
+def torn_card_svg(seed, n=240, band=24, step=6):
+    """A torn piece of cardboard drawn as a cel: cast shadow, ink line, the pale core a tear leaves, then the face.
+    Used as a nine-slice `border-image` (slice = band), so one small file is the whole card and nothing is masked."""
     rng = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:n, 0:n].astype(float)
-    wrapd = lambda p: ((xx - p[0] + n / 2) % n - n / 2, (yy - p[1] + n / 2) % n - n / 2)
-    a = np.zeros((n, n))
-    centres = rng.uniform(0, n, (6, 2))
-    for _ in range(120):
-        p = centres[rng.integers(6)] + rng.normal(0, 60, 2) if rng.random() < 0.7 else rng.uniform(0, n, 2)
-        dx, dy = wrapd(p)
-        rr = np.hypot(dx, dy) * (1 + 0.3 * rng.random() * np.sin(2 * np.arctan2(dy, dx) + rng.uniform(0, 7)))
-        rad = rng.lognormal(0.5, 0.5)
-        a = np.maximum(a, rng.uniform(15, 40) * (np.exp(-(rr / rad) ** 2) + 0.3 * np.exp(-(rr / (2.8 * rad)) ** 2)))
-    for _ in range(2):
-        dx, dy = wrapd(rng.uniform(0, n, 2))
-        th, rot = np.arctan2(dy, dx), rng.uniform(0, np.pi)
-        R = rng.uniform(75, 110) * (1 + 0.15 * np.cos(2 * (th - rot)))
-        R = R * (1 + sum(rng.normal(0, 0.12 / f) * np.cos(f * th + rng.uniform(0, 7)) for f in range(2, 14)))
-        d = R - np.hypot(dx, dy)
-        part = np.clip(0.55 + 0.6 * np.cos(th - rng.uniform(0, 7)), 0, 1)  # the tide line fades out on one side
-        a += smoothstep(-1.2, 1, d) * (26 * part * np.exp(-np.clip(d, 0, None) / 3.5) * np.clip(0.7 + 0.4 * noise(rng, n, 4), 0, 1.3)
-                                        + np.clip(3 + 2 * noise(rng, n, 25), 0, 6))
-    a = np.clip(a, 0, 60)
-    rgb = np.array([0xa8, 0x87, 0x4f]) + np.clip(a / 40, 0, 1)[..., None] * (np.array([0x7a, 0x56, 0x2e]) - np.array([0xa8, 0x87, 0x4f]))
-    return np.dstack([rgb, a])
+    ts = np.arange(band, n - band + 1, step)
 
+    def edge(lo, hi):
+        wave = sum(rng.normal(0, 1) * np.sin(2 * np.pi * k * ts / n + rng.uniform(0, 7)) for k in (1, 2, 3, 5))
+        return np.clip((lo + hi) / 2 + wave / np.abs(wave).max() * (hi - lo) / 2.6 + rng.normal(0, 0.55, len(ts)), lo, hi)
 
-def torn_svg(seed, side):
-    """Repeating torn-paper edge mask (black = kept paper) for one side of a sheet."""
-    rng = np.random.default_rng(seed)
-    xs = np.arange(161) * 1.5  # 0..240
-    base = sum(rng.normal(0, 1.0 if per >= 48 else 0.55) * np.sin(2 * np.pi * xs / per + rng.uniform(0, 7)) for per in (240, 120, 80, 60, 48, 40, 30))
-    k = np.exp(-np.linspace(-2, 2, 5) ** 2)
-    fine = np.real(np.fft.ifft(np.fft.fft(rng.standard_normal(160)) * np.fft.fft(k / k.sum(), 160)))
-    jag = np.append(fine / fine.std() * 0.55 + rng.normal(0, 0.3, 160), 0)
-    jag[-1] = jag[0]
-    y = np.clip(9 + base / np.abs(base).max() * 3.4 + jag, 5, 13)
-    pts = list(zip(xs, y))
-    for i in sorted(rng.choice(np.arange(3, 157), 8, replace=False), reverse=True):  # fibres poking out
-        x0, y0 = pts[i]
-        pts[i + 1:i + 1] = [(x0 + 0.3, min(y0 + rng.uniform(1.2, 2.8), 15.6)), (x0 + 0.6, y0 + 0.2)]
-    specks = [(xs[i] + rng.uniform(-1, 1), min(y[i] + rng.uniform(1.4, 2.6), 15.4), rng.uniform(0.3, 0.55)) for i in rng.integers(2, 158, 5)]
-    tf = {"bottom": lambda x, v: (x, v), "top": lambda x, v: (x, 16 - v), "right": lambda x, v: (v, x), "left": lambda x, v: (16 - v, x)}[side]
-    f = lambda v: f"{v:.1f}".rstrip("0").rstrip(".")
-    xy = lambda x, v: "{},{}".format(*map(f, tf(x, v)))
-    path = "M" + " ".join(xy(*p) for p in [(0, 0)] + pts + [(240, 0)]) + "Z"  # v=0 is the kept side
-    dots = "".join('<circle cx="{}" cy="{}" r="{}"/>'.format(*map(f, tf(x, v)), f(rad)) for x, v, rad in specks)
-    w, h = (240, 16) if side in ("top", "bottom") else (16, 240)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
-            f'preserveAspectRatio="none"><path d="{path}"/>{dots}</svg>\n')
+    def ring(sides):
+        top, right, bottom, left = sides
+        pts = list(zip(ts, top)) + [(n - v, y) for y, v in zip(ts, right)]
+        return pts + [(x, n - v) for x, v in reversed(list(zip(ts, bottom)))] + [(v, y) for y, v in reversed(list(zip(ts, left)))]
 
-
-def torn_frame_svgs(seed, n=240, band=16, step=2):
-    """A sheet torn on all four sides, as a nine-slice `mask-border` source (slice = band, black = kept paper), and
-    its rim: the band of pale fibres just inside each tear. Every side repeats with the edge slice, so `round` tiles
-    meet without a seam; the corners are wherever two tears cross."""
-    rng = np.random.default_rng(seed)
-    period = (n - 2 * band) // step
-    t = np.arange(period) / period
-
-    def wrap_noise(width):
-        k = np.exp(-np.linspace(-2, 2, width) ** 2)
-        x = np.real(np.fft.ifft(np.fft.fft(rng.standard_normal(period)) * np.fft.fft(k / k.sum(), period)))
-        return x / x.std()
-
-    def side():
-        base = sum(rng.normal(0, 1.0 if k < 4 else 0.5) * np.sin(2 * np.pi * k * t + rng.uniform(0, 7)) for k in (1, 2, 3, 4, 5, 7))
-        depth = np.clip(7.5 + base / np.abs(base).max() * 3.2 + wrap_noise(5) * 0.6 + rng.normal(0, 0.25, period), 2.5, 12.5)
-        rim = np.clip(depth + 2.5 + wrap_noise(9) * 1.1, depth + 0.9, band - 0.4)
-        fibres = set(rng.choice(period, 4, replace=False).tolist())
-        return depth, rim, fibres
-
-    def run(depth, fibres=()):
-        """(along, depth) points for one whole side, the period repeating out from the first edge tile."""
-        pts = []
-        for x in range(0, n + 1, step):
-            i = ((x - band) // step) % period
-            pts.append((x, depth[i]))
-            if i in fibres and x < n:
-                pts += [(x + 0.3, max(depth[i] - rng.uniform(1.4, 2.8), 0.4)), (x + 0.6, depth[i] - 0.2)]
-        return pts
-
-    def f(v):
-        s = f"{round(v, 1):g}"
-        if s == "-0":
-            return "0"
-        return s.replace("0.", ".", 1) if s.startswith(("0.", "-0.")) else s
-
-    def path(start, pts, end):
-        """Absolute start, relative steps along the tear, then back round the far side of the sheet."""
-        d = [f"M{f(start[0])},{f(start[1])}L{f(pts[0][0])},{f(pts[0][1])}l"]
-        d.append(" ".join(f"{f(b[0] - a[0])},{f(b[1] - a[1])}" for a, b in zip(pts, pts[1:])))
-        d.append(f"L{f(end[0])},{f(end[1])}Z")
-        return "".join(d)
-
-    def shape(depths):
-        top, bottom, left, right = (run(*d) for d in depths)
-        return (
-            path((0, n), top, (n, n)),
-            path((0, 0), [(x, n - v) for x, v in bottom], (n, 0)),
-            path((n, 0), [(v, y) for y, v in left], (n, n)),
-            path((0, 0), [(n - v, y) for y, v in right], (0, n)),
-        )
-
-    sides = [side() for _ in range(4)]
-    outer = shape([(d, fib) for d, _, fib in sides])
-    inner = shape([(r, ()) for _, r, _ in sides])
-    head = f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}" viewBox="0 0 {n} {n}">'
-    clips = lambda p: "".join(f'<clipPath id="{c}"><path d="{d}"/></clipPath>' for c, d in zip("abc", p[:3]))
-    nest = lambda p: f'<g clip-path="url(#a)"><g clip-path="url(#b)"><path clip-path="url(#c)" d="{p[3]}"/></g></g>'
-    frame = f"{head}<defs>{clips(outer)}</defs>{nest(outer)}</svg>\n"
-    rim = (f'{head}<defs>{clips(inner)}<mask id="m"><rect width="{n}" height="{n}" fill="#fff"/>{nest(inner)}</mask></defs>'
-           f'<rect width="{n}" height="{n}" mask="url(#m)"/></svg>\n')
-    return frame, rim
+    outer = [edge(6, 11) for _ in range(4)]
+    inner = [np.clip(side + rng.uniform(1.6, 4.4, len(ts)), 0, band - 6) for side in outer]
+    path = lambda sides: "M" + " ".join(f"{x:.0f},{y:.1f}".replace(".0", "") for x, y in ring(sides)) + "Z"
+    o, i = path(outer), path(inner)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}" viewBox="0 0 {n} {n}" stroke-linejoin="round">'
+            f'<path d="{o}" transform="translate(5 6)" fill="#000" fill-opacity=".3" stroke="#000" stroke-opacity=".3" stroke-width="2"/>'
+            f'<path d="{o}" fill="#ecdcbd" stroke="#1c1714" stroke-width="3.4"/><path d="{i}" fill="#d2b083"/></svg>\n')
 
 
 # ---------------------------------------------------------------- output
@@ -451,14 +347,11 @@ def main():
         ("canvas-weave", lambda: canvas(args.cache), 35_000, "quality"),
         ("chalk-smudge-2", lambda: white(half(chalk_smudge())), 21_000, "alpha_quality"),
         ("cork", lambda: cork(args.cache), 45_000, "quality"),
-        ("burlap", lambda: burlap(args.cache), 40_000, "quality"),
-        ("cardboard-2", lambda: cardboard(args.cache), 21_000, "quality"),
         ("wood-2", lambda: wood(args.cache), 9_000, "quality"),
         ("chalk-grain-2", lambda: white(chalk_grain(n=128)), 11_000, "alpha_quality"),
         ("coffee-ring-2", lambda: np.dstack([np.full((384, 384, 3), (0x7A, 0x4A, 0x1E), float), coffee_ring()]), 8_000, "alpha_quality"),
-        ("foxing-2", foxing, 13_000, "alpha_quality"),
     ]
-    avif_overlays = {"chalk-smudge-2", "coffee-ring-2", "foxing-2"}
+    avif_overlays = {"chalk-smudge-2", "coffee-ring-2"}
     for name, make, budget, knob in jobs:
         if not only or name in only:
             arr = make()
@@ -474,19 +367,12 @@ def main():
             continue
         with Image.open(args.out / f"{src}.webp") as im:
             im.crop(box(*im.size)).save(args.out / f"{name}.webp", "WEBP", quality=90, method=6)
-    for i, side in enumerate(("top", "bottom", "left", "right")):
-        if only and f"torn-{side}" not in only:
-            continue
-        p = args.out / f"torn-{side}.svg"
-        p.write_text(torn_svg(50 + i, side), encoding="utf-8", newline="\n")
-        print(f"{p.name:18} {p.stat().st_size:6} B")
     for i in (1, 2, 3):
-        for kind, svg in zip(("frame", "rim"), torn_frame_svgs(60 + i)):
-            if only and f"torn-{kind}-{i}" not in only:
-                continue
-            p = args.out / f"torn-{kind}-{i}.svg"
-            p.write_text(svg, encoding="utf-8", newline="\n")
-            print(f"{p.name:18} {p.stat().st_size:6} B")
+        if only and f"torn-card-{i}" not in only:
+            continue
+        p = args.out / f"torn-card-{i}.svg"
+        p.write_text(torn_card_svg(70 + i), encoding="utf-8", newline="\n")
+        print(f"{p.name:18} {p.stat().st_size:6} B")
 
 
 if __name__ == "__main__":

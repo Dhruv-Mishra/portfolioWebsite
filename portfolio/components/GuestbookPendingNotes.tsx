@@ -41,7 +41,7 @@ export default function GuestbookPendingNotes({ approvedEntries }: GuestbookPend
               style={{ '--disco-motion-delay': `${index * 120}ms` } as CSSProperties}
               className={cn(
                 'relative w-full max-w-full bg-note-paper text-[var(--c-ink)]',
-                'border border-orange-300/40 dark:border-orange-400/25 shadow-md',
+                'shadow-sticker',
                 'font-hand p-5 pt-7 pb-8 rotate-1 overflow-hidden',
               )}
             >

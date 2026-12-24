@@ -394,9 +394,8 @@ export default function GuestbookForm() {
         key={formKey}
         onSubmit={handleSubmit}
         className={cn(
-          'note-material relative -rotate-1 shadow-md',
+          'note-material relative -rotate-1',
           'p-5 pt-7 md:p-6 md:pt-9 pb-9 md:pb-10',
-          'border border-yellow-300/40 dark:border-yellow-400/20',
           'font-hand text-[var(--c-ink)]',
           // The first form is on the page from the first paint; only a fresh one after signing pops in.
           formKey > 0 && state !== 'flying' && 'guestbook-form-refresh',
@@ -460,7 +459,7 @@ export default function GuestbookForm() {
             <p
               id="guestbook-inline-error"
               role="alert"
-              className="flex items-center gap-1 mt-1 font-hand text-xs text-rose-700 [[data-notes=sticky].dark_&]:text-rose-300"
+              className="flex items-center gap-1 mt-1 font-hand text-xs text-rose-700"
             >
               <AlertTriangle size={12} aria-hidden="true" />
               {inlineError.message}
@@ -597,7 +596,7 @@ export default function GuestbookForm() {
                     aria-label="Mini doodle drawing pad"
                     className={cn(
                       'block aspect-[2/1] w-full rounded-md border border-[color-mix(in_srgb,var(--c-ink)_26%,transparent)]',
-                      'bg-[color-mix(in_srgb,var(--material-tint,var(--c-paper))_72%,#ffffff)] [[data-notes=sticky].dark_&]:bg-[color-mix(in_srgb,var(--material-tint)_85%,#ffffff)]',
+                      'bg-[color-mix(in_srgb,var(--material-tint,var(--c-paper))_72%,#ffffff)]',
                       'shadow-inner touch-none select-none',
                       sketchStrokes.length >= MAX_SKETCH_STROKES ? 'cursor-not-allowed' : 'cursor-crosshair',
                     )}

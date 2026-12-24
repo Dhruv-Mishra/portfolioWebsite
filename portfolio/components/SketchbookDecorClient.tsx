@@ -30,7 +30,6 @@ interface Sprite {
     /** Only where wide margins leave room (≥1280px). */
     wide?: true;
     /** Drifts gently, like paper in a draught. */
-    drift?: true;
     /** --t/--l/--r/--b/--w place it on desktop; --mt/--ml/--mr/--mb/--mw on phones; --rot tilts it. */
     place: SpriteStyle;
     art: ReactNode;
@@ -60,7 +59,7 @@ const SPRITES: readonly Sprite[] = [
         ),
     },
     {
-        id: 'plane', theme: 'any', tier: 'some', mobile: true, drift: true,
+        id: 'plane', theme: 'any', tier: 'some', mobile: true,
         place: { '--b': '15%', '--r': '5.5rem', '--w': '60px', '--rot': '-12deg', '--mt': '8.5rem', '--mb': 'auto', '--mr': '0.25rem', '--mw': '34px', color: 'var(--d-blue)' },
         art: <svg viewBox="0 0 24 24" {...LINE}><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" /></svg>,
     },
@@ -70,7 +69,7 @@ const SPRITES: readonly Sprite[] = [
         art: <svg viewBox="0 0 70 50" {...LINE}><circle cx="35" cy="25" r="15" /><ellipse cx="35" cy="25" rx="30" ry="10" transform="rotate(-15 35 25)" /></svg>,
     },
     {
-        id: 'crane', theme: 'any', tier: 'some', drift: true,
+        id: 'crane', theme: 'any', tier: 'some',
         place: { '--t': '46%', '--r': '4.5rem', '--w': '88px', '--rot': '6deg', color: 'var(--d-red)' },
         art: (
             <svg viewBox="0 0 120 80" {...LINE}>
@@ -79,7 +78,7 @@ const SPRITES: readonly Sprite[] = [
         ),
     },
     {
-        id: 'boat', theme: 'any', tier: 'lots', wide: true, drift: true,
+        id: 'boat', theme: 'any', tier: 'lots', wide: true,
         place: { '--b': '18%', '--l': '2.25rem', '--w': '96px', '--rot': '-4deg', color: 'var(--d-blue)' },
         art: (
             <svg viewBox="0 0 120 76" {...LINE}>
@@ -241,7 +240,6 @@ export default function SketchbookDecor() {
                     data-tier={sprite.tier}
                     data-m={sprite.mobile ? '' : undefined}
                     data-wide={sprite.wide ? '' : undefined}
-                    data-drift={sprite.drift ? '' : undefined}
                     style={{ ...sprite.place, '--d': index } as CSSProperties}
                 >
                     {/* A clip window and the ink inside it slide in opposite directions, so the drawing is wiped on without repainting. */}

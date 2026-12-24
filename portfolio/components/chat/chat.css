@@ -178,21 +178,6 @@
 }
 .chat-slot[data-from="user"] { margin-inline: auto .25rem; }
 
-.chat-slot::before,
-.chat-slot::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  bottom: .625rem;
-  left: .5rem;
-  width: 42%;
-  height: 45%;
-  max-height: 5rem;
-  box-shadow: 0 .625rem .75rem var(--c-note-curl);
-  rotate: -3deg;
-}
-.chat-slot::after { left: auto; right: .5rem; rotate: 3deg; }
-
 .chat-note {
   position: relative;
   border-radius: 2px;
@@ -216,31 +201,12 @@
 }
 
 /* A ruled index card: a red line under the header, blue rules under each line of the reply. */
-html:not([data-notes="sticky"]):not([data-notes="cardboard"]) .chat-note[data-from="ai"] {
-  background-image:
-    var(--material-age),
-    var(--material-dim),
-    var(--material-light),
-    linear-gradient(rgb(214 72 72 / .5), rgb(214 72 72 / .5)),
-    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgb(70 130 205 / .26) 0 var(--rule)),
-    var(--tex-grain);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 1.5px, 100% 100%, var(--material-grain-size) var(--material-grain-size);
-  background-position: 0 0, 0 0, 0 0, 0 calc(var(--head) - 2px), 0 calc(var(--head) - 5px), 0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
-  background-blend-mode: normal, normal, soft-light, normal, normal, soft-light;
-}
-
-/* Flat sticky notes keep the theme's chat colours. */
-html[data-notes="sticky"] .chat-note[data-from="ai"] { --note-paper: var(--note-ai); color: var(--note-ai-ink); }
-html[data-notes="sticky"] .chat-note[data-from="user"] { --note-paper: var(--note-user); color: var(--note-user-ink); }
-
-/* On kraft, Dhruv's cards turn to cardboard but your notes and the pad stay yellow, so the two writers never blur. */
-html[data-notes="cardboard"] :is(.chat-note[data-from="user"], .chat-dock > .chat-pad) {
-  --material-tint: var(--material-physical);
-  --c-ink: var(--note-ink);
-  background-image: var(--material-age), var(--material-dim), var(--material-light), var(--tex-grain);
-  background-size: 100% 100%, 100% 100%, 100% 100%, var(--material-grain-size) var(--material-grain-size);
-  background-blend-mode: normal, normal, soft-light, soft-light;
+.chat-note[data-from="ai"] {
+  background:
+    var(--cel-shade),
+    linear-gradient(rgb(214 72 72 / .6), rgb(214 72 72 / .6)) 0 calc(var(--head) - 2px) / 100% 2px no-repeat,
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgb(70 130 205 / .3) 0 var(--rule)) 0 calc(var(--head) - 5px) no-repeat,
+    var(--material-tint);
 }
 
 .chat-note-head {
@@ -446,8 +412,7 @@ html:not([data-reduced-motion]):not([data-disco="on"]) .chat-slot[data-enter]::a
   rotate: 1.5deg;
 }
 .chat-alert[data-tone="error"] { rotate: -1deg; }
-html:not([data-notes="sticky"]) .chat-alert[data-tone] { --c-ink: var(--alert-ink); }
-html[data-notes="sticky"] .chat-alert[data-tone] { --note-paper: var(--color-paper-coral); color: var(--alert-ink); }
+.chat-alert[data-tone] { --c-ink: var(--alert-ink); }
 html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms var(--ease-paper) backwards; }
 
 /* ── Suggestion chips: paper scraps and kraft action tags ──────────────────── */
@@ -475,7 +440,7 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
   font-size: .875rem;
   line-height: 1.2;
   text-align: left;
-  box-shadow: var(--shadow-sticker), 0 6px 10px -8px rgb(0 0 0 / .45);
+  box-shadow: var(--shadow-sticker);
   rotate: var(--chip-tilt);
   transition: translate var(--dur-quick) var(--ease-paper), rotate var(--dur-quick) var(--ease-paper), box-shadow var(--dur-quick) var(--ease-paper), scale var(--dur-micro) var(--ease-paper);
 }
@@ -510,11 +475,6 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
   border-radius: 50%;
   background: radial-gradient(circle, rgb(20 12 4 / .75) 0 2px, color-mix(in srgb, var(--cardboard-tint) 70%, #fff) 2.5px 4px, rgb(0 0 0 / .18) 4.5px);
 }
-html:not([data-notes="sticky"]) .chat-chip[data-kind="action"] {
-  background-image: var(--material-light), var(--tex-cardboard);
-  background-size: 100% 100%, 240px 240px;
-  background-blend-mode: soft-light, soft-light;
-}
 
 /* Holographic party paper: the chip says what it does before you press it. */
 .chat-chip[data-kind="disco"] {
@@ -533,15 +493,8 @@ html:not([data-notes="sticky"]) .chat-chip[data-kind="action"] {
 }
 .chat-chip[data-kind="matrix"] .chat-chip-kind { letter-spacing: .2em; }
 
-html[data-notes="sticky"] .chat-chip:not([data-kind="disco"], [data-kind="matrix"]) {
-  color: var(--c-ink);
-  background-color: var(--c-paper);
-  border: 1.5px solid var(--c-grid);
-}
-html[data-notes="sticky"] .chat-chip[data-kind="action"] { border-color: color-mix(in srgb, var(--color-pin-amber) 70%, transparent); }
-
 @media (hover: hover) and (pointer: fine) {
-  .chat-chip:hover { translate: 0 -2px; rotate: 0deg; box-shadow: var(--shadow-sticker), 0 12px 16px -10px rgb(0 0 0 / .5); }
+  .chat-chip:hover { translate: 0 -2px; rotate: 0deg; }
 }
 
 @keyframes chat-chip-in { from { opacity: 0; translate: 0 .625rem; rotate: calc(var(--chip-tilt) + 3deg); } }
@@ -572,16 +525,6 @@ html:not([data-reduced-motion]):not([data-disco="on"]) .chat-chip[data-enter] { 
   background-color: var(--cardboard-tint);
   box-shadow: var(--shadow-sticker);
   rotate: -1.2deg;
-}
-html:not([data-notes="sticky"]) .chat-tools {
-  background-image: var(--material-light), var(--tex-cardboard);
-  background-size: 100% 100%, 240px 240px;
-  background-blend-mode: soft-light, soft-light;
-}
-html[data-notes="sticky"] .chat-tools {
-  color: var(--c-ink);
-  background-color: var(--c-paper);
-  border: 1px dashed color-mix(in srgb, var(--c-ink) 25%, transparent);
 }
 .chat-tools > * + * { border-left: 1px dashed color-mix(in srgb, currentColor 30%, transparent); }
 
@@ -637,16 +580,9 @@ html[data-notes="sticky"] .chat-tools {
   rotate: -.35deg;
   outline: 2px solid transparent;
   outline-offset: 4px;
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--material-tint) 82%, #000),
-    0 3px 0 -1px var(--material-tint),
-    0 4px 0 -1px color-mix(in srgb, var(--material-tint) 80%, #000),
-    0 6px 0 -2px var(--material-tint),
-    0 7px 0 -2px color-mix(in srgb, var(--material-tint) 76%, #000),
-    0 18px 22px -12px rgb(0 0 0 / .5);
+  box-shadow: 0 0 0 2px var(--cel-line), 2px 5px 0 1px var(--material-tint), 2px 5px 0 3px var(--cel-line), 7px 11px 0 3px var(--cel-cast);
   transition: outline-color var(--dur-quick);
 }
-html[data-notes="sticky"] .chat-dock > .chat-pad { --note-paper: var(--note-user); color: var(--note-user-ink); }
 .chat-dock > .chat-pad:has(textarea:focus-visible) { outline-color: var(--board-focus); }
 
 .chat-pad-row { display: flex; align-items: flex-end; gap: .25rem; }
@@ -698,11 +634,11 @@ html[data-notes="sticky"] .chat-dock > .chat-pad { --note-paper: var(--note-user
 .chat-send svg { width: 1.125rem; height: 1.125rem; }
 
 /* The shared mic and listening controls bring dark-theme reds; on paper in either theme the red has to be ink. */
-html:not([data-notes="sticky"]) .chat-pad button[aria-pressed="true"] {
+.chat-pad button[aria-pressed="true"] {
   color: color-mix(in srgb, var(--color-pin-red) 80%, var(--note-ink));
   background-color: color-mix(in srgb, var(--color-pin-red) 14%, transparent);
 }
-html.dark:not([data-notes="sticky"]) .chat-pad .dark\:text-red-400 { color: color-mix(in srgb, var(--color-pin-red) 80%, var(--note-ink)); }
+html.dark .chat-pad .dark\:text-red-400 { color: color-mix(in srgb, var(--color-pin-red) 80%, var(--note-ink)); }
 
 /* ── Confirm dialog ────────────────────────────────────────────────────────── */
 
@@ -827,6 +763,6 @@ html[data-disco="on"]:not([data-reduced-motion]) .chat-slot {
 }
 
 /* The matrix puzzle replies are written on paper here, so they take paper inks in both themes. */
-html:not([data-notes="sticky"]) .chat-note .matrix-chat-denied { color: #b91c1c; }
-html:not([data-notes="sticky"]) .chat-note .matrix-chat-key { color: #065f46; background: rgb(6 78 59 / .12); border-color: rgb(4 120 87 / .55); }
-html:not([data-notes="sticky"]) .chat-note .matrix-chat-key[data-copied="true"] { color: #064e3b; background: rgb(16 185 129 / .22); }
+.chat-note .matrix-chat-denied { color: #b91c1c; }
+.chat-note .matrix-chat-key { color: #065f46; background: rgb(6 78 59 / .12); border-color: rgb(4 120 87 / .55); }
+.chat-note .matrix-chat-key[data-copied="true"] { color: #064e3b; background: rgb(16 185 129 / .22); }

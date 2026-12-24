@@ -29,22 +29,6 @@
   rotate: calc(var(--note-tilt) * var(--c-project-compact));
 }
 
-/* Paper curl: shadows under both bottom corners that spread as the card lifts. */
-.project-cards > li::before,
-.project-cards > li::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  bottom: .875rem;
-  left: .5rem;
-  width: 45%;
-  height: 40%;
-  box-shadow: 0 .75rem .75rem var(--c-note-curl);
-  rotate: -3deg;
-  transition: box-shadow var(--dur-quick) var(--ease-paper), translate var(--dur-quick) var(--ease-paper);
-}
-.project-cards > li::after { left: auto; right: .5rem; rotate: 3deg; }
-
 [data-accent="emerald"] { --accent: #10b981; }
 [data-accent="amber"] { --accent: #f59e0b; }
 [data-accent="violet"] { --accent: #8b5cf6; }
@@ -56,66 +40,32 @@
 [data-accent="green"] { --accent: #22c55e; }
 
 .project-card {
-  --fold: var(--c-corner-fold);
   --hover-tilt-lift: var(--c-project-hover-lift);
   --hover-tilt-scale: var(--c-project-hover-scale);
   position: relative;
   height: 100%;
   color: var(--c-ink);
-  box-shadow: var(--shadow-note);
 }
 .project-card:has(.project-card-link:focus-visible:not([data-quiet-focus])) { outline: 2px solid var(--c-focus); outline-offset: 5px; }
 .project-card:active { scale: .985; }
 /* Keep the opener focusable during the return flight. Only the paper leaves the wall. */
-.project-card[data-away] { box-shadow: none; }
-.project-cards > li:has(> [data-away])::before,
-.project-cards > li:has(> [data-away])::after { opacity: 0; }
-.project-card[data-away]::after,
 .project-card[data-away] .project-card-paper { opacity: 0; }
 
-/* Torn cards and a dog-eared corner do not mix. */
-html[data-torn="on"]:not([data-notes="sticky"]) .project-card { --fold: 0px; }
-
-/* No two cards tore the same way: three tears, three depths, on cycles that do not line up. */
-.project-cards > li:nth-child(3n + 2) { --torn-frame: url("/resources/textures/torn-frame-2.svg"); --torn-rim: url("/resources/textures/torn-rim-2.svg"); }
-.project-cards > li:nth-child(3n) { --torn-frame: url("/resources/textures/torn-frame-3.svg"); --torn-rim: url("/resources/textures/torn-rim-3.svg"); }
-.project-cards > li:nth-child(4n + 2) { --torn-w: 14px; }
-.project-cards > li:nth-child(4n + 3) { --torn-w: 10px; }
-.project-cards > li:nth-child(4n) { --torn-w: 13px; }
-
-/* Corner fold: the clipped corner shows a shadow on the wall, the flap shows the paper's underside. */
-.project-card-paper,
-.project-sheet {
-  position: relative;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
-}
-.project-card::after,
-.project-card-paper::after,
-.project-sheet::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: var(--fold);
-  height: var(--fold);
-  pointer-events: none;
-}
-.project-card::after { background: var(--note-fold-shadow); }
-/* Real paper on a board casts a dark shadow in either theme. */
-html:not([data-notes="sticky"]) .project-card::after { background: linear-gradient(135deg, transparent 50%, rgb(0 0 0 / .15) 50%); }
-html.dark:not([data-notes="sticky"]) .project-card::after { background: linear-gradient(135deg, transparent 50%, rgb(0 0 0 / .3) 50%); }
-.project-card-paper::after,
-.project-sheet::after {
-  background: var(--note-fold-underside);
-  clip-path: polygon(0 0, 0 100%, 100% 0);
-}
+/* The whole card is one inked nine-slice drawing (scripts/build-textures.py): no mask, blend or blur to repaint. No two
+   neighbours tore the same way. */
+.project-cards > li:nth-child(3n + 2) { --torn-card: url("/resources/textures/torn-card-2.svg"); }
+.project-cards > li:nth-child(3n) { --torn-card: url("/resources/textures/torn-card-3.svg"); }
 
 .project-card-paper {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   padding: 2rem 1.25rem 1.125rem;
+  border: 1px solid transparent;
+  border-image: var(--torn-card, url("/resources/textures/torn-card-1.svg")) 24 fill / 24px / 7px stretch;
 }
+.note-material.project-card-paper { background: none; box-shadow: none; }
 
 .project-card-tape,
 .project-sheet-tape {
@@ -308,8 +258,6 @@ html.dark:not([data-notes="sticky"]) .project-card::after { background: linear-g
   .project-wall-title { margin-left: max(1.5rem, (100cqi - var(--c-project-wall-max-w)) / 2 + 1rem); font-size: var(--t-h1-md); }
   .project-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.75rem 2.75rem; padding-top: 3rem; }
   .project-cards > li { rotate: var(--note-tilt); translate: 0 var(--note-drop); }
-  .project-cards > li::before,
-  .project-cards > li::after { bottom: 1rem; box-shadow: 0 .875rem .75rem var(--c-note-curl); }
   .project-card-paper { padding: 2.25rem 1.5rem 1.25rem; }
   .project-card-play { opacity: .6; scale: .85; }
 }
@@ -319,8 +267,6 @@ html.dark:not([data-notes="sticky"]) .project-card::after { background: linear-g
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .project-cards > li:hover::before,
-  .project-cards > li:hover::after { box-shadow: 0 1.375rem 1.125rem var(--c-note-curl); translate: 0 .25rem; }
   .project-card:hover .project-card-photo { rotate: calc(var(--photo-tilt) * .4); }
   .project-card:hover .project-card-image::after { opacity: 1; }
   .project-card:hover .project-card-more { color: var(--c-ink); translate: .125rem 0; }
@@ -328,28 +274,16 @@ html.dark:not([data-notes="sticky"]) .project-card::after { background: linear-g
 .project-card:is(:hover, :focus-within) .project-card-play { opacity: 1; scale: 1.06; }
 html[data-reduced-motion] .project-card:active { scale: none; }
 
-/* Cards land on the wall: the first row on load, the rest as they scroll in where scroll timelines exist. */
-@keyframes project-card-land {
-  from { opacity: 0; translate: 0 -1rem; scale: 1.035; }
-  55% { opacity: 1; }
-  to { opacity: 1; translate: 0 0; scale: 1; }
-}
-html:not([data-reduced-motion]) .project-cards > li {
-  animation: project-card-land 620ms var(--ease-paper) var(--enter-delay) both;
-}
-@supports (animation-timeline: view()) {
-  html:not([data-reduced-motion]) .project-cards > li:nth-child(n + 4) {
-    animation-delay: 0s;
-    animation-timeline: view();
-    animation-range: entry 0% entry 55%;
-  }
+/* The first row lands on the wall when the site opens here. After that the page turn is the entrance. */
+html:not([data-reduced-motion], [data-settled]) .project-cards > li:nth-child(-n + 3) {
+  --from: translateY(-1rem) scale(1.035);
+  animation: enter var(--dur-enter) var(--ease-lift) var(--enter-delay) backwards;
 }
 
 /* Very wide boards (2560px and up) hang four across, still clear of the margin doodles. */
 @container (min-width: 116rem) {
   .project-wall > * { --c-project-wall-max-w: 96rem; }
   .project-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  html:not([data-reduced-motion]) .project-cards > li:nth-child(4) { animation: project-card-land 620ms var(--ease-paper) var(--enter-delay) both; }
 }
 
 /* Expanded note (dialog). It flies out of the card it came from (lib/flight.ts) and stays square while reading. */
@@ -360,16 +294,23 @@ html:not([data-reduced-motion]) .project-cards > li {
   transform: none !important;
   animation: project-sheet-in var(--dur-enter) var(--ease-lift) both;
 }
-html[data-flight="fade"] .project-modal[data-presence-state="entered"] { animation: presence-fade-in var(--dur-panel) ease-out both; }
 .project-modal:is([data-flying], [data-flown]) { animation: none; }
-.project-modal[data-flying] { opacity: 1 !important; }
+.project-modal[data-flying]:not([data-held]) { opacity: 1 !important; }
+/* The room dims as the card leaves the wall, not while its tape is still peeling. */
+.presence-backdrop:has(+ * [data-held]) { animation: none; opacity: 0; }
 @keyframes project-sheet-in { from { opacity: 0; translate: 0 1.5rem; scale: .84; } }
 
 .project-sheet-tape { top: -.875rem; left: 50%; width: var(--c-project-tape-w); height: var(--c-project-tape-h); rotate: -2deg; }
 /* When a wall note flies, its rolled tape stays at its place on the wall. */
 .project-modal[data-flown] > .project-sheet-tape { display: none; }
+/* Cards below the fold are skipped until they are near, so opening the wall lays out one row, not eleven cards. */
+@supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
+  .project-cards > li:nth-child(n + 4) { content-visibility: auto; contain-intrinsic-size: auto 31rem; overflow-clip-margin: 3rem; }
+}
+
 .project-sheet {
-  --fold: var(--c-corner-fold);
+  position: relative;
+  box-shadow: var(--shadow-note);
   --project-media-control: color-mix(in srgb, var(--c-polaroid-ink) 85%, transparent);
   padding: 1.75rem 1.25rem 2.5rem;
 }

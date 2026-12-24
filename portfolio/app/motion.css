@@ -85,7 +85,9 @@ body:has([data-route-pending]) .route-loading {
 dialog:modal [data-route-pending] { display: inline; margin-inline-start: .35em; }
 
 .nav-tab-link .nav-tab { transform: translateY(var(--tab-y)); }
-.nav-tab-link:has([data-route-pending]) .nav-tab { transform: translateY(var(--tab-active)); opacity: 1; scale: 1.1; }
+.nav-tab-link:has([data-route-pending]) .nav-tab { transform: translateY(var(--tab-active)); scale: 1.1; }
+/* The tab being left goes back up at the same time. */
+nav:has([data-route-pending]) .nav-tab-link[aria-current]:not(:has([data-route-pending])) .nav-tab { transform: translateY(var(--tab-rest)); scale: 1; }
 
 /* ── Answers to a hover or a press ─────────────────────────────────────────── */
 

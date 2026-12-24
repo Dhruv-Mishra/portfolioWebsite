@@ -23,6 +23,7 @@ const LINKS: NavItem[] = [
 const COLOR_ORDER = ['pink', 'yellow', 'green', 'coral'] as const;
 const NAV_STYLE = {
     zIndex: Z_INDEX.nav,
+    '--tab-rest': `${NAV_POSITIONS.default}px`,
     '--tab-active': `${NAV_POSITIONS.active}px`,
     '--tab-hover': `${NAV_POSITIONS.hovered}px`,
 } as CSSProperties;

@@ -114,7 +114,7 @@ const SPRITES: readonly Sprite[] = [
         ),
     },
     {
-        id: 'tree', theme: 'board', tier: 'some',
+        id: 'tree', theme: 'board', tier: 'some', wide: true,
         place: { '--t': '44%', '--l': '1.25rem', '--w': '118px', '--rot': '-3deg', color: CHALK_INK.blue },
         art: (
             <svg viewBox="0 0 140 110">

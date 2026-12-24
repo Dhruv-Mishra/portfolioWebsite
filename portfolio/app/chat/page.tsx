@@ -1,16 +1,9 @@
-"use client";
-
-import { useEffect, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import StickyNoteChat from '@/components/StickyNoteChat';
-import { unlockSticker } from '@/hooks/useStickers';
+import Lettering from '@/components/ui/Lettering';
+import title from '@/components/ui/titles/chat.json';
 
 export default function ChatPage() {
-  // Scope-cut: emit on page mount rather than on first message.
-  // Opening the dedicated chat page is itself the meaningful signal.
-  useEffect(() => {
-    unlockSticker('full-chat');
-  }, []);
-
   return (
     <div className="h-full overflow-hidden">
       <div
@@ -19,7 +12,7 @@ export default function ChatPage() {
         style={{ '--disco-motion-delay': '140ms' } as CSSProperties}
         className="h-full max-w-3xl mx-auto flex flex-col"
       >
-        <StickyNoteChat />
+        <StickyNoteChat title={<Lettering title={title} />} />
       </div>
     </div>
   );

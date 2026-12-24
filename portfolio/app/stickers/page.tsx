@@ -4,7 +4,7 @@
  * Sticker Drawer — the achievement album page.
  *
  * Structure:
- *   - Header: title in sticker letters + subtitle.
+ *   - Header: hand-drawn title + subtitle.
  *   - SuperuserBanner (only when earned): premium gold-foil hero card at
  *     the top, taller/wider than a grid cell. The inline superuser tile
  *     is NOT appended to the grid anymore — the banner owns the celebration.
@@ -28,7 +28,8 @@ import { cn } from '@/lib/utils';
 import { STICKER_TOKENS } from '@/lib/designTokens';
 import SuperuserBanner from '@/components/SuperuserBanner';
 import EscapeBanner from '@/components/matrix/EscapeBanner';
-import WordArt from '@/components/ui/WordArt';
+import Lettering from '@/components/ui/Lettering';
+import title from '@/components/ui/titles/stickers.json';
 import './stickers.css';
 
 const ESCAPE_GLOW_SEEN_KEY = 'dhruv-escape-banner-seen-at';
@@ -97,8 +98,8 @@ export default function StickerDrawerPage() {
       <div className="max-w-6xl mx-auto">
         {/* ─── Header ─── */}
         <header className="text-center mb-6 md:mb-8">
-          <h1><WordArt text="The Sticker Drawer" material="sticker" /></h1>
-          <p className="mt-2 font-hand text-lg md:text-xl text-[var(--c-ink-muted)]">
+          <h1><Lettering title={title} /></h1>
+          <p className="mt-4 font-hand text-lg md:text-xl text-[var(--c-ink-muted)]">
             You get these for poking around. Some are hidden on purpose.
           </p>
         </header>

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { TornPaper } from '@/components/ui/TornPaper';
-import WordArt from '@/components/ui/WordArt';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
 import { requestVoiceMode } from '@/lib/voiceModeStore';
 import './pinboard.css';
@@ -14,6 +13,8 @@ export interface BoardNote {
   /** Optional fragment id for deep links (e.g. /about#resume). */
   anchor?: string;
   title: string;
+  /** The title drawn by hand, where the note carries the page's own heading. */
+  lettering?: ReactNode;
   /** The page title lives on the first note; the open sheet always uses h2. */
   heading?: 'h1' | 'h2';
   paper: BoardPaper;
@@ -120,7 +121,7 @@ export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
                 data-paper={note.paper}
                 aria-labelledby={`board-${note.id}-title`}
               >
-                <Heading id={`board-${note.id}-title`} className="board-note-title font-hand ink-heavy">{note.heading === 'h1' ? <WordArt text={note.title} material="marker" /> : note.title}</Heading>
+                <Heading id={`board-${note.id}-title`} className="board-note-title font-hand ink-heavy">{note.lettering ?? note.title}</Heading>
                 {note.clamp ? (
                   <div className="board-note-body board-note-body--clamped" data-clamp={note.id} data-clipped={fits ? undefined : ''}>{note.body}</div>
                 ) : (

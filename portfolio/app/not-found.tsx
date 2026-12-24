@@ -3,7 +3,8 @@ import Link from '@/components/RouteLink';
 import { Home, FileQuestion } from 'lucide-react';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import { PROJECT_TOKENS } from '@/lib/designTokens';
-import WordArt from '@/components/ui/WordArt';
+import Lettering from '@/components/ui/Lettering';
+import title from '@/components/ui/titles/missing.json';
 
 // A missing page is not the home page: its own title, and no canonical pointing search engines at `/`.
 export const metadata: Metadata = {
@@ -43,7 +44,7 @@ export default function NotFound() {
             <FileQuestion size={96} className="text-[var(--c-ink)]/40 mx-auto" strokeWidth={1.5} aria-hidden="true" />
           </div>
 
-          <h1 className="mb-3"><WordArt text="404" material="paper" className="text-7xl md:text-8xl" /></h1>
+          <h1 className="mb-3"><Lettering title={title} className="missing-title" /></h1>
 
           <h2 className="text-3xl md:text-4xl font-hand font-bold text-[var(--c-ink)] mb-5">
             Missing Page

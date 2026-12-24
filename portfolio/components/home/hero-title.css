@@ -1,57 +1,14 @@
-/* The home title. Paper: marker colour a little off its pen outline, with a few darker strokes. Board: the letters are
-   outlined in chalk and hatched in, and the board shows between the strokes. */
-.hero-title {
+/* The home title: the shared lettering (components/ui/lettering.css), larger, and set the way it was drawn. */
+.hero-title .lettering {
   /* "Dhruv?" is about 5.1 sizes wide; it sets how big the title can be. */
   --size: clamp(2.75rem, 16.4vw, 6.25rem);
-  --ground: #fffdf6;
-  --outline: #2d2a2e;
-  display: grid;
-  justify-items: center;
+  --fall: -34rem;
   rotate: -3deg;
 }
-.hero-row, .hero-line { display: flex; }
-.hero-line[data-line="0"] { --colour: #ff9c80; --stroke: #d9553f; font-size: calc(var(--size) * .92); }
-/* Small, a step down, and tucked onto the "o". */
-.hero-line[data-line="1"] { --colour: #92c4ff; --stroke: #3f7fd6; align-self: flex-end; z-index: 1; margin: 0 0 -.2em -.36em; font-size: calc(var(--size) * .54); }
-.hero-line[data-line="2"] { --colour: #ffd76e; --stroke: #dd8f1e; margin-top: -.19em; font-size: var(--size); }
-.dark .hero-title { --ground: var(--c-paper); }
-.dark .hero-line[data-line="0"] { --colour: #f6bccb; }
-.dark .hero-line[data-line="1"] { --colour: #b3daf3; }
-.dark .hero-line[data-line="2"] { --colour: #fbf0b0; }
+.hero-title .lettering-row + .lettering-row { margin-top: calc(var(--size) * -.19); }
+/* "is" is small, a step down, and tucked onto the "o". */
+.hero-title .lettering-word + .lettering-word { z-index: 1; margin: 0 0 -.2em -.36em; }
 
-/* Letters overlap by the padding their line needs, so the word stays tightly set. */
-.hero-letter {
-  width: calc(var(--w) * 1em);
-  margin-inline: calc((var(--pad) * -1.08 - var(--kern)) * 1em) calc(var(--pad) * -1.08em);
-  translate: 0 var(--sit);
-  rotate: var(--tilt);
-  transform-origin: 50% 88%;
-}
-.hero-letter svg { display: block; width: 100%; height: auto; overflow: visible; }
-.hero-cast { fill: rgb(45 42 46 / .13); }
-.hero-ground { fill: var(--ground); }
-.hero-colour { fill: var(--colour); }
-.hero-hatch { fill: none; stroke: var(--stroke); stroke-width: 2.6; stroke-opacity: .5; }
-.hero-outline { fill: none; stroke: var(--outline); stroke-width: 4.5; }
-.hero-second-pass { stroke-width: 1.4; stroke-opacity: .75; }
-[data-ink="bold"] .hero-outline:not(.hero-second-pass) { stroke-width: 7; }
-
-.dark .hero-cast { fill: none; stroke: var(--colour); stroke-width: 3; stroke-opacity: .35; }
-.dark .hero-ground { stroke: var(--ground); stroke-width: 6; }
-.dark .hero-colour { fill-opacity: .42; }
-.dark .hero-hatch { stroke: var(--colour); stroke-width: 4.5; stroke-opacity: .72; }
-.dark .hero-outline { stroke: color-mix(in srgb, var(--colour) 45%, #fff); }
-.dark .hero-second-pass { stroke: #fff; stroke-width: 2; stroke-opacity: .35; }
-
-/* Dropped from above the page: it falls, lands flat, springs back up and settles. */
-@keyframes hero-drop {
-  0% { transform: translateY(-34rem) rotate(calc(var(--tilt) * -3)) scale(.94, 1.12); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
-  46% { transform: translateY(0) scale(.94, 1.12); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  56% { transform: scale(1.24, .68); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  72% { transform: translateY(-11%) scale(.94, 1.09) rotate(calc(var(--tilt) * .5)); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
-  86% { transform: scale(1.07, .93); animation-timing-function: ease-out; }
-  100% { transform: none; }
-}
 /* On later visits in the same session the title only hops: it has already introduced itself. */
 @keyframes hero-hop {
   0% { transform: none; animation-timing-function: ease-out; }
@@ -60,8 +17,8 @@
   78% { transform: scale(1.08, .9); animation-timing-function: ease-out; }
   100% { transform: none; }
 }
-html:not([data-reduced-motion]) .hero-letter { animation: hero-drop 820ms calc(var(--i) * 48ms + 80ms) backwards; }
-html[data-met-hero]:not([data-reduced-motion]) .hero-letter { animation: hero-hop 420ms calc(var(--i) * 28ms + 160ms) backwards; }
+html:not([data-reduced-motion]) .hero-title .lettering-letter { animation: letter-drop 820ms calc(var(--i) * 48ms + 80ms) backwards; }
+html[data-met-hero]:not([data-reduced-motion]) .hero-title .lettering-letter { animation: hero-hop 420ms calc(var(--i) * 28ms + 160ms) backwards; }
 @media (min-width: 1024px) {
-  .hero-title { --size: clamp(4rem, 6.1vw, 5.5rem); justify-items: start; }
+  .hero-title .lettering { --size: clamp(4rem, 6.1vw, 5.5rem); justify-items: start; }
 }

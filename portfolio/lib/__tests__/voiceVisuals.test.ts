@@ -216,15 +216,19 @@ describe('VoiceDoodle', () => {
 });
 
 describe('VoiceDoodle between lines', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let seed = 7;
+    vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  });
   afterEach(() => { vi.useRealTimers(); });
 
   /** Plays `seconds` of a call and returns everything he did. */
   const watch = (seconds: number) => {
     const seen = new Set<string>();
     for (let i = 0; i < seconds * 60; i++) {
-      runFrame();
-      if (!frames.size) now += 16;
+      if (frames.size) runFrame();
+      else now += 16;
       vi.advanceTimersByTime(16);
       if (him().lids < 0.1) seen.add('blink');
       if (figure().dataset.bit) seen.add(figure().dataset.bit!);

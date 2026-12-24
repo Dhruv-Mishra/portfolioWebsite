@@ -94,13 +94,13 @@ class Joint {
 }
 
 export interface DoodleRig {
-  /** Whether he has said hello on this call. */
-  greeted: boolean;
   /** Connects the drawing. The pose carries over, so a second portrait can take over from the first mid-movement. */
   attach(root: Element, readMouth: () => MouthShape | null, still: boolean): () => void;
   /** Moves toward a pose from wherever he is. */
   pose(next: DoodlePose): void;
   blink(): void;
+  /** True the first time only: he says hello once per call. */
+  greets(): boolean;
   /** Starts the loop; it stops by itself once he is still. */
   wake(): void;
 }
@@ -155,6 +155,7 @@ export function createDoodleRig(): DoodleRig {
   let still = false;
   let swapping = false;
   let placed = false;
+  let greeted = false;
   let frame = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let last = 0;
@@ -284,7 +285,7 @@ export function createDoodleRig(): DoodleRig {
     const phoneY = EAR.y + at.phoneY.x + ear.y * at.phoneAtEar.x - shake * 1.2;
     set('phone', 'transform', `translate(${n(phoneX)} ${n(phoneY)}) rotate(${n(phoneTurn)})`);
     const [wx, wy] = [phoneX + PHONE_WRIST * -Math.sin(phoneTurn * RAD), phoneY + PHONE_WRIST * Math.cos(phoneTurn * RAD)];
-    set('phoneArm', 'transform', `translate(${n(wx)} ${n(wy)}) rotate(${n(Math.atan2(wx - 87, 134 - wy) / RAD)})`);
+    set('phoneArm', 'transform', `translate(${n(wx)} ${n(wy)}) rotate(${n(Math.atan2(wx - 87, Math.max(134 - wy, 30)) / RAD)})`);
 
     const wave = Math.sin(clock * 2 * Math.PI * 1.9) * at.waving.x;
     const stroke = clock * 2 * Math.PI;
@@ -293,7 +294,7 @@ export function createDoodleRig(): DoodleRig {
     const across = line < 0.82 ? line / 0.82 : 0.5 + 0.5 * Math.cos((line - 0.82) / 0.18 * Math.PI);
     const pressing = line < 0.82 ? 1 : 0;
     const contact = carried(49, 68);
-    const handTurn = at.handTurn.x + wave * 17 + beat * t * 7 + drift(clock * 1.1, 8) * 3 * t;
+    const handTurn = at.handTurn.x + wave * 15 + beat * t * 7 + drift(clock * 1.1, 8) * 3 * t;
     const handX = at.handX.x + contact.x * at.handOnHead.x + wave * 1.6 + drift(clock, 3) * 1.1 * t + at.writing.x * (across * 13 + Math.sin(stroke * 4.1) * 0.5);
     const handY = at.handY.x + contact.y * at.handOnHead.x + beat * t * 2.6 + drift(clock * 1.2, 5) * 0.8 * t + at.writing.x * (Math.sin(stroke * 5.3) * 0.9 * pressing - (1 - pressing) * 1.4 + across * 0.5);
     const hidden = handY > HAND_HIDDEN_Y;
@@ -389,7 +390,6 @@ export function createDoodleRig(): DoodleRig {
   };
 
   return {
-    greeted: false,
     attach(root, readMouth, holdStill) {
       parts = {};
       for (const name of PARTS) parts[name] = root.querySelector(`[data-part="${name}"]`) ?? undefined;
@@ -419,6 +419,11 @@ export function createDoodleRig(): DoodleRig {
     blink() {
       blinkAt = clock;
       wake();
+    },
+    greets() {
+      const first = !greeted;
+      greeted = true;
+      return first;
     },
     wake,
   };

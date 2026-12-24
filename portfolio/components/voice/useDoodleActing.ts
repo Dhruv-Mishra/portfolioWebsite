@@ -15,8 +15,7 @@ export function useDoodleActing(rootRef: RefObject<HTMLElement | null>, rig: Doo
   useLayoutEffect(() => {
     const root = rootRef.current;
     const base = PHASE_POSES[phase];
-    const greeting = phase === 'speaking' && !rig.greeted;
-    if (greeting) rig.greeted = true;
+    const greeting = phase === 'speaking' && rig.greets();
     rig.pose(base);
     if (!root || reducedMotion) return;
 

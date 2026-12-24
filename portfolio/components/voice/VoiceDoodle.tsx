@@ -39,7 +39,7 @@ export default function VoiceDoodle({ phase, rig, reducedMotion, size = 'hero' }
       <svg {...PART}>
         <clipPath id={`${id}disc`}><circle cx="50" cy="50" r="46" /></clipPath>
         {/* Hands may reach out over the top of the frame but never through the bottom. */}
-        <clipPath id={`${id}open`}><path d="M-60-60H160V50H96A46 46 0 0 1 4 50H-60Z" /></clipPath>
+        <clipPath id={`${id}open`}><path d="M-60-60H160V66H93.1A46 46 0 0 1 6.9 66H-60Z" /></clipPath>
         <circle className="d-paper" cx="50" cy="50" r="46" />
       </svg>
       <div data-part="torso" className="doodle-layer">
@@ -96,7 +96,7 @@ export default function VoiceDoodle({ phase, rig, reducedMotion, size = 'hero' }
         </g></svg>
       </div>
       {/* The near side of the frame, in front of his arms. */}
-      <svg {...PART}><path className="d-rim" d="M4 50a46 46 0 0 0 92 0" /></svg>
+      <svg {...PART}><path className="d-rim" d="M6.9 66A46 46 0 0 0 93.1 66" /></svg>
       <svg {...PART} className="doodle-note"><path d="M8 22V10l9-2v11" /><ellipse cx="5.5" cy="22.5" rx="3" ry="2.3" /><ellipse cx="14.5" cy="19.5" rx="3" ry="2.3" /></svg>
       <span className="doodle-thought"><span /><span /><span /></span>
     </div>

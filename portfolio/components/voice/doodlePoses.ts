@@ -43,7 +43,7 @@ export const PHASE_POSES: Record<VoiceAgentPhase, DoodlePose> = {
   // The line went dead: he takes the handset from his ear and looks at it.
   error: { to: { phoneX: -5, phoneY: 23, phoneTurn: -36, phoneAtEar: 0, eyeX: 0.8, eyeY: 0.9, faceX: 0.7, faceY: 0.7, headTurn: 5, browL: -1.5, browLTilt: -11, browR: -1.2, browRTilt: 9, mouthWidth: 10.5, mouthCurve: -2.6, mouthSmirk: 0, shoulders: 0.8 } },
   // The phone goes down and he waves.
-  exiting: { to: { phoneX: 5, phoneY: 62, phoneTurn: -24, phoneAtEar: 0, headTurn: -4, happy: 1, browL: -1.4, browR: -1.4, mouthWidth: 16, mouthCurve: 3.4, mouthOpen: 0.5, mouthTeeth: 1, mouthSmirk: 0, handX: 14.5, handY: 66, handTurn: -8, elbowX: 25, elbowY: 118, spread: 1.5, thumb: 54, waving: 1 } },
+  exiting: { to: { phoneX: 5, phoneY: 62, phoneTurn: -24, phoneAtEar: 0, headTurn: -4, happy: 1, browL: -1.4, browR: -1.4, mouthWidth: 16, mouthCurve: 3.4, mouthOpen: 0.5, mouthTeeth: 1, mouthSmirk: 0, handX: 16, handY: 65, handTurn: -5, elbowX: 25, elbowY: 118, spread: 1.5, thumb: 54, waving: 1 } },
 };
 
 const OPEN_HAND = { handX: 17, handY: 80, handTurn: -14, elbowX: 27, elbowY: 122, spread: 1.15, ring: 0.18, pinky: 0.22, thumb: 56 } as const;

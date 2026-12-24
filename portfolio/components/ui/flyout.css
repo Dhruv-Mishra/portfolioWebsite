@@ -10,10 +10,11 @@
   padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
   border: 0;
   background: transparent;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
-.flyout[open] { display: grid; place-items: center; }
+/* The column never grows past the screen: a wider sheet would be scrolled sideways when its close button takes focus. */
+.flyout[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
 .flyout::backdrop { background: rgb(18 12 4 / .5); animation: flyout-backdrop-in var(--dur-panel) var(--ease-paper) both; }
 /* The room dims as the note leaves the wall, not while its pin is still being pulled. */
 .flyout:has([data-held])::backdrop { animation: none; opacity: 0; }

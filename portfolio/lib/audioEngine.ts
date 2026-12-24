@@ -12,7 +12,10 @@ export const ROOM_SEND_GAIN = 0.22;
 
 const ROOM_DECAY_TAU = 0.21;
 const ROOM_DAMPING = 0.32;
-const NOISE_SECONDS = 1.0;
+/** Long enough for the longest burst; it is made inside the first tap, so shorter is snappier. */
+const NOISE_SECONDS = 0.5;
+/** The room is built once the animation the first tap started has finished. */
+const ROOM_WARMUP_DELAY_MS = 1200;
 const TAIL_TAUS = 9;
 
 type WebkitWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
@@ -192,13 +195,16 @@ function buildRoomImpulse(ctx: AudioContext): AudioBuffer {
   return impulse;
 }
 
-function scheduleIdleWarmup(task: () => void): () => void {
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(task, { timeout: 1500 });
-    return () => window.cancelIdleCallback?.(id);
-  }
-  const id = setTimeout(task, 0);
-  return () => clearTimeout(id);
+function scheduleWarmup(task: () => void): () => void {
+  let idle = 0;
+  const timer = setTimeout(() => {
+    if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(task, { timeout: 1500 });
+    else task();
+  }, ROOM_WARMUP_DELAY_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle) window.cancelIdleCallback?.(idle);
+  };
 }
 
 function createEngine(): AudioEngine | null {
@@ -245,9 +251,8 @@ function createEngine(): AudioEngine | null {
     },
   };
 
-  // Build the noise buffer and studio room impulse during idle so first-tap INP stays ~0ms.
   warmupCancel?.();
-  warmupCancel = scheduleIdleWarmup(() => {
+  warmupCancel = scheduleWarmup(() => {
     warmupCancel = null;
     if (engine !== created) return;
     if (!noiseBuffer) noiseBuffer = buildNoiseBuffer(ctx);

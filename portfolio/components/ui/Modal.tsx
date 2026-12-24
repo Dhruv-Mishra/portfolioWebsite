@@ -32,13 +32,15 @@ interface ModalProps {
   backdropClassName?: string;
   /** Override Presence unmount delay (ms) when children run a longer exit animation. */
   exitDurationMs?: number;
+  /** The children time their own open and close sounds. */
+  silent?: boolean;
 }
 
 const subscribeToClient = () => () => undefined;
 /** Safety ceiling above the card-flight return animation. */
 const MODAL_EXIT_SAFETY_MS = 800;
 
-interface ModalContentProps extends Omit<ModalProps, 'isOpen'> {
+interface ModalContentProps extends Omit<ModalProps, 'isOpen' | 'silent'> {
   modalRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -144,6 +146,7 @@ export function Modal({
   ariaDescribedBy,
   backdropClassName = "bg-black/20 dark:bg-black/40",
   exitDurationMs,
+  silent = false,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const isClient = useSyncExternalStore(subscribeToClient, () => true, () => false);
@@ -152,8 +155,8 @@ export function Modal({
   useEffect(() => {
     if (prevOpenRef.current === isOpen) return;
     prevOpenRef.current = isOpen;
-    soundManager.play(isOpen ? 'modal-open' : 'modal-close');
-  }, [isOpen]);
+    if (!silent) soundManager.play(isOpen ? 'modal-open' : 'modal-close');
+  }, [isOpen, silent]);
 
   // ── Render ──────────────────────────────────────────────────────────
   if (!isClient) return null;

@@ -61,13 +61,15 @@ export function useFlyout({ turnsOver = false } = {}) {
     // The dialog focused its first control; keep that quiet for a tap or a click.
     if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) moveFocus(document.activeElement);
     dialog.dataset.state = 'open';
-    soundManager.play('modal-open');
     openPanel();
     phaseRef.current = 'open';
-    if (mode === 'fade') return;
-    const fastener = shownFastener(slots.current.get(openId));
-    if (fastener) soundManager.play('fastener-off');
-    const delay = release(fastener, note);
+    const cue = turnsOver ? 'card-flip' : 'modal-open';
+    if (mode === 'fade') {
+      soundManager.play(cue);
+      return;
+    }
+    const delay = release(shownFastener(slots.current.get(openId)), note);
+    soundManager.play(cue, delay);
     const flight = travel({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, delay, onLaunch: () => { note.dataset.away = ''; } });
     flightRef.current = flight;
     void flight.finished.then(() => {
@@ -75,7 +77,7 @@ export function useFlyout({ turnsOver = false } = {}) {
       flight.cleanup();
       flightRef.current = null;
     });
-  }, [openId, mode, openPanel, travel]);
+  }, [openId, mode, openPanel, travel, turnsOver]);
 
   const close = useCallback(async () => {
     const dialog = dialogRef.current;
@@ -88,7 +90,7 @@ export function useFlyout({ turnsOver = false } = {}) {
     flightRef.current?.cleanup();
     flightRef.current = null;
     dialog.dataset.state = 'closing';
-    soundManager.play('modal-close');
+    soundManager.play(turnsOver ? 'card-flip' : 'modal-close');
     closePanel();
     if (mode === 'fade') {
       if (!reducedMotion) await wait(160);
@@ -106,10 +108,9 @@ export function useFlyout({ turnsOver = false } = {}) {
     const fastener = shownFastener(slot);
     if (fastener?.dataset.off !== undefined) {
       await secure(fastener, note);
-      soundManager.play('fastener-on');
       tap();
     }
-  }, [openId, mode, reducedMotion, closePanel, tap, travel]);
+  }, [openId, mode, reducedMotion, closePanel, tap, travel, turnsOver]);
 
   // A forced close (a second Escape, a same-page link, navigation) skips the flight; put the wall back as it was.
   const onClose = useCallback(() => {

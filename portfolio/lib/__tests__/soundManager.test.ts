@@ -354,7 +354,8 @@ describe('soundManager — every renderer runs without throwing', () => {
     'page-flip', 'chat-send', 'chat-receive', 'terminal-click',
     'sticker-ding', 'superuser-fanfare', 'theme-dark', 'theme-light',
     'button-click', 'feedback-sent', 'guestbook-submit', 'modal-open',
-    'modal-close', 'fastener-off', 'fastener-on', 'disco-start', 'matrix',
+    'modal-close', 'card-flip', 'toggle-on', 'toggle-off', 'pin-off', 'pin-on', 'tape-off', 'tape-on',
+    'clip-off', 'clip-on', 'disco-start', 'matrix',
   ];
 
   it.each(ALL)('play("%s") dispatches and never throws', async (id) => {
@@ -400,6 +401,18 @@ describe('soundManager — one-shot pre-emption', () => {
 
     // One-shot is still active (now B is the active one).
     expect(__test.hasActiveOneShot()).toBe(true);
+  });
+
+  it('plays foley over a ringing cue without cutting it off', async () => {
+    const { soundManager } = await loadSoundManager();
+    soundManager.play('sticker-ding');
+    const gains = mockCtx!._nodes.filter((n) => n.kind === 'gain');
+    const cancels = () => gains.reduce((sum, g) => sum + (g.gain?.cancelScheduledValues.mock.calls.length ?? 0), 0);
+    const before = cancels();
+    expect(soundManager.play('tape-off')).toBe(true);
+    expect(cancels()).toBe(before);
+    soundManager.play('chat-send');
+    expect(cancels()).toBeGreaterThan(before);
   });
 
   it('pre-emption calls gain.cancelScheduledValues on the previous bundle gain', async () => {
@@ -742,8 +755,8 @@ describe('soundManager — warmup waves', () => {
     soundManager.play('theme-dark');
     soundManager.play('theme-light');
     soundManager.play('button-click');
-    soundManager.play('fastener-off');
-    soundManager.play('fastener-on');
+    soundManager.play('tape-off');
+    soundManager.play('pin-on');
     patchDecodeAudioData();
     await new Promise<void>((r) => setTimeout(r, 20));
     expect(fetched).toEqual([]);
@@ -880,6 +893,7 @@ describe('audioEngine: master chain and idle suspension', () => {
     (globalThis.window as unknown as Record<string, unknown>).AudioContext = RichAudioContext;
 
     const { ensureAudioEngine, humanize, resetAudioEngine, ROOM_SEND_GAIN } = await import('@/lib/audioEngine');
+    vi.useFakeTimers();
     const eng = ensureAudioEngine();
     expect(eng).not.toBeNull();
     expect(eng!.output).toBe(compressorNode);
@@ -888,8 +902,11 @@ describe('audioEngine: master chain and idle suspension', () => {
     expect(compressorNode.ratio.value).toBe(6);
     expect(compressorNode.attack.value).toBe(0.003);
     expect(compressorNode.release.value).toBe(0.08);
-    // Room convolver builds asynchronously in idle so first-tap INP stays ~0ms.
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The room waits until the animation the first tap started has finished.
+    vi.advanceTimersByTime(700);
+    expect(convolverNode.buffer).toBeNull();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
     expect(convolverNode.buffer).not.toBeNull();
     expect(eng!.roomSend?.gain.value).toBeCloseTo(ROOM_SEND_GAIN);
 

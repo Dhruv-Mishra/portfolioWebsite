@@ -434,21 +434,6 @@ export const VOICE_SOUND_TOKENS = {
   },
 } as const;
 
-export const VOICE_DOODLE_TOKENS = {
-  attackMs: 60,
-  releaseMs: 220,
-  /** Longest frame step the level smoother integrates, so a backgrounded tab cannot jump on return. */
-  maxStepMs: 64,
-  epsilon: 0.002,
-  /** Speech rarely fills the meter; this lets an ordinary sentence open the mouth most of the way. */
-  mouthGain: 4.5,
-  /** The mouth is never quite shut mid-sentence. */
-  mouthRest: 0.14,
-  /** How far his head dips and his brows rise at full voice, as a share of the drawing. */
-  nod: 0.02,
-  browLift: 0.016,
-} as const;
-
 export const VOICE_VEIL_TOKENS = {
   introMs: 460,
   dockMs: 420,

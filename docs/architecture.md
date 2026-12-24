@@ -51,7 +51,7 @@ The important distinction is that the system has ingress policies and per-proces
 
 ### Native voice agent
 
-- Voice mode starts from the homepage note, settings, or chat and stays on the current route. A module singleton owns the live WebSocket; the HUD is an intro veil that settles into a cyan edge halo with a floating hangup control. The browser talks to a live audio model over WebSocket using a one-use ephemeral token from `/api/voice/session`, and `setupComplete` gates readiness.
+- Voice mode starts from the homepage note, settings, or chat and stays on the current route. A module singleton owns the live WebSocket; the HUD is a board that drops over the page and rolls up into an edge halo with AI Dhruv's portrait and a hangup control. The browser talks to a live audio model over WebSocket using a one-use ephemeral token from `/api/voice/session`, and `setupComplete` gates readiness.
 - PCM does not transit the origin. Browser playback uses a bounded prebuffered queue with resynchronization and short fades. Full-duplex capture requests browser echo cancellation and noise suppression; barge-in flushes scheduled playback.
 - Post-ready failures use provider session resumption with a freshly minted token. Exhausted recovery fully tears down media and leaves a retryable HUD.
 - Site tools are a shared, model-agnostic registry. Chat actions and the live function-calling path use the same names. Voice can pull a sanitized current-page context after client-side navigation.
@@ -62,7 +62,7 @@ stateDiagram-v2
   idle --> intro: enter voice
   intro --> live: socket ready + first greet complete
   live --> exiting: hangup
-  exiting --> idle: veil fade finished
+  exiting --> idle: farewell finished
 ```
 
 HUD phases are `idle`, `intro`, `live`, and `exiting`. `VoiceAgentPhase` overlays that HUD: `idle`, `entering`, `connecting`, `listening`, `thinking`, `speaking`, `acting`, `exiting`, and `error`.

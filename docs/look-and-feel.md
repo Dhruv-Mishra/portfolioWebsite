@@ -25,7 +25,15 @@ Animate only `transform`, `translate`, `rotate`, `scale` and `opacity`, so motio
 
 **Opening a note.** The fastener lets go in plain view, then the note leaves and the room dims. With `fly` the card's face stays opaque over the sheet until the sheet has replaced it. With `flip` (the experience photos) the two sides swap while they are edge-on, so nothing is stretched or cross-faded; a wide photo turns head over heels and a tall one like a page, which keeps the edges the same length. Reduced motion fades instead.
 
+**Torn sheets.** An open sheet starts with `<TornPaper />` (`components/ui/TornPaper.tsx`) and has the `torn-sheet` class. Its outline is a generated `clip-path` whose points sit at fractions of each side but dip in by fixed pixels, so the tear fits any size without stretching and costs three flat fills. Content is never clipped.
+
 A sheet is never wider than the screen, and the back of a photo is never taller: its writing scrolls inside it and the close button stays put.
+
+**Small answers.** `.press` squashes a control under the finger, `.wiggle` shakes its icon on hover, and switches stretch as they cross. All three are in `app/motion.css`.
+
+## Sound
+
+`lib/soundManager.ts` synthesizes every cue; nothing is downloaded. Fastener cues (`pin-*`, `tape-*`, `clip-*`) are timed to the keyframes in `lib/fasteners.ts`, so change them together. A cue marked `layer` plays over others instead of cutting them off.
 
 ## Words
 

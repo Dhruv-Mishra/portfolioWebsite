@@ -13,7 +13,7 @@ The app is `0.30.0` and later.
 |---|---|
 | Entry | Homepage note `Talk to AI Dhruv`, contextual `<AskAiButton />` controls (passing allowlisted `focus` context on projects, lab notes, and about sections), the voice button in the desktop rail and mobile dock, settings `Enter voice mode`, and the chat-only `start_voice_session` tool. Starting voice does not navigate to `/chat`. |
 | Persistence | Module singleton `voiceSessionRuntime` owns the live socket, playback, capture, and action queue. React only subscribes. Same call across routes = same socket. The socket stays open only while the call is live; after a spoken idle check-in and hangup the host closes it. New call after hangup remints and greets once. |
-| HUD | Intro is a blocking veil until `setupComplete` + first greet `turnComplete` + playback idle. The orb is inline SVG (hand-drawn rings, core, ripples) whose level reaction writes only `transform`/`opacity` while speaking or acting. Live mode uses an opacity/transform-only edge halo, a bottom-right orb and hangup dock, a live Agent Scratchpad showing real-time tool-call traces, and separate captions; reduced motion leaves a static orb and bands. Cues are synthesized with Web Audio: rising chime on connect, falling chime on hangup, a rate-limited tick for actions, and a looping room tone that ducks under agent speech. Exiting from live mode fades the dock and shows the farewell in the caption (~1.4s) without a full-screen veil; exiting during the intro fades the veil. |
+| HUD | Intro is a board pulled down over the page, and blocks it until `setupComplete` + first greet `turnComplete` + playback idle. AI Dhruv is an inline SVG portrait on the phone (`components/voice/VoiceDoodle.tsx`): his mouth follows the playback level, and each call phase has a pose (the handset rings, dots while thinking, a pencil while acting, crossed eyes when the line is dead). Only `transform`/`opacity` change. Live mode uses an opacity/transform-only edge halo, the portrait and hangup dock at the bottom right, a live Agent Scratchpad showing real-time tool-call traces, and separate captions; reduced motion leaves a static portrait and bands. Cues are synthesized with Web Audio: a desk phone ringing on connect, a click when the call is picked up, the handset going down on hangup, a rate-limited tick for actions, and a looping room tone that ducks under agent speech. Exiting from live mode shows the farewell in his speech bubble (~1.4s) before he drops away; exiting during the intro rolls the board back up. |
 | Queue | Gemini tool calls are authoritative and execute serially. Visual actions wait for playback idle, and dependent hosts (`project-video`, `terminal`, `chat`, `guestbook`, `feedback`) must be ready before commit. Provider cancellation IDs prevent queued actions from committing. Hangup twice forces. |
 | Transport | Direct browser WebSocket with a single-use, model- and generation-bound token from `POST /api/voice/session`. On `goAway`, resume at a safe provider checkpoint within the token lifetime without repeating the welcome. No checkpoint or expired token: offer retry on disconnect. PCM never transits the origin. |
 | Model | [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live) in default fast mode with explicit `BLOCKING` tools. The serial queue relies on cancellation IDs and `turnComplete` semantics. |
@@ -37,7 +37,7 @@ stateDiagram-v2
   idle --> intro: enter voice
   intro --> live: socket ready + first greet complete
   live --> exiting: hangup
-  exiting --> idle: veil fade finished
+  exiting --> idle: farewell finished
 ```
 
 ```mermaid
@@ -105,7 +105,7 @@ sequenceDiagram
   participant UI as Voice UI
   participant Origin as Next /api/voice
   participant Live as Gemini Live
-  UI->>UI: Intro veil + switch-in sound
+  UI->>UI: Board comes down, phone rings
   par Prefetch
     UI->>Origin: POST /api/voice/session
     Origin->>Live: Create ephemeral token
@@ -187,9 +187,9 @@ hint stays on screen and is never appended to speech. After a quiet live stretch
 host sends a picked check-in, then a hangup line, then closes the socket.
 Hangup first shows a picked farewell for ~1.4s;
 the fade must finish before unmount. Random selection stays out of the
-model prompt. After the first spoken turn finishes, the veil settles into
+model prompt. After the first spoken turn finishes, the board rolls up into
 a floating dock and the rest of the site stays interactive. Dock captions
-fade after ~700ms; orb ripples stay up while PCM is still playing. Gemini
+fade after ~700ms; his mouth keeps moving while PCM is still playing. Gemini
 VAD uses HIGH start/end sensitivity (`550ms` silence, `200ms` prefix padding)
 alongside Gemini 4 Live's default proactive audio filtering. Ambient unlocks on the
 enter gesture and becomes audible after the toggle. Off-topic asks get a

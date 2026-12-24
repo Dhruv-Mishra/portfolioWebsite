@@ -444,8 +444,9 @@ export const VOICE_DOODLE_TOKENS = {
   mouthGain: 4.5,
   /** The mouth is never quite shut mid-sentence. */
   mouthRest: 0.14,
-  /** How far the portrait nods with the voice, as a share of its height. */
-  nod: 0.045,
+  /** How far his head dips and his brows rise at full voice, as a share of the drawing. */
+  nod: 0.02,
+  browLift: 0.016,
 } as const;
 
 export const VOICE_VEIL_TOKENS = {

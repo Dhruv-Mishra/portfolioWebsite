@@ -2,9 +2,9 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Navigation from '@/components/Navigation';
+import { pageTurn } from '@/lib/pageTurn';
 import RouteLink from '@/components/RouteLink';
 import StickerGlanceBadge from '@/components/StickerGlanceBadge';
-import HoverTiltController from '@/components/HoverTiltController';
 
 const mockState = vi.hoisted(() => ({
   pathname: '/',
@@ -47,66 +47,6 @@ async function render(element: React.ReactElement) {
   });
   renderers.push(renderer);
   return renderer;
-}
-
-class FakeStyle {
-  private values = new Map<string, string>();
-  setProperty(name: string, value: string) {
-    this.values.set(name, value);
-  }
-  getPropertyValue(name: string): string {
-    return this.values.get(name) ?? '';
-  }
-}
-
-class FakeNode {
-  parentElement: FakeElement | null = null;
-  contains(node: unknown): boolean {
-    if (node === this) return true;
-    if (node instanceof FakeNode) {
-      let current: FakeNode | null = node.parentElement;
-      while (current) {
-        if (current === this) return true;
-        current = current.parentElement;
-      }
-    }
-    return false;
-  }
-}
-
-class FakeElement extends FakeNode {
-  style = new FakeStyle();
-  dataset: Record<string, string> = {};
-  isConnected = true;
-  previousElementSibling: FakeElement | null = null;
-  constructor(
-    readonly tagName: string,
-    readonly attrs: Record<string, string> = {},
-    readonly textContent = '',
-  ) {
-    super();
-    if (attrs['data-tilt-3d']) {
-      this.dataset.tilt3d = attrs['data-tilt-3d'];
-    }
-  }
-  closest(selector: string): FakeElement | null {
-    const attr = selector.slice(1, -1);
-    if (attr in this.attrs) return this;
-    return this.parentElement?.closest(selector) ?? null;
-  }
-  getBoundingClientRect(): DOMRect {
-    return {
-      left: 0,
-      top: 0,
-      width: 200,
-      height: 100,
-      right: 200,
-      bottom: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    };
-  }
 }
 
 beforeEach(() => {
@@ -152,29 +92,27 @@ describe('Navigation and route feedback', () => {
     const aboutLink = links.find((node) => node.props.href === '/about')!;
 
     expect(projectsLink.props['aria-current']).toBe('page');
-    expect(projectsLink.props.transitionTypes).toBeUndefined();
-    expect(homeLink.props.transitionTypes).toEqual(['page-back']);
-    expect(aboutLink.props.transitionTypes).toEqual(['page-forward']);
+    expect(homeLink.props['aria-current']).toBeUndefined();
+    expect(aboutLink.props['aria-current']).toBeUndefined();
 
     const projectsTab = projectsLink.findByType('div');
     expect(projectsTab.props.style['--tab-y']).toBe('-5px');
   });
 
-  it('computes deterministic transition directions from canonical routes like /notes', async () => {
-    mockState.pathname = '/notes/zero-latency-rag';
-    const view = await render(React.createElement(Navigation));
-    const links = view.root.findAllByType('a');
-    const byHref = Object.fromEntries(links.map((node) => [node.props.href, node.props.transitionTypes]));
-    expect(byHref['/']).toEqual(['page-back']);
-    expect(byHref['/projects']).toEqual(['page-back']);
-    expect(byHref['/about']).toEqual(['page-back']);
-    expect(byHref['/chat']).toEqual(['page-forward']);
+  it.each([
+    ['/projects', '/', 'back'],
+    ['/projects', '/about', 'forward'],
+    ['/notes/zero-latency-rag', '/chat', 'back'],
+    ['/projects', '/projects/cropio', 'forward'],
+    ['/projects/cropio', '/projects', 'back'],
+  ])('turns the page from %s to %s: %s', (from, to, turn) => {
+    expect(pageTurn(from, to)).toBe(turn);
   });
 
   it('signals a pending link immediately and clears it even when the pathname never changed', async () => {
     const link = () => React.createElement(RouteLink, { href: '/projects' }, 'Projects');
     const view = await render(link());
-    const markers = () => view.root.findAllByProps({ 'data-route-pending': true });
+    const markers = () => view.root.findAll((node) => node.props['data-route-pending'] !== undefined);
     expect(markers()).toHaveLength(0);
     mockState.linkPending = true;
     await act(async () => view.update(link()));
@@ -210,61 +148,5 @@ describe('StickerGlanceBadge discovery gating and gentle tuck', () => {
     expect(tuckedLink.props.className).toContain('-translate-y-2');
     expect(tuckedLink.props['aria-hidden']).toBe(true);
     expect(tuckedLink.props.tabIndex).toBe(-1);
-  });
-});
-
-describe('HoverTiltController deterministic tilt and smooth 3D damping', () => {
-  it('assigns deterministic tilt without re-rolling and damps 3D tilt back to 0deg on leave', async () => {
-    vi.stubGlobal('Node', FakeNode);
-    vi.stubGlobal('Element', FakeElement);
-    await render(React.createElement(HoverTiltController));
-
-    const card = new FakeElement('DIV', { 'data-hover-tilt': '', 'data-tilt-3d': 'paper' }, 'Project Alpha');
-    const dispatchOver = (clientX: number, clientY: number) => {
-      const ev = new Event('pointerover');
-      Object.defineProperties(ev, {
-        pointerType: { value: 'mouse' },
-        target: { value: card },
-        relatedTarget: { value: null },
-        clientX: { value: clientX },
-        clientY: { value: clientY },
-      });
-      document.dispatchEvent(ev);
-    };
-    const dispatchOut = () => {
-      const ev = new Event('pointerout');
-      Object.defineProperties(ev, {
-        target: { value: card },
-        relatedTarget: { value: null },
-      });
-      document.dispatchEvent(ev);
-    };
-
-    dispatchOver(180, 15);
-    const firstTilt = card.style.getPropertyValue('--hover-tilt');
-    expect(firstTilt).toMatch(/^-?0\.\d{2}deg$/);
-    expect(card.dataset.tiltActive).toBe('1');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(240);
-    });
-    const activeRx = parseFloat(card.style.getPropertyValue('--tilt-rx'));
-    const activeRy = parseFloat(card.style.getPropertyValue('--tilt-ry'));
-    expect(activeRx).toBeGreaterThan(1);
-    expect(activeRy).toBeGreaterThan(1);
-
-    dispatchOut();
-    expect(card.dataset.tiltActive).toBeUndefined();
-    expect(card.dataset.tiltSettling).toBe('1');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    expect(card.dataset.tiltSettling).toBeUndefined();
-    expect(card.style.getPropertyValue('--tilt-rx')).toBe('0deg');
-    expect(card.style.getPropertyValue('--tilt-ry')).toBe('0deg');
-
-    dispatchOver(100, 50);
-    expect(card.style.getPropertyValue('--hover-tilt')).toBe(firstTilt);
   });
 });

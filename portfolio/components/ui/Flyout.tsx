@@ -3,7 +3,6 @@
 import { X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
-import { useSitePrefs } from '@/hooks/useSitePrefs';
 import { release, reset, secure, shownFastener } from '@/lib/fasteners';
 import { boxOf, fly, rotationOf, type Flight } from '@/lib/flight';
 import { useAppHaptics } from '@/lib/haptics';
@@ -20,8 +19,8 @@ const noteIn = (slot: HTMLElement | undefined) => slot?.querySelector<HTMLElemen
 /**
  * Opens a note from a wall (the pin board, the photo line) into a reading sheet in the top layer. Its pin, tape or
  * peg lets go, the note flies to the middle of the screen, and closing flies it home and fastens it again. Each slot
- * holds a `[data-flyout-note]`, a `[data-flyout-open]` control and any `[data-fastener]`. The motion follows
- * Settings > Customization > Opening a note; reduced motion always fades.
+ * holds a `[data-flyout-note]`, a `[data-flyout-open]` control and any `[data-fastener]`. Reduced
+ * motion fades instead.
  */
 export function useFlyout() {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -31,9 +30,8 @@ export function useFlyout() {
   const sheetRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const slots = useRef(new Map<string, HTMLElement>());
-  const { noteFlight } = useSitePrefs();
   const reducedMotion = useEffectiveReducedMotion();
-  const preferred = reducedMotion ? 'fade' : noteFlight;
+  const preferred = reducedMotion ? 'fade' : 'fly';
   // A note closes the way it opened, even if the preference changes while it is out.
   const [mode, setMode] = useState(preferred);
   const { closePanel, openPanel, tap } = useAppHaptics();
@@ -59,7 +57,6 @@ export function useFlyout() {
     const note = openId ? noteIn(slots.current.get(openId)) : null;
     if (!openId || !dialog || !sheet || !content || !note || phaseRef.current !== 'opening') return;
     dialog.showModal();
-    window.dispatchEvent(new Event('sketchbook:raiseCursor'));
     // The dialog focused its first control; keep that quiet for a tap or a click.
     if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) moveFocus(document.activeElement);
     dialog.dataset.state = 'open';
@@ -67,14 +64,11 @@ export function useFlyout() {
     openPanel();
     phaseRef.current = 'open';
     if (mode === 'fade') return;
-    const fastener = mode === 'pin' ? shownFastener(slots.current.get(openId)) : null;
-    if (fastener) {
-      soundManager.play('fastener-off');
-      release(fastener);
-    }
-    const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, releasing: !!fastener });
+    const fastener = shownFastener(slots.current.get(openId));
+    if (fastener) soundManager.play('fastener-off');
+    const delay = release(fastener, note);
+    const flight = fly({ sheet, face: note, from: boxOf(note, rotationOf(note, 0)), content, delay, onLaunch: () => { note.dataset.away = ''; } });
     flightRef.current = flight;
-    note.dataset.away = '';
     void flight.finished.then(() => {
       if (flightRef.current !== flight) return;
       flight.cleanup();

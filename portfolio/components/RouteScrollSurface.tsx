@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import PageFlipTransition from '@/components/PageFlipTransition';
-import { useSitePrefs } from '@/hooks/useSitePrefs';
+import { pageTurn, type PageTurn } from '@/lib/pageTurn';
 import { cn } from '@/lib/utils';
 
 const ROUTE_SCROLL_CLASSES =
@@ -21,10 +20,11 @@ const PAGE_END = (
 
 export default function RouteScrollSurface({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { pageFlipEnabled } = useSitePrefs();
+  const [trip, setTrip] = useState<{ path: string; turn?: PageTurn }>({ path: pathname });
+  if (trip.path !== pathname) setTrip({ path: pathname, turn: pageTurn(trip.path, pathname) });
   const isChatRoute = pathname.startsWith('/chat');
 
-  const surface = (
+  return (
     // Keyed by route so each page mounts a fresh scroll container at the top.
     <div
       key={pathname}
@@ -36,19 +36,12 @@ export default function RouteScrollSurface({ children }: { children: ReactNode }
           : ROUTE_SCROLL_CLASSES,
       )}
       data-route-scroll-container
+      data-turn={trip.turn}
     >
-      <div
-        className="relative z-10 h-full min-h-full min-w-0"
-        data-route-scroll-content
-        data-page-flip={pageFlipEnabled ? 'on' : undefined}
-      >
+      <div className="relative z-10 h-full min-h-full min-w-0" data-route-scroll-content>
         {children}
         {isChatRoute ? null : PAGE_END}
       </div>
     </div>
   );
-
-  if (!pageFlipEnabled) return surface;
-
-  return <PageFlipTransition pathname={pathname}>{surface}</PageFlipTransition>;
 }

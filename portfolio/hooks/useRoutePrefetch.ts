@@ -6,8 +6,8 @@ import { canWarmRoutes } from '@/lib/networkHints';
 
 const IDLE_FALLBACK_MS = 150;
 
-// Prefetching /chat would also load the offscreen home chat's entire dependency graph.
-const IDLE_ROUTES = new Set(['/', '/projects', '/about']);
+/** Tabs warmed once the page is idle. Chat brings the largest bundle, so it waits until the rest has settled. */
+const IDLE_ROUTE_DELAY_MS: Readonly<Record<string, number>> = { '/': 0, '/projects': 0, '/about': 0, '/chat': 3500 };
 
 /** Warm primary pages after load on fast networks. Other links wait for intent. */
 export function useRoutePrefetch(href: string, active = false) {
@@ -21,13 +21,16 @@ export function useRoutePrefetch(href: string, active = false) {
   }, [active, href, router]);
 
   useEffect(() => {
-    if (active || !IDLE_ROUTES.has(href) || !canWarmRoutes()) return;
+    const delay = IDLE_ROUTE_DELAY_MS[href];
+    if (active || delay === undefined || !canWarmRoutes()) return;
 
     let idleId: number | undefined;
     let timerId: number | undefined;
 
     const scheduleIdle = () => {
-      if (typeof window.requestIdleCallback === 'function') {
+      if (delay > 0) {
+        timerId = window.setTimeout(triggerPrefetch, delay);
+      } else if (typeof window.requestIdleCallback === 'function') {
         idleId = window.requestIdleCallback(triggerPrefetch);
       } else {
         timerId = window.setTimeout(triggerPrefetch, IDLE_FALLBACK_MS);

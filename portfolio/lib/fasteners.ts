@@ -1,118 +1,137 @@
 /**
- * What holds a note up: a push pin, a strip of tape or a clothes peg, marked `data-fastener="pin|tape|clip"`.
- * `release` lets go as the note flies off; `secure` takes hold again once it is back. Only transform and
- * opacity animate, so every motion stays on the compositor.
+ * What holds a note up: a push pin, a strip of tape or a binder clip, marked `data-fastener="pin|tape|clip"`.
+ * `release` lets go before the note flies off; `secure` takes hold again once it is back. Both are drawn like cartoon
+ * props: a small wind-up, a fast stretched move, then a squash and a settle. Only transforms and opacity animate, so
+ * every motion stays on the compositor.
  */
+import { MOTION } from '@/lib/designTokens';
 
 type Kind = 'pin' | 'tape' | 'clip';
+interface Frames { off: Keyframe[]; on: Keyframe[] }
 
 interface Motion {
-  off: Keyframe[];
-  on: Keyframe[];
   offMs: number;
   onMs: number;
-  /** When, through taking hold, the fastener presses the note against the wall. */
-  press: number;
-  /** Extra keyframes for parts of the fastener, keyed by class name. */
-  parts?: Record<string, { off: Keyframe[]; on: Keyframe[] }>;
+  /** When, while letting go, the note is free to leave. */
+  free: number;
+  /** When, while taking hold, the fastener hits the note. */
+  hit: number;
+  /** Keyframes for the fastener itself (`self`) and its parts, keyed by class name. */
+  parts: Record<string, Frames>;
 }
 
-const PIN_HOME = { translate: '0 0', scale: '1', rotate: '0deg' };
-/** Laid on its side next to its hole, needle toward it, so it can go back in after. */
-const PIN_ASIDE = { translate: '1.6rem .3rem', scale: '1', rotate: '72deg' };
-const SHADOW_REST = { translate: '0 0', scale: '1', opacity: 1 };
-const SHADOW_HELD = { translate: '.5rem .7rem', scale: '1.5', opacity: 0.4 };
-
-const PEG_HOME = { translate: '0 0', rotate: '0deg', scale: '1' };
-const PEG_OPEN = { translate: '0 -.3rem', rotate: '-6deg', scale: '1.06' };
-const PEG_LOOSE = { translate: '0 -.08rem', rotate: '-3deg', scale: '1' };
-
-const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const bezier = (points: readonly number[]) => `cubic-bezier(${points.join(', ')})`;
+const EASE_OUT = bezier(MOTION.ease.paper);
+const EASE_IN = bezier(MOTION.ease.paperIn);
 const SWING = 'cubic-bezier(0.45, 0, 0.55, 1)';
-const DROP = 'cubic-bezier(0.55, 0, 0.85, 0.35)';
 
-// The coil is always tangent to the end of the stuck tail, including on the way back down.
-const tail = (fraction: number, offset: number, easing: string) => ({ transform: `scaleX(${fraction})`, offset, easing });
-const edge = (fraction: number, offset: number, easing: string) => ({ transform: `translateX(${fraction * 100}%)`, offset, easing });
-const travel = (at: typeof tail) => ({
-  off: [at(1, 0, SWING), at(.93, .18, SWING), at(.08, .87, SETTLE), at(.055, 1, SETTLE)],
-  on: [at(.055, 0, SWING), at(.08, .13, SWING), at(.93, .82, SETTLE), at(1, 1, SETTLE)],
+const pose = (translate: string, scale: string, rotate: string, offset?: number, easing?: string): Keyframe => ({
+  translate, scale, rotate, ...(offset === undefined ? {} : { offset }), ...(easing ? { easing } : {}),
 });
-const coil = (size: number, tilt: number, opacity: number, offset: number, easing: string) => ({
-  transform: `scale(${size}, ${.58 + .42 * size}) rotate(${tilt}deg)`, opacity, offset, easing,
+const shadow = (translate: string, scale: string, opacity: number, offset?: number, easing?: string): Keyframe => ({
+  translate, scale, opacity, ...(offset === undefined ? {} : { offset }), ...(easing ? { easing } : {}),
+});
+
+/** The stuck length of the tape, the coil's place at the end of it, and the coil's own size as it winds up. */
+const tail = (stuck: number, offset: number, easing: string): Keyframe => ({ transform: `scaleX(${stuck})`, offset, easing });
+const track = (stuck: number, offset: number, easing: string): Keyframe => ({ transform: `translateX(${stuck * 100}%)`, offset, easing });
+const coil = (sx: number, sy: number, tilt: number, opacity: number, offset: number, easing: string): Keyframe => ({
+  transform: `scale(${sx}, ${sy}) rotate(${tilt}deg)`, opacity, offset, easing,
+});
+const wind = (at: typeof tail): Frames => ({
+  // A corner is picked at, then the strip rips back in one accelerating pull.
+  off: [at(1, 0, EASE_OUT), at(.9, .2, SWING), at(.86, .3, EASE_IN), at(.06, .74, EASE_OUT), at(.06, 1, EASE_OUT)],
+  // Rolled out steadily, a touch slower at the end where it is smoothed down.
+  on: [at(.06, 0, SWING), at(.12, .14, SWING), at(.94, .68, EASE_OUT), at(1, .82, EASE_OUT), at(1, 1, EASE_OUT)],
 });
 
 const MOTIONS: Record<Kind, Motion> = {
   pin: {
-    // Worked loose with a small wiggle, pulled straight out, carried over in an arc and laid on its side.
-    off: [
-      { ...PIN_HOME, easing: SWING },
-      { translate: '0 0', scale: '1.02', rotate: '-9deg', offset: 0.12, easing: SWING },
-      { translate: '0 -.05rem', scale: '1.04', rotate: '7deg', offset: 0.26, easing: SETTLE },
-      { translate: '0 -.65rem', scale: '1.24', rotate: '-3deg', offset: 0.48, easing: SWING },
-      { translate: '1.05rem -.6rem', scale: '1.16', rotate: '42deg', offset: 0.74, easing: DROP },
-      { translate: '1.6rem .3rem', scale: '.96', rotate: '74deg', offset: 0.92, easing: SETTLE },
-      PIN_ASIDE,
-    ],
-    // Picked up, held over its hole, pushed in with a little squash, and it springs back.
-    on: [
-      { ...PIN_ASIDE, easing: SETTLE },
-      { translate: '1rem -.6rem', scale: '1.18', rotate: '38deg', offset: 0.3, easing: SWING },
-      { translate: '0 -.7rem', scale: '1.24', rotate: '-2deg', offset: 0.56, easing: DROP },
-      { translate: '0 .06rem', scale: '.9', rotate: '0deg', offset: 0.76, easing: SETTLE },
-      { translate: '0 0', scale: '1.04', rotate: '0deg', offset: 0.88, easing: SWING },
-      PIN_HOME,
-    ],
-    offMs: 340,
-    onMs: 340,
-    press: 0.76,
+    offMs: 520,
+    onMs: 500,
+    free: .4,
+    hit: .56,
     parts: {
-      // The needle slides out of the cork as the pin is pulled, and back in as it is pushed.
-      'pin-needle': {
-        off: [{ scale: '1 0' }, { scale: '1 0', offset: 0.26, easing: SWING }, { scale: '1 1', offset: 0.48 }, { scale: '1 1' }],
-        on: [{ scale: '1 1' }, { scale: '1 1', offset: 0.56, easing: SETTLE }, { scale: '1 0', offset: 0.76 }, { scale: '1 0' }],
+      self: {
+        // Pressed in, yanked straight out with a stretch, tossed aside, and it bounces to rest on its side.
+        off: [
+          pose('0 0', '1', '0deg', 0, EASE_OUT),
+          pose('0 .08rem', '1.16 .8', '0deg', .16, EASE_IN),
+          pose('0 -1.1rem', '.86 1.3', '-4deg', .4, EASE_OUT),
+          pose('.9rem -1.35rem', '1.04 1', '48deg', .58, EASE_IN),
+          pose('1.6rem .3rem', '1.18 .84', '92deg', .78, EASE_OUT),
+          pose('1.68rem 0', '.98 1.04', '66deg', .88, EASE_IN),
+          pose('1.6rem .3rem', '1', '74deg', 1),
+        ],
+        // Hops up, hangs for a beat over its hole, slams home, wobbles.
+        on: [
+          pose('1.6rem .3rem', '1', '74deg', 0, EASE_OUT),
+          pose('.5rem -1.5rem', '1.06 1.1', '18deg', .28, EASE_OUT),
+          pose('0 -1.6rem', '1.08 1.1', '0deg', .42, EASE_IN),
+          pose('0 .1rem', '1.34 .66', '0deg', .56, EASE_OUT),
+          pose('0 -.04rem', '.9 1.14', '0deg', .7, SWING),
+          pose('0 0', '1.05 .95', '0deg', .84, SWING),
+          pose('0 0', '1', '0deg', 1),
+        ],
       },
-      // Its shadow falls away and softens while it is held up, and gathers under it again on the cork.
+      // The needle shows only while the pin is out of the cork.
+      'pin-needle': {
+        off: [{ scale: '1 0' }, { scale: '1 0', offset: .16, easing: EASE_IN }, { scale: '1 1', offset: .38 }, { scale: '1 1' }],
+        on: [{ scale: '1 1' }, { scale: '1 1', offset: .42, easing: EASE_IN }, { scale: '1 0', offset: .56 }, { scale: '1 0' }],
+      },
       'pin-shadow': {
-        off: [SHADOW_REST, { ...SHADOW_REST, offset: 0.26, easing: SWING }, { ...SHADOW_HELD, offset: 0.48 }, { ...SHADOW_HELD, offset: 0.74, easing: DROP }, { ...SHADOW_REST, opacity: 0.8, offset: 0.92 }, { ...SHADOW_REST, opacity: 0.8 }],
-        on: [{ ...SHADOW_REST, opacity: 0.8, easing: SETTLE }, { ...SHADOW_HELD, offset: 0.3 }, { ...SHADOW_HELD, offset: 0.56, easing: DROP }, { ...SHADOW_REST, scale: '.85', offset: 0.76, easing: SETTLE }, SHADOW_REST],
+        off: [shadow('0 0', '1', 1, 0, EASE_IN), shadow('0 0', '1', 1, .16, EASE_IN), shadow('.7rem 1rem', '1.3', .35, .4), shadow('.7rem 1rem', '1.3', .35, .58, EASE_IN), shadow('0 0', '1', .9, .78), shadow('0 0', '1', .9, 1)],
+        on: [shadow('0 0', '1', .9, 0, EASE_OUT), shadow('.8rem 1.1rem', '1.35', .3, .28), shadow('.8rem 1.1rem', '1.35', .3, .42, EASE_IN), shadow('0 0', '1.15', 1, .56, EASE_OUT), shadow('0 0', '1', 1, 1)],
+      },
+      // Three ink ticks where it hits.
+      'pin-pop': {
+        off: [{ opacity: 0 }, { opacity: 0 }],
+        on: [{ opacity: 0, scale: '.3' }, { opacity: 0, scale: '.3', offset: .55, easing: EASE_OUT }, { opacity: 1, scale: '1', offset: .66 }, { opacity: 0, scale: '1.35', offset: .9 }, { opacity: 0, scale: '1.35' }],
       },
     },
   },
   tape: {
-    off: [], on: [],
-    offMs: 260, onMs: 280, press: .87,
+    offMs: 500,
+    onMs: 520,
+    free: .56,
+    hit: .8,
     parts: {
-      'tape-tail': travel(tail),
-      'tape-track': travel(edge),
+      'tape-tail': wind(tail),
+      'tape-track': wind(track),
       'tape-coil': {
-        off: [coil(.025, 12, 0, 0, SETTLE), coil(.35, 4, 1, .18, SWING), coil(1, -5, 1, .87, SETTLE), coil(.97, -2, 1, 1, SETTLE)],
-        on: [coil(.97, -2, 1, 0, SWING), coil(1, -5, 1, .13, SWING), coil(.35, 4, 1, .82, SETTLE), coil(.025, 12, 0, 1, SETTLE)],
+        off: [coil(.1, .5, 14, 0, 0, EASE_OUT), coil(.42, .8, 6, 1, .2, SWING), coil(.36, .74, 10, 1, .3, EASE_IN), coil(1.12, .92, -10, 1, .74, EASE_OUT), coil(.94, 1.06, 5, 1, .87, SWING), coil(1, 1, -2, 1, 1, EASE_OUT)],
+        on: [coil(1, 1, -2, 1, 0, SWING), coil(1.06, .94, 6, 1, .14, SWING), coil(.42, .8, -4, 1, .68, EASE_OUT), coil(.1, .5, 8, 0, .82, EASE_OUT), coil(.1, .5, 8, 0, 1, EASE_OUT)],
       },
     },
   },
   clip: {
-    off: [{ ...PEG_HOME, easing: SETTLE }, { ...PEG_OPEN, offset: 0.5, easing: SWING }, PEG_LOOSE],
-    on: [{ ...PEG_LOOSE, easing: SETTLE }, { ...PEG_OPEN, offset: 0.4, easing: DROP }, { ...PEG_HOME, translate: '0 .1rem', offset: 0.74, easing: SETTLE }, PEG_HOME],
-    offMs: 240,
-    onMs: 280,
-    press: 0.74,
+    offMs: 380,
+    onMs: 420,
+    free: .45,
+    hit: .6,
+    parts: {
+      self: {
+        // Squeezed open, and it hops back off the photo.
+        off: [pose('0 0', '1', '0deg', 0, EASE_OUT), pose('0 .06rem', '1.14 .84', '0deg', .22, EASE_IN), pose('0 -.55rem', '.92 1.14', '-9deg', .5, EASE_OUT), pose('0 -.12rem', '1.04 .96', '-3deg', .8, SWING), pose('0 -.16rem', '1', '-4deg', 1)],
+        on: [pose('0 -.16rem', '1', '-4deg', 0, EASE_OUT), pose('0 -.6rem', '.94 1.12', '5deg', .4, EASE_IN), pose('0 .1rem', '1.2 .76', '0deg', .6, EASE_OUT), pose('0 -.03rem', '.94 1.08', '0deg', .78, SWING), pose('0 0', '1', '0deg', 1)],
+      },
+    },
   },
 };
 
-function kindOf(fastener: HTMLElement): Kind | null {
-  const kind = fastener.dataset.fastener;
-  return kind === 'pin' || kind === 'tape' || kind === 'clip' ? kind : null;
+function motionOf(fastener: HTMLElement | null): Motion | null {
+  return MOTIONS[fastener?.dataset.fastener as Kind] ?? null;
 }
 
-/** The fastener and its moving parts, each with its keyframes. */
-function moving(fastener: HTMLElement, motion: Motion): Array<[HTMLElement, { off: Keyframe[]; on: Keyframe[] }]> {
-  const list: Array<[HTMLElement, { off: Keyframe[]; on: Keyframe[] }]> = motion.off.length ? [[fastener, motion]] : [];
-  for (const [part, frames] of Object.entries(motion.parts ?? {})) {
-    const el = fastener.querySelector<HTMLElement>(`.${part}`);
-    if (el) list.push([el, frames]);
+/** Plays one side of a fastener's motion on it and its parts. */
+function play(fastener: HTMLElement, motion: Motion, side: keyof Frames): Animation[] {
+  settle(fastener);
+  const animations: Animation[] = [];
+  for (const [part, frames] of Object.entries(motion.parts)) {
+    const el = part === 'self' ? fastener : fastener.querySelector<HTMLElement>(`.${part}`);
+    if (el) animations.push(el.animate(frames[side], { duration: side === 'off' ? motion.offMs : motion.onMs, fill: side === 'off' ? 'forwards' : 'none' }));
   }
-  return list;
+  return animations;
 }
 
 const MOVED = ['transform', 'translate', 'rotate', 'scale', 'opacity'] as const;
@@ -125,7 +144,7 @@ function settle(fastener: HTMLElement) {
   }
 }
 
-/** The fastener of a slot that is actually shown (a slot can carry a pin and tape for different layouts). */
+/** The fastener of a slot that is actually shown. */
 export function shownFastener(slot: Element | null | undefined): HTMLElement | null {
   if (!slot) return null;
   for (const fastener of slot.querySelectorAll<HTMLElement>('[data-fastener]')) {
@@ -134,14 +153,12 @@ export function shownFastener(slot: Element | null | undefined): HTMLElement | n
   return null;
 }
 
-export function release(fastener: HTMLElement | null): void {
-  const kind = fastener ? kindOf(fastener) : null;
-  if (!fastener || !kind || fastener.dataset.off !== undefined) return;
-  const motion = MOTIONS[kind];
+/** Lets go. Returns how long the note is still held, in ms: start its flight after that. */
+export function release(fastener: HTMLElement | null, note?: HTMLElement | null): number {
+  const motion = motionOf(fastener);
+  if (!fastener || !motion || fastener.dataset.off !== undefined) return 0;
   fastener.dataset.off = '';
-  settle(fastener);
-  for (const [el, frames] of moving(fastener, motion)) {
-    const animation = el.animate(frames.off, { duration: motion.offMs, fill: 'forwards' });
+  for (const animation of play(fastener, motion, 'off')) {
     // The aside pose is then held as plain style, so nothing rests on a filling animation.
     void animation.finished.then(() => {
       if (fastener.dataset.off === undefined) return;
@@ -149,25 +166,30 @@ export function release(fastener: HTMLElement | null): void {
       animation.cancel();
     }).catch(() => undefined);
   }
+  const held = motion.offMs * motion.free;
+  // The note dips under the push, then tugs after the fastener.
+  note?.animate([{ scale: '1', easing: EASE_OUT }, { scale: '.985', offset: .4, easing: EASE_IN }, { scale: '1.012', offset: .9 }, { scale: '1' }], { duration: held });
+  return held;
 }
 
-/** Takes hold again. A pinned or taped note gives a little as it is pressed home; a pegged photo swings. */
+/** Takes hold again. The note gives as it is hit; a clipped photo swings. Resolves at the moment of the hit. */
 export function secure(fastener: HTMLElement | null, note?: HTMLElement | null): Promise<void> {
-  const kind = fastener ? kindOf(fastener) : null;
-  if (!fastener || !kind || fastener.dataset.off === undefined) return Promise.resolve();
-  const motion = MOTIONS[kind];
+  const motion = motionOf(fastener);
+  if (!fastener || !motion || fastener.dataset.off === undefined) return Promise.resolve();
   delete fastener.dataset.off;
-  settle(fastener);
-  const [press] = moving(fastener, motion).map(([el, frames]) => el.animate(frames.on, { duration: motion.onMs }));
-  if (note && kind === 'clip') {
-    const tilt = Number.parseFloat(getComputedStyle(note).rotate) || 0;
-    const swing = [4, -2.5, 1.2, -0.4, 0].map((offset) => ({ rotate: `${tilt + offset}deg` }));
-    note.animate(swing, { duration: 1100, delay: motion.onMs * motion.press, easing: 'ease-out' });
-  } else {
-    const at = motion.press;
-    note?.animate([{ scale: '1' }, { scale: '1', offset: at - 0.04 }, { scale: '.985', offset: at + 0.06, easing: SETTLE }, { scale: '1' }], { duration: motion.onMs });
+  play(fastener, motion, 'on');
+  const delay = motion.onMs * motion.hit;
+  if (note) {
+    const swing = fastener.dataset.fastener === 'clip';
+    const tilt = swing ? Number.parseFloat(getComputedStyle(note).rotate) || 0 : 0;
+    note.animate(
+      swing
+        ? [4, -2.5, 1.2, -.4, 0].map((offset) => ({ rotate: `${tilt + offset}deg`, easing: SWING }))
+        : [{ scale: '1', easing: EASE_OUT }, { scale: '1.02 .965', offset: .25, easing: SWING }, { scale: '.995 1.012', offset: .6, easing: SWING }, { scale: '1' }],
+      { duration: swing ? 1000 : 300, delay },
+    );
   }
-  return press.finished.then(() => undefined, () => undefined);
+  return new Promise((resolve) => setTimeout(resolve, delay));
 }
 
 /** Puts a fastener straight back without a motion (a forced close). */

@@ -105,6 +105,25 @@ nav:has([data-route-pending]) .nav-tab-link[aria-current]:not(:has([data-route-p
 .sketch-tilt-btn:not(:disabled):hover { transform: scale(1.05) rotate(-1deg); }
 :is(.sketch-tilt-btn, .sketch-scale-btn):not(:disabled):active { transform: scale(.92); }
 
+/* Pressed paper gives: it squashes under the finger and springs back. */
+.press { transition: scale var(--dur-panel) var(--ease-spring-snappy); }
+:is(.press, [data-hover-tilt]:not(.project-card, .notes-card)):active { scale: 1.035 .93; transition: scale 70ms ease-out; }
+
+/* Icons answer the pointer with a shake, once. */
+@keyframes icon-wiggle { 20% { rotate: -14deg; } 45% { rotate: 11deg; } 70% { rotate: -6deg; } 88% { rotate: 3deg; } }
+@media (hover: hover) and (pointer: fine) {
+  .wiggle:hover > svg, .group:hover .wiggle-icon { animation: icon-wiggle 460ms ease-in-out; }
+}
+
+/* A switch: the knob stretches as it crosses, then settles. */
+@keyframes knob-cross { 40% { scale: 1.45 .82; } 75% { scale: .9 1.08; } }
+input:checked + .switch > .switch-knob { animation: knob-cross 300ms var(--ease-standard); }
+input:not(:checked) + .switch > .switch-knob { animation: knob-cross 300ms var(--ease-standard) reverse; }
+
+/* The line under a page title is drawn once the page has landed. */
+.drawn-line { transform-origin: 0 50%; animation: drawn-line 420ms var(--ease-paper) 260ms backwards; }
+@keyframes drawn-line { from { opacity: 0; transform: scaleX(0); } 20% { opacity: 1; } }
+
 /* ── Set pieces ────────────────────────────────────────────────────────────── */
 
 @keyframes feedback-airplane-flight {
@@ -147,10 +166,12 @@ html[data-reduced-motion] {
 @layer utilities {
   html[data-reduced-motion] :where([class*="presence-"]:not([data-presence-state="exiting"]), .animate-nav-tab, .animate-paper-airplane, .animate-listening-bar,
     .guestbook-form-flying, .terminal-cursor, .superuser-banner__glow, .superuser-banner__medal, .superuser-banner__card::after,
+    .animate-pulse, .switch-knob, .drawn-line, .wiggle > svg, .wiggle-icon, .voice-hangup svg,
     [data-disco-motion], [data-disco-bounce]) {
     animation: none !important;
     transition-duration: .01ms !important;
   }
   html[data-reduced-motion] [data-hover-tilt] { transform: none !important; }
+  html[data-reduced-motion] :is(.press, [data-hover-tilt]) { scale: none !important; }
   html[data-reduced-motion] .superuser-confetti-dot { display: none !important; }
 }

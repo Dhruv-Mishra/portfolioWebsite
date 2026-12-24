@@ -25,6 +25,7 @@ import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { MicButton } from '@/components/ui/MicButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { Modal } from '@/components/ui/Modal';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { DeferredDialog } from '@/components/ui/DeferredDialog';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
 import { useCyclingPlaceholder } from '@/hooks/useTerminalPlaceholder';
@@ -1217,8 +1218,9 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
         isOpen={confirmKind !== null}
         onClose={() => setConfirmKind(null)}
         ariaLabelledBy="chat-confirm-title"
-        className="chat-confirm sheet-material"
+        className="chat-confirm torn-sheet sheet-material"
       >
+        <TornPaper />
         {confirmKind === 'clear' && (
           <ConfirmContent
             titleId="chat-confirm-title"
@@ -1863,7 +1865,7 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
           <WavyUnderline />
           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5">
             <p data-disco-motion="shimmy" style={SUB_DISCO_STYLE} className="chat-sub font-hand">
-              Scribble something below
+              AI Dhruv writes back faster than the real one
             </p>
             <HearDhruvButton
               enabled={speakByDefault}

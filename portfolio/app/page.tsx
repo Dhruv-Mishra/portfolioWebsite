@@ -29,9 +29,10 @@ export default function Home() {
       <section aria-label="Introduction" className="order-1 flex flex-col items-center gap-7 text-center lg:order-none lg:col-start-1 lg:row-start-1 lg:items-start lg:gap-6 lg:self-center lg:text-left">
         <HeroTitle />
 
-        <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
-          I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
-        </p>
+        <div className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
+          <p className="mb-2 font-hand text-[length:var(--t-h3)] leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h3-md)]">Good question! Welcome to my sketchbook.</p>
+          <p>The short answer: I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure services they run on. For the long answer, keep flipping.</p>
+        </div>
 
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">
           <HomeVoiceNote context={{ source: 'home', topic: 'home' }} />
@@ -85,7 +86,7 @@ export default function Home() {
           <HomeAboutPolaroid />
           <div className="min-w-0">
             <p className="max-w-[36ch] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
-              Software engineer at Microsoft since 2024, IIIT Delhi Honors grad and Codeforces Expert. Off the clock: lifting, chess and overclocking.
+              IIIT Delhi grad and Codeforces Expert. Off the clock I lift, play chess, and run PCs faster than their makers intended.
             </p>
             <div className="flex flex-wrap justify-center gap-x-5 sm:justify-start">
               <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me</Link>

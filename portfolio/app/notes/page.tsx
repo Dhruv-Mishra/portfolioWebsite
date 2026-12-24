@@ -28,7 +28,7 @@ export default function NotesPage() {
         <h1 className="notes-title">Engineering Notes</h1>
         <WavyUnderline className="max-w-xs mx-auto" />
         <p className="notes-subtitle">
-          notes from building things
+          What broke, what I tried, and what stuck.
         </p>
         <p className="notes-meta-bar">
           <span>

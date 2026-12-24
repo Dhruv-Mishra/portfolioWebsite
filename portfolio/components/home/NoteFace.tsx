@@ -40,7 +40,7 @@ export function NoteFace({ icon: Icon, label, tone, className }: { icon: LucideI
       )}
     >
       <TapeStrip size="sm" className="-top-2.5 h-4 w-12 md:h-4 md:w-14" />
-      <Icon aria-hidden="true" className={cn('size-5 shrink-0', t.icon)} strokeWidth={1.8} />
+      <Icon aria-hidden="true" className={cn('wiggle-icon size-5 shrink-0', t.icon)} strokeWidth={1.8} />
       <span className={cn('font-hand text-base leading-tight md:text-lg', t.label)}>{label}</span>
     </span>
   );

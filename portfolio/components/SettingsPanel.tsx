@@ -45,6 +45,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { TapeStrip } from '@/components/ui/TapeStrip';
+import { TornPaper } from '@/components/ui/TornPaper';
 import { ModelPicker } from '@/components/ModelPicker';
 import {
   CHAT_PROVIDER_LABELS,
@@ -171,7 +172,10 @@ function SegmentedChoice<T extends string>({
             name={name}
             value={option.value}
             checked={value === option.value}
-            onChange={() => onChange(option.value)}
+            onChange={() => {
+              onChange(option.value);
+              soundManager.play('button-click');
+            }}
             className="peer sr-only"
           />
           <span className="absolute inset-1 rounded-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-amber-500" />
@@ -288,13 +292,16 @@ function SettingToggle({
         type="checkbox"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => {
+          onChange(event.target.checked);
+          soundManager.play(event.target.checked ? 'toggle-on' : 'toggle-off');
+        }}
         className="peer sr-only"
       />
       <span
         aria-hidden
         className={cn(
-          'relative h-7 w-12 shrink-0 rounded-full border-2 border-dashed transition-colors',
+          'switch relative h-7 w-12 shrink-0 rounded-full border-2 border-dashed transition-colors',
           'peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber-500',
           checked
             ? 'border-emerald-700/70 bg-emerald-500/35 dark:border-emerald-300/70'
@@ -303,7 +310,7 @@ function SettingToggle({
       >
         <span
           className={cn(
-            'absolute top-[3px] h-4 w-4 rounded-full bg-[var(--c-ink)] shadow-sm transition-transform',
+            'switch-knob absolute top-[3px] h-4 w-4 rounded-full bg-[var(--c-ink)] shadow-sm transition-transform duration-300 ease-lift',
             checked ? 'translate-x-[25px]' : 'translate-x-[3px]',
           )}
         />
@@ -514,7 +521,6 @@ export default function SettingsPanel() {
       <div className="pointer-events-none absolute left-2 top-10 h-24 w-1 -rotate-2 bg-rose-400/55 md:left-5" aria-hidden />
       <header className="relative px-1 text-center">
         <TapeStrip size="sm" className="-top-5 rotate-2 opacity-75 md:-top-6" />
-        <p className="font-code text-[10px] uppercase text-[var(--c-ink-muted)]">site preferences</p>
         <h1 className="mt-1 font-hand text-[length:var(--t-h1)] font-bold leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h1-md)]">
           Settings
         </h1>
@@ -667,7 +673,6 @@ export default function SettingsPanel() {
               const muted = !enabled;
               setSoundsMutedImperative(muted);
               soundManager.setMuted(muted);
-              if (enabled) soundManager.play('button-click');
             }}
           />
           <SettingVolumeSlider
@@ -793,9 +798,10 @@ export default function SettingsPanel() {
         onClose={() => setPendingModelId(null)}
         ariaLabelledBy="chat-model-switch-title"
         ariaDescribedBy="chat-model-switch-description"
-        className="mt-[var(--c-modal-top)] w-[calc(100%-1.5rem)] max-w-lg border-2 border-dashed border-amber-700/55 bg-[var(--c-paper)] p-6 shadow-xl md:p-8 dark:border-amber-300/55"
+        className="mt-[var(--c-modal-top)] w-[calc(100%-1.5rem)] torn-sheet max-w-lg p-6 md:p-8"
         backdropClassName="bg-black/35 dark:bg-black/60"
       >
+        <TornPaper />
         <h2 id="chat-model-switch-title" className="font-hand text-2xl font-bold text-[var(--c-heading)] md:text-3xl">
           Switch conversation model?
         </h2>
@@ -825,9 +831,10 @@ export default function SettingsPanel() {
         onClose={() => setExperimentalDialogOpen(false)}
         ariaLabelledBy="experimental-features-title"
         ariaDescribedBy="experimental-features-description"
-        className="mt-[var(--c-modal-top)] w-[calc(100%-1.5rem)] max-w-lg border-2 border-dashed border-amber-700/55 bg-[var(--c-paper)] p-6 shadow-xl md:p-8 dark:border-amber-300/55"
+        className="mt-[var(--c-modal-top)] w-[calc(100%-1.5rem)] torn-sheet max-w-lg p-6 md:p-8"
         backdropClassName="bg-black/35 dark:bg-black/60"
       >
+        <TornPaper />
         <div className="flex items-start gap-3">
           <TriangleAlert className="mt-1 shrink-0 text-amber-700 dark:text-amber-300" size={26} aria-hidden />
           <div className="min-w-0">

@@ -128,7 +128,7 @@ export default async function GuestbookPage({ searchParams }: GuestbookPageProps
         </h1>
         <WavyUnderline className="max-w-xs mx-auto" />
         <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] text-[var(--c-ink-muted)] mt-2">
-          scribble something on the wall
+          Say hi, leave a doodle, or tell me what broke.
         </p>
       </header>
 

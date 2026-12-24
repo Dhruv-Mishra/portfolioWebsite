@@ -695,7 +695,7 @@ html[data-matrix] [data-mobile-social-frame] {
   }
 }
 
-/* Voice stage orb/veil styles live in components/voice/voice-stage.css (loaded lazily with VoiceStage). */
+/* Voice call styles live in components/voice/voice-stage.css (loaded lazily with VoiceStage). */
 
 /* Sticker album & escape-banner styles live in app/stickers/stickers.css (loaded on /stickers). */
 

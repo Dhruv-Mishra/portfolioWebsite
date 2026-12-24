@@ -7,7 +7,6 @@ import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
 import HomeChatIsland from "@/components/HomeChatIsland";
 import HomeTerminalIsland from "@/components/HomeTerminalIsland";
 import HomeVoiceNote from "@/components/voice/HomeVoiceNote";
-import { MarkedText } from "@/components/ui/MarkedText";
 import { PERSONAL_LINKS } from "@/lib/links";
 import "@/components/home/home.css";
 
@@ -41,9 +40,6 @@ export default function Home() {
 
         <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
           I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
-        </p>
-        <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
-          <MarkedText text="My incident-triage agents cut manual on-call triage by ==40%==, and I trimmed ==$240K a year== off the Azure bill of a backend serving **7 billion requests a day**." />
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">

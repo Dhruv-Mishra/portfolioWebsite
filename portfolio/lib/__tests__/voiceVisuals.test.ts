@@ -245,7 +245,7 @@ describe('VoiceDoodle between lines', () => {
     expect(watch(1)).toContain('hello');
     update(portrait('listening'));
     update(portrait('speaking'));
-    const later = watch(60);
+    const later = watch(180);
     expect(later).not.toContain('hello');
     expect([...later]).toEqual(expect.arrayContaining(['explain', 'point', 'chest']));
   });

@@ -18,14 +18,14 @@
 .voice-edge-halo {
   --halo: #3f86e6;
   --halo-w: 1.5rem;
-  --halo-strength: 48%;
+  --halo-strength: 38%;
   overflow: hidden;
   contain: strict;
   transition: --halo var(--voice-tint) var(--ease-standard), --halo-strength var(--voice-tint) var(--ease-standard);
   animation: voice-fade-in 700ms var(--ease-standard) 200ms backwards;
 }
-.dark .voice-edge-halo { --halo: #fbeea2; --halo-strength: 40%; }
-.voice-edge-halo:is([data-phase="speaking"], [data-phase="acting"]) { --halo-strength: 70%; }
+.dark .voice-edge-halo { --halo: #fbeea2; --halo-strength: 28%; }
+.voice-edge-halo:is([data-phase="speaking"], [data-phase="acting"]) { --halo-strength: 56%; }
 .voice-edge-halo[data-phase="acting"] { --halo: #22a559; }
 .dark .voice-edge-halo[data-phase="acting"] { --halo: #86efac; }
 .voice-edge-halo > span {

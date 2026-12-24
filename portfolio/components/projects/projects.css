@@ -1,5 +1,5 @@
-/* Projects wall: paper cards taped onto the page. A big photo first, then the name, kind and languages, the story
-   clamped to a few lines with its highlights, the stack, and links. The whole card opens the expanded note. */
+/* Projects wall: paper cards taped onto the page. A big photo first, then the name and kind, a line or two
+   on why it is worth opening, the main tools, and links. The whole card opens the expanded note. */
 .project-wall { container-type: inline-size; }
 
 .project-wall-title {
@@ -51,10 +51,17 @@
 /* Keep the opener focusable during the return flight. Only the paper leaves the wall. */
 .project-card[data-away] .project-card-paper { opacity: 0; }
 
-/* The whole card is one inked nine-slice drawing (scripts/build-textures.py): no mask, blend or blur to repaint. No two
-   neighbours tore the same way. */
-.project-cards > li:nth-child(3n + 2) { --torn-card: url("/resources/textures/torn-card-2.svg"); }
-.project-cards > li:nth-child(3n) { --torn-card: url("/resources/textures/torn-card-3.svg"); }
+/* The whole card is one nine-slice drawing (scripts/build-textures.py): no mask, blend or blur to repaint. No two
+   neighbours tore the same way, and each ink strength has its own drawing. */
+.project-cards > li { --torn-card: url("/resources/textures/torn-soft-1.svg"); }
+.project-cards > li:nth-child(3n + 2) { --torn-card: url("/resources/textures/torn-soft-2.svg"); }
+.project-cards > li:nth-child(3n) { --torn-card: url("/resources/textures/torn-soft-3.svg"); }
+[data-ink="bold"] .project-cards > li { --torn-card: url("/resources/textures/torn-card-1.svg"); }
+[data-ink="bold"] .project-cards > li:nth-child(3n + 2) { --torn-card: url("/resources/textures/torn-card-2.svg"); }
+[data-ink="bold"] .project-cards > li:nth-child(3n) { --torn-card: url("/resources/textures/torn-card-3.svg"); }
+[data-ink="none"] .project-cards > li { --torn-card: url("/resources/textures/torn-plain-1.svg"); }
+[data-ink="none"] .project-cards > li:nth-child(3n + 2) { --torn-card: url("/resources/textures/torn-plain-2.svg"); }
+[data-ink="none"] .project-cards > li:nth-child(3n) { --torn-card: url("/resources/textures/torn-plain-3.svg"); }
 
 .project-card-paper {
   position: relative;
@@ -63,7 +70,7 @@
   height: 100%;
   padding: 2rem 1.25rem 1.125rem;
   border: 1px solid transparent;
-  border-image: var(--torn-card, url("/resources/textures/torn-card-1.svg")) 24 fill / 24px / 7px stretch;
+  border-image: var(--torn-card) 24 fill / 24px / 7px stretch;
 }
 .note-material.project-card-paper { background: none; box-shadow: none; }
 
@@ -187,23 +194,11 @@
   rotate: 2deg;
 }
 .project-card-label svg { width: 1em; height: 1em; }
-.project-card-lang {
-  width: fit-content;
-  margin-top: .25rem;
-  color: var(--c-ink-muted);
-  font-size: var(--t-hand-sm);
-  text-decoration: underline wavy color-mix(in srgb, var(--c-ink) 32%, transparent);
-  text-underline-offset: .28em;
-}
 .project-card-desc {
-  display: -webkit-box;
-  margin-top: .875rem;
-  overflow: hidden;
-  font-size: var(--t-body);
-  line-height: var(--lh-body);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--c-project-desc-lines);
-  line-clamp: var(--c-project-desc-lines);
+  margin-top: .625rem;
+  font-size: var(--t-lead);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 .project-card-stack {
   display: flex;

@@ -201,7 +201,7 @@ html.dark .stain { display: block; }
 }
 
 /* Small paper things that keep their own colour (taped buttons, chips) get the same hard shade. */
-.paper-texture { background-image: linear-gradient(transparent calc(100% - .4rem), rgb(28 18 8 / 0.12) 0); }
+.paper-texture { background-image: linear-gradient(transparent calc(100% - .4rem), var(--cel-band) 0); }
 
 /* ── Doodles and props (components/SketchbookDecorClient.tsx) ─────────────── */
 
@@ -284,7 +284,7 @@ html:not(.dark):not([data-reduced-motion]) .decor {
 
 /* ── Real-world touches on site chrome ─────────────────────────────────────── */
 
-/* Nav tabs: an inked index tab, the paper cut a line's width inside it. */
+/* Nav tabs: an index tab, its paper cut a line's width inside the ink. */
 .nav-tab {
   isolation: isolate;
   background: var(--cel-line);
@@ -293,8 +293,8 @@ html:not(.dark):not([data-reduced-motion]) .decor {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 3px 3px;
-  background: linear-gradient(transparent calc(100% - .5rem), rgb(28 18 8 / .16) 0) var(--tab-paper);
+  inset: 0 calc(var(--cel-w) * 1.5) calc(var(--cel-w) * 1.5);
+  background: linear-gradient(transparent calc(100% - .5rem), var(--cel-band) 0) var(--tab-paper);
   clip-path: polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%);
 }
 
@@ -356,7 +356,7 @@ html[data-lite] :is(.decor-wipe, .decor-ink) { animation: none !important; }
   left: calc(50% - 2px);
   width: 4px;
   height: 1.15rem;
-  border: 1.5px solid var(--cel-line);
+  border: calc(var(--cel-w) * 0.75) solid var(--cel-line);
   border-radius: 0 0 2px 2px;
   background: #dfe4e8;
   transform-origin: 50% 0;
@@ -366,7 +366,7 @@ html[data-lite] :is(.decor-wipe, .decor-ink) { animation: none !important; }
 /* Two flat tones and one glint, inked: a cartoon pin. */
 .pin-head {
   inset: 0;
-  border: 2px solid var(--cel-line);
+  border: var(--cel-w) solid var(--cel-line);
   border-radius: 50%;
   background:
     radial-gradient(circle at 34% 30%, #fff 0 13%, transparent 14%),

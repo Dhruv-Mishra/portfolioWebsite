@@ -9,6 +9,8 @@ export const LOOK_OPTIONS = {
   /** Dark-theme page: green school chalkboard, black slate chalkboard, or the flat dark sheet. */
   chalkboard: ['green', 'black', 'slate'],
   decorations: ['lots', 'some', 'none'],
+  /** How strongly notes, cards and props are outlined and shaded (the --cel-* tokens). */
+  ink: ['soft', 'bold', 'none'],
 } as const;
 
 export type LookKey = keyof typeof LOOK_OPTIONS;
@@ -19,6 +21,7 @@ export const LOOK_ATTRS: Record<LookKey, string> = {
   surface: 'surface',
   chalkboard: 'chalkboard',
   decorations: 'decor',
+  ink: 'ink',
 };
 
 export const LOOK_KEYS = Object.keys(LOOK_OPTIONS) as LookKey[];

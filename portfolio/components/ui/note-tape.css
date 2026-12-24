@@ -3,9 +3,9 @@
 .tape-tail, .tape-track { position: absolute; inset: 0; }
 .tape-tail {
   transform-origin: left center;
-  border: 2px solid var(--cel-line);
+  border: var(--cel-w) solid var(--cel-line);
   border-radius: 3px;
-  background: linear-gradient(transparent 68%, rgb(90 60 20 / .2) 0) var(--tape-color);
+  background: linear-gradient(transparent 68%, var(--cel-band) 0) var(--tape-color);
 }
 .tape-track { transform: translateX(100%); pointer-events: none; }
 .tape-coil {

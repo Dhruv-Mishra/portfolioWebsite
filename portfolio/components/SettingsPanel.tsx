@@ -58,7 +58,7 @@ import {
   useChatModelPref,
 } from '@/lib/chatModelPref';
 import { SITE_VERSION_LABEL } from '@/lib/siteVersion';
-import { LOOK_OPTIONS, type LookKey, type LookPrefs } from '@/lib/lookPrefs';
+import type { LookKey, LookPrefs } from '@/lib/lookPrefs';
 import {
   PAPER_STOCK_ORDER,
   PAPER_STOCK_SWATCHES,
@@ -91,10 +91,11 @@ const READING_FONT_OPTIONS = [
 
 type LookChoice = { [K in LookKey]: { key: K; title: string; labels: Record<LookPrefs[K], string> } }[LookKey];
 
-/** Labels for the look choices, in display order; values come from LOOK_OPTIONS (first is the default). */
+/** The look choices and their options, in display order. */
 const LOOK_CHOICES: readonly LookChoice[] = [
   { key: 'surface', title: 'Page in light mode', labels: { canvas: 'Canvas', paper: 'Drawing paper', graph: 'Graph' } },
   { key: 'chalkboard', title: 'Page in dark mode', labels: { green: 'Greenboard', black: 'Blackboard', slate: 'Slate' } },
+  { key: 'ink', title: 'Cartoon ink', labels: { none: 'Off', soft: 'Soft', bold: 'Bold' } },
   { key: 'decorations', title: 'Doodles and props', labels: { lots: 'Lots', some: 'Some', none: 'None' } },
 ];
 
@@ -200,7 +201,7 @@ function LookChoiceRow({ choice, value, onChange }: { choice: LookChoice; value:
         name={`look-${choice.key}`}
         labelledBy={titleId}
         value={value}
-        options={LOOK_OPTIONS[choice.key].map((option) => ({ value: option as string, label: (choice.labels as Record<string, string>)[option] }))}
+        options={Object.entries(choice.labels).map(([option, label]) => ({ value: option, label }))}
         onChange={onChange}
       />
     </div>

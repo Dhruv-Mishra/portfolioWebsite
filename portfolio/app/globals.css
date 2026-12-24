@@ -17,7 +17,7 @@
   --color-pin-amber: #f2b544;
   --color-pin-blue: #4a8fe7;
 
-  --shadow-polaroid: 0 0 0 2px var(--cel-line), 4px 5px 0 2px var(--cel-cast);
+  --shadow-polaroid: 0 0 0 var(--cel-w) var(--cel-line), calc(4px * var(--cel-reach)) calc(5px * var(--cel-reach)) 0 var(--cel-w) var(--cel-cast), var(--cel-drop);
 
   /* Paper landing, paper leaving, and symmetric changes. Mirrors MOTION.ease in lib/designTokens.ts. */
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
@@ -40,7 +40,7 @@
   --color-paper-coral: #ffccbc;
   --color-paper-coral-dark: #3e2723;
 
-  --shadow-sticker: 0 0 0 1.5px var(--cel-line), 2px 3px 0 1px var(--cel-cast);
+  --shadow-sticker: 0 0 0 calc(var(--cel-w) * 0.75) var(--cel-line), calc(2px * var(--cel-reach)) calc(3px * var(--cel-reach)) 0 calc(var(--cel-w) * 0.5) var(--cel-cast), var(--cel-drop);
 }
 
 @layer base {
@@ -65,19 +65,24 @@
     --c-polaroid-ink: #2d2a2e;
     /* Projects wall: paper cards on the page. --c-project-compact scales tilt on phones. */
     --c-project-wall-max-w: 74rem;
-    --c-project-desc-lines: 3;
     --c-project-tape-w: 6.5rem;
     --c-project-tape-h: 1.75rem;
     --c-project-compact: 0.5;
     --c-project-hover-lift: -5px;
     --c-project-hover-scale: 1.02;
 
-    /* Cel shading: things on the page are inked outlines filled flat, lit from the top left. One line, one hard cast
-       shadow, one hard-edged shade. The page behind them stays a painted texture, as a cartoon background would. */
-    --cel-line: #1c1714;
-    --cel-cast: rgb(28 23 20 / 0.24);
-    --cel-shade: linear-gradient(152deg, transparent calc(100% - var(--cel-depth, 3.25rem)), rgb(28 18 8 / 0.09) 0);
-    --shadow-note: 0 0 0 2px var(--cel-line), 5px 6px 0 2px var(--cel-cast);
+    /* Cel shading: things on the page are outlined and filled flat, lit from the top left: one line, one hard cast
+       shadow, one hard-edged shade. The page behind them stays a painted texture, as a cartoon background would. How
+       strong the ink is comes from Settings (html[data-ink], below); this is the soft default, a thin pencil-brown
+       line that still lets a real shadow fall. */
+    --cel-w: 1.25px;
+    --cel-reach: 0.6;
+    --cel-line: rgb(58 42 28 / 0.66);
+    --cel-band: rgb(28 18 8 / 0.05);
+    --cel-cast: rgb(28 23 20 / 0.12);
+    --cel-drop: 0 10px 18px -8px rgb(0 0 0 / 0.36);
+    --cel-shade: linear-gradient(152deg, transparent calc(100% - var(--cel-depth, 3.25rem)), var(--cel-band) 0);
+    --shadow-note: 0 0 0 var(--cel-w) var(--cel-line), calc(5px * var(--cel-reach)) calc(6px * var(--cel-reach)) 0 var(--cel-w) var(--cel-cast), var(--cel-drop);
     --c-note-blue: #dbeafe;
     /* About pin board: how much of the long bio note shows on phones before "Read the whole note"; enough to reach
        into its second paragraph, so the fade lands on words rather than the gap between them. */
@@ -192,8 +197,8 @@
     --c-marker: rgba(202, 138, 4, 0.55);
     --c-sheet: #232220;
     --c-polaroid: #e8e2d6;
-    --cel-line: #0c1410;
-    --cel-cast: rgb(4 12 8 / 0.5);
+    --cel-line: rgb(14 18 14 / 0.72);
+    --cel-cast: rgb(4 12 8 / 0.28);
     --c-note-blue: #1e3a5f;
 
     /* Doodle Colors (Dark Mode -> Chalk/Pastel) */
@@ -217,6 +222,27 @@
 
     /* Darker grid pattern for blackboard/slate effect */
     --paper-pattern: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.05' fill-rule='evenodd'%3E%3Cpath d='M0 0h40v1H0zM0 0v40h1V0z'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* Ink strength. Bold is a full cartoon; none is plain paper with its own shadow. */
+  html[data-ink="bold"] {
+    --cel-w: 2px;
+    --cel-reach: 1;
+    --cel-line: #1c1714;
+    --cel-band: rgb(28 18 8 / 0.1);
+    --cel-cast: rgb(28 23 20 / 0.24);
+    --cel-drop: 0 0 transparent;
+  }
+  html.dark[data-ink="bold"] {
+    --cel-line: #0c1410;
+    --cel-cast: rgb(4 12 8 / 0.5);
+  }
+  html[data-ink="none"] {
+    --cel-w: 0px;
+    --cel-line: transparent;
+    --cel-band: transparent;
+    --cel-cast: transparent;
+    --cel-drop: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 18px -8px rgb(0 0 0 / 0.42);
   }
 
   /* ── Physical Sketchbook Paper Stocks (yield automatically to disco mode) ── */

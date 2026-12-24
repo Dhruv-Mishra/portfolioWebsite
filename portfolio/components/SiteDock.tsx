@@ -116,8 +116,7 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
         style={DOCK_STYLE}
       >
         <GlobalVoiceFab
-          iconSize={20}
-          className="flex size-11 items-center justify-center rounded-full text-indigo-600 transition-transform duration-[var(--dur-quick)] active:scale-95 focus-ring dark:text-indigo-300"
+          className="flex size-11 items-center justify-center rounded-full transition-transform duration-[var(--dur-quick)] active:scale-95 focus-ring"
         />
         <button
           type="button"

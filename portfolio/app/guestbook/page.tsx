@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 import Link from '@/components/RouteLink';
-import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import GuestbookForm from '@/components/GuestbookForm';
 import GuestbookPendingEmptyGate from '@/components/GuestbookPendingEmptyGate';
 import GuestbookPendingNotes from '@/components/GuestbookPendingNotes';
@@ -8,6 +7,7 @@ import GuestbookWall from '@/components/GuestbookWall';
 import { GuestbookEmptyState } from '@/components/GuestbookEmptyState';
 import { getApprovedEntries } from '@/lib/guestbook.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
+import WordArt from '@/components/ui/WordArt';
 
 /**
  * Guestbook wall page.
@@ -123,11 +123,8 @@ export default async function GuestbookPage({ searchParams }: GuestbookPageProps
     <div className="max-w-7xl mx-auto pt-2 pb-8 px-4 md:px-8">
       {/* ─── Page header ─── */}
       <header className="text-center">
-        <h1 className="font-hand text-[length:var(--t-h1)] leading-[var(--lh-snug)] md:text-[length:var(--t-h1-md)] font-bold text-[var(--c-heading)] inline-block">
-          Guestbook
-        </h1>
-        <WavyUnderline className="max-w-xs mx-auto" />
-        <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] text-[var(--c-ink-muted)] mt-2">
+        <h1><WordArt text="Guestbook" material="sticky" /></h1>
+        <p className="font-hand text-[length:var(--t-lead)] md:text-[length:var(--t-lead-md)] text-[var(--c-ink-muted)] mt-4">
           Say hi, leave a doodle, or tell me what broke.
         </p>
       </header>

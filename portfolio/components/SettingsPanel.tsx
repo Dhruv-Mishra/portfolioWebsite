@@ -44,7 +44,6 @@ import {
 } from '@/lib/experimentalFeatures';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
-import { TapeStrip } from '@/components/ui/TapeStrip';
 import { TornPaper } from '@/components/ui/TornPaper';
 import { ModelPicker } from '@/components/ModelPicker';
 import {
@@ -60,6 +59,7 @@ import {
 } from '@/lib/chatModelPref';
 import { SITE_VERSION_LABEL } from '@/lib/siteVersion';
 import type { LookKey, LookPrefs } from '@/lib/lookPrefs';
+import WordArt from '@/components/ui/WordArt';
 import {
   PAPER_STOCK_ORDER,
   PAPER_STOCK_SWATCHES,
@@ -520,11 +520,7 @@ export default function SettingsPanel() {
     <div className="relative mx-auto w-full max-w-3xl px-4 pb-8 pt-2 md:px-8">
       <div className="pointer-events-none absolute left-2 top-10 h-24 w-1 -rotate-2 bg-rose-400/55 md:left-5" aria-hidden />
       <header className="relative px-1 text-center">
-        <TapeStrip size="sm" className="-top-5 rotate-2 opacity-75 md:-top-6" />
-        <h1 className="mt-1 font-hand text-[length:var(--t-h1)] font-bold leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h1-md)]">
-          Settings
-        </h1>
-        <div className="mx-auto mt-2 h-1 w-36 -rotate-1 rounded-full bg-amber-400/70" aria-hidden />
+        <h1><WordArt text="Settings" material="label" /></h1>
       </header>
 
       {!mounted ? (

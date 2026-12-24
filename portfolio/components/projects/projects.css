@@ -5,12 +5,6 @@
 .project-wall-title {
   width: fit-content;
   margin: .25rem auto 0;
-  color: var(--c-heading);
-  font-size: var(--t-h1);
-  line-height: var(--lh-snug);
-  text-decoration: underline wavy color-mix(in srgb, var(--c-focus) 55%, transparent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: .32em;
   rotate: -1deg;
 }
 
@@ -250,7 +244,7 @@
 
 @container (min-width: 40rem) {
   /* Sits over the first column, however wide the page is around the wall. */
-  .project-wall-title { margin-left: max(1.5rem, (100cqi - var(--c-project-wall-max-w)) / 2 + 1rem); font-size: var(--t-h1-md); }
+  .project-wall-title { margin-left: max(1.5rem, (100cqi - var(--c-project-wall-max-w)) / 2 + 1rem); }
   .project-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.75rem 2.75rem; padding-top: 3rem; }
   .project-cards > li { rotate: var(--note-tilt); translate: 0 var(--note-drop); }
   .project-card-paper { padding: 2.25rem 1.5rem 1.25rem; }

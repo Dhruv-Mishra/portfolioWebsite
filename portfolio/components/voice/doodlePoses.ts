@@ -9,7 +9,7 @@ export const REST = {
   eyeX: 0, eyeY: 0, lids: 1, happy: 0,
   browL: 0, browLTilt: 0, browR: 0, browRTilt: 0,
   mouthWidth: 14.7, mouthCurve: 2.3, mouthOpen: 0, mouthRound: 0, mouthTeeth: 0, mouthSmirk: 0.4, tongue: 0,
-  shoulders: 0, hair: 0,
+  hair: 0,
   phoneX: 0, phoneY: 0, phoneTurn: 0, phoneAtEar: 1,
   handX: 20, handY: 116, handTurn: 0, handFlip: 1, handOnHead: 0, elbowX: 24, elbowY: 136,
   index: 0, indexBend: 0, middle: 0, ring: 0, pinky: 0, spread: 1, thumb: 48, thumbLength: 1,
@@ -41,7 +41,7 @@ export const PHASE_POSES: Record<VoiceAgentPhase, DoodlePose> = {
   // Head down over a notepad, tip of his tongue out.
   acting: { held: 'pencil', to: { eyeX: -0.35, eyeY: 1.2, faceX: -0.5, faceY: 1, headTurn: -4, headY: 1, browL: 1, browLTilt: 5, browR: 1, browRTilt: -5, lids: 0.86, mouthWidth: 12.5, mouthCurve: 1.8, tongue: 1, pad: 1, writing: 1, handX: 18, handY: 87.5, handTurn: 86, handFlip: -1, elbowX: -12, elbowY: 112, index: 0.25, indexBend: 26, middle: 0.5, ring: 0.7, pinky: 0.8, spread: 0.35, thumb: 34, thumbLength: 0.9 } },
   // The line went dead: he takes the handset from his ear and looks at it.
-  error: { to: { phoneX: -5, phoneY: 23, phoneTurn: -36, phoneAtEar: 0, eyeX: 0.8, eyeY: 0.9, faceX: 0.7, faceY: 0.7, headTurn: 5, browL: -1.5, browLTilt: -11, browR: -1.2, browRTilt: 9, mouthWidth: 10.5, mouthCurve: -2.6, mouthSmirk: 0, shoulders: 0.8 } },
+  error: { to: { phoneX: -5, phoneY: 23, phoneTurn: -36, phoneAtEar: 0, eyeX: 0.8, eyeY: 0.9, faceX: 0.7, faceY: 0.7, headTurn: 5, browL: -1.5, browLTilt: -11, browR: -1.2, browRTilt: 9, mouthWidth: 10.5, mouthCurve: -2.6, mouthSmirk: 0 } },
   // The phone goes down and he waves.
   exiting: { to: { phoneX: 5, phoneY: 62, phoneTurn: -24, phoneAtEar: 0, headTurn: -4, happy: 1, browL: -1.4, browR: -1.4, mouthWidth: 16, mouthCurve: 3.4, mouthOpen: 0.5, mouthTeeth: 1, mouthSmirk: 0, handX: 16, handY: 65, handTurn: -5, elbowX: 25, elbowY: 118, spread: 1.5, thumb: 54, waving: 1 } },
 };

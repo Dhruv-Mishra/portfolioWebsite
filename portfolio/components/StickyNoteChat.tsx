@@ -21,7 +21,6 @@ import { cn, pickRandom } from '@/lib/utils';
 import { CHAT_CONFIG } from '@/lib/chatContext';
 import PillScrollbar from '@/components/PillScrollbar';
 import { TapeStrip } from '@/components/ui/TapeStrip';
-import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { MicButton } from '@/components/ui/MicButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { Modal } from '@/components/ui/Modal';
@@ -65,6 +64,7 @@ import {
 import { compressChatImage, type ChatImageAttachment } from '@/lib/chatImageCompression';
 import { getChatModel } from '@/lib/chatModels';
 import { getChatModelDisplayName } from '@/lib/chatModelStatus';
+import WordArt from '@/components/ui/WordArt';
 import {
   appendComposerHistory,
   canNavigateComposerHistory,
@@ -1859,10 +1859,9 @@ export default function StickyNoteChat({ variant = 'page' }: StickyNoteChatProps
         </div>
       ) : (
         <div data-disco-motion="bob" style={HEAD_DISCO_STYLE} className="chat-head">
-          <h1 data-disco-motion="wiggle" style={TITLE_DISCO_STYLE} className="chat-title font-hand font-bold">
-            Pass me a note
+          <h1 data-disco-motion="wiggle" style={TITLE_DISCO_STYLE} className="chat-title">
+            <WordArt text="Pass me a note" material="ruled" />
           </h1>
-          <WavyUnderline />
           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5">
             <p data-disco-motion="shimmy" style={SUB_DISCO_STYLE} className="chat-sub font-hand">
               AI Dhruv writes back faster than the real one

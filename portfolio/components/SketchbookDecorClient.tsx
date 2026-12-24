@@ -15,7 +15,7 @@ const LINE = {
 
 const CHALK = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const CHALK_TEXT = { fill: 'currentColor', style: { fontFamily: 'var(--font-hand)' } } as const;
-const WIDE_QUERY = '(min-width: 1280px)';
+const WIDE_QUERY = '(min-width: 1440px)';
 
 type SpriteStyle = CSSProperties & Record<`--${string}`, string>;
 
@@ -27,7 +27,7 @@ interface Sprite {
     tier: 'some' | 'lots';
     /** Shown on phones too, at the --m* position. */
     mobile?: true;
-    /** Only where wide margins leave room (≥1280px). */
+    /** Only where wide margins leave room (≥1440px). */
     wide?: true;
     /** --t/--l/--r/--b/--w place it on desktop; --mt/--ml/--mr/--mb/--mw on phones; --rot tilts it. */
     place: SpriteStyle;

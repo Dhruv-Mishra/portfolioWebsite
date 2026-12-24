@@ -10,6 +10,7 @@ import { pageMetadata } from '@/lib/pageMetadata';
 import type { ProjectSlug } from '@/lib/projectCatalog';
 import { PROJECTS, getProjectThumbnail } from '@/lib/projects';
 import { buildProjectHref } from '@/lib/siteActionEvents';
+import WordArt from '@/components/ui/WordArt';
 import '@/components/projects/projects.css';
 
 export const metadata = pageMetadata({
@@ -57,7 +58,7 @@ const NOTE_STYLES = PROJECTS.map((_, index) => ({
 export default function Projects() {
   return (
     <div className="project-wall" style={WALL_STYLE}>
-      <h1 className="project-wall-title font-hand ink-heavy">My Projects</h1>
+      <h1 className="project-wall-title"><WordArt text="My Projects" material="paper" /></h1>
       <ul className="project-cards">
         {PROJECTS.map((project, index) => {
           const eager = index < EAGER_IMAGES;

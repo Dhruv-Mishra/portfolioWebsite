@@ -1,77 +1,41 @@
-/* AI Dhruv on the phone (VoiceDoodle.tsx): his colours, and the motion that never stops. doodleRig.ts moves the rest. */
+/* AI Dhruv on the phone (VoiceDoodle.tsx): the parts that stay put, and the motion that never stops. doodleRig.ts and
+   doodleDrawing.ts move and paint the rest. */
 .voice-doodle {
   --doodle-ink: #2a1c17;
   --doodle-paper: #fdf3dc;
-  --doodle-skin: #dca67e;
-  --doodle-warm: #9a5c3d;
-  --doodle-hair: #33231c;
-  --doodle-wave-ink: var(--c-ink);
   position: relative;
   flex: none;
   pointer-events: none;
 }
-.voice-doodle svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--doodle-ink); stroke-width: 1.7; }
-.voice-doodle div { position: absolute; inset: 0; }
-
-/* The drawing: light from the top left, so one hard shade down the right of the face. */
+.voice-doodle :is(div, svg, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.voice-doodle svg { overflow: visible; fill: none; stroke: var(--doodle-ink); stroke-width: 1.7; }
 .voice-doodle .d-paper { fill: var(--doodle-paper); stroke-width: 2.6; }
-.voice-doodle .d-skin { fill: var(--doodle-skin); }
-.voice-doodle :is(.d-shade, .d-hollow) { fill: #8f5236; fill-opacity: .26; stroke: none; }
-.voice-doodle .d-hollow { fill-opacity: .17; }
-.voice-doodle .d-stubble { fill: #3a2a22; fill-opacity: .13; stroke: none; }
-.voice-doodle .d-soft { stroke: var(--doodle-warm); stroke-width: 1.3; }
-.voice-doodle .d-nostril { stroke: #7a4229; stroke-width: 1.5; }
-.voice-doodle .d-lips { fill: #c0705c; stroke: none; }
-.voice-doodle .d-hair { fill: var(--doodle-hair); }
-.voice-doodle .d-fade { fill: var(--doodle-hair); fill-opacity: .62; stroke: none; }
-.voice-doodle .d-sheen { stroke: #7a5541; stroke-width: 1.5; }
-.voice-doodle .d-brow { fill: var(--doodle-ink); stroke-width: .7; }
+.voice-doodle .d-rim { stroke-width: 2.6; }
+.voice-doodle .d-skin { fill: #dca67e; }
+.voice-doodle .d-shade { fill: #8f5236; fill-opacity: .26; stroke: none; }
+.voice-doodle .d-soft { stroke: #9a5c3d; stroke-width: 1.3; }
 .voice-doodle .d-shirt { fill: #4c5b50; }
 .voice-doodle .d-collar { fill: #3c4a41; }
 .voice-doodle .d-fold { stroke: #34403a; stroke-width: 1.4; }
-.voice-doodle .d-white { fill: #fffaf2; stroke: none; }
-.voice-doodle .d-lid { stroke-width: 1.9; }
-.voice-doodle .d-iris { fill: #2f1a12; stroke: none; }
-.voice-doodle .d-glint { fill: #fff; stroke: none; }
-.voice-doodle .d-cavity { fill: #6b2732; }
-.voice-doodle .d-teeth { fill: #fffaf2; stroke-width: .9; }
-.voice-doodle .d-tongue { fill: #dd7b74; stroke: none; }
-.voice-doodle .d-tip { fill: #dd7b74; stroke-width: 1.3; }
-.voice-doodle .d-phone { fill: var(--color-pin-red); }
-.voice-doodle .d-watch { fill: #17181a; }
-.voice-doodle .d-dial { fill: #8fb4cc; stroke-width: 1.5; }
-.voice-doodle .d-steel { fill: #c3ccd2; }
-.voice-doodle .d-gleam { stroke: #fff; stroke-width: 1.8; }
-.voice-doodle .d-lidcap { fill: #24272a; }
-.voice-doodle .d-lead { fill: var(--color-pin-amber); stroke-width: 1.4; }
-.voice-doodle .d-eraser { fill: #e58f86; stroke-width: 1.4; }
-.voice-doodle .d-nib { fill: #f3d9ae; stroke-width: 1.4; }
-.voice-doodle .d-scribble { stroke: #4f6fa8; stroke-width: 1.2; stroke-dasharray: 1; }
-.voice-doodle .d-finger { stroke-width: 1.4; }
-.voice-doodle .d-flat { stroke: none; }
-.voice-doodle .d-rim { stroke-width: 2.6; }
 
 /* ── Always moving: he breathes, and his weight shifts now and then. These run on the compositor and are never restarted,
    so they stay smooth whatever else the page is doing. The two periods do not line up, so the pattern never repeats. ── */
-.doodle-layer { will-change: transform; }
-.doodle-head { transform-origin: 48% 80%; }
-.doodle-hair { transform-origin: 50% 40%; }
 .doodle-chest { transform-origin: 50% 100%; animation: doodle-breathe 4.2s ease-in-out infinite; }
-.doodle-upper { transform-origin: 48% 88%; animation: doodle-rise 4.2s ease-in-out -.35s infinite, doodle-sway 9.7s ease-in-out infinite; }
+/* The canvas reaches past the frame by MARGIN (doodleDrawing.ts); the origin is the base of his neck. */
+.voice-doodle .doodle-ink { inset: -22%; width: 144%; height: 144%; color: var(--c-ink); transform-origin: 48.6% 76.4%; animation: doodle-rise 4.2s ease-in-out -.35s infinite, doodle-sway 9.7s ease-in-out infinite; }
 @keyframes doodle-breathe { 0%, 100% { transform: none; } 42% { transform: scale(1.012, 1.022); } }
-@keyframes doodle-rise { 0%, 100% { translate: 0; } 42% { translate: 0 -.8%; } }
+@keyframes doodle-rise { 0%, 100% { translate: 0; } 42% { translate: 0 -.55%; } }
 @keyframes doodle-sway { 0%, 100% { rotate: -.7deg; } 30% { rotate: .5deg; } 55% { rotate: -.1deg; } 78% { rotate: .8deg; } }
 
 /* Humming. */
-.voice-doodle .doodle-note { fill: var(--doodle-wave-ink); stroke: var(--doodle-wave-ink); opacity: 0; }
+.voice-doodle .doodle-note { fill: var(--c-ink); stroke: var(--c-ink); opacity: 0; }
 .voice-doodle .doodle-note path { fill: none; }
 .voice-doodle[data-bit="hum"] .doodle-note { animation: doodle-note 1.5s ease-in-out 2; }
 @keyframes doodle-note { 0% { opacity: 0; transform: translate(8%, 14%) rotate(-8deg); } 25% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-5%, -14%) rotate(12deg); } }
 
-/* Sound arcs. The rig drives the outward ones; this one comes in while he listens. */
-.voice-doodle .doodle-wave svg { stroke: var(--doodle-wave-ink); stroke-width: 3; }
+/* Sound coming in while he listens; the painter draws what goes out. */
 .doodle-hearing { opacity: 0; visibility: hidden; transition: opacity 260ms ease-out, visibility 0s linear 260ms; }
-.doodle-hearing svg { animation: doodle-hear 2.6s ease-in-out infinite; }
+.voice-doodle .doodle-hearing svg { stroke: var(--c-ink); stroke-width: 3; animation: doodle-hear 2.6s ease-in-out infinite; }
 @keyframes doodle-hear { 0% { opacity: 0; transform: scale(1.1); } 45% { opacity: .5; } 100% { opacity: 0; transform: scale(.94); } }
 .voice-doodle:is([data-phase="listening"], [data-phase="idle"]) .doodle-hearing { opacity: 1; visibility: visible; transition-delay: 200ms, 0s; }
 

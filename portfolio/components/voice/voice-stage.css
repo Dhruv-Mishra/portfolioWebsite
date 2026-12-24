@@ -11,32 +11,34 @@
   [data-voice-stage] { --voice-dock-right: var(--c-dock-right); --voice-dock-bottom: var(--c-dock-bottom); }
 }
 
-/* ── Live edge halo: calm and acting layers cross-fade; each breathes at its own pace. ── */
+/* ── The page glows round its edges while he is on the line: chalk on the board, blue ink on paper. It brightens when he
+   talks and turns green while he does something on the site. Four strips, so no layer is the size of the screen. ── */
+@property --halo { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --halo-strength { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 .voice-edge-halo {
-  --edge-calm: 74 143 231;
-  --edge-act: 22 163 74;
-  --edge-width: 1.5rem;
+  --halo: #3f86e6;
+  --halo-w: 1.5rem;
+  --halo-strength: 38%;
   overflow: hidden;
-  contain: paint;
-  animation: voice-fade-in var(--voice-veil-out) var(--ease-standard) both;
+  contain: strict;
+  transition: --halo var(--voice-tint) var(--ease-standard), --halo-strength var(--voice-tint) var(--ease-standard);
+  animation: voice-fade-in 700ms var(--ease-standard) 200ms backwards;
 }
-.dark .voice-edge-halo { --edge-calm: 251 240 176; --edge-act: 134 239 172; }
-.voice-edge-halo > span { --edge-dir: 90deg; position: absolute; inset-block: 0; left: 0; width: var(--edge-width); transform-origin: left center; }
-.voice-edge-halo > span + span { --edge-dir: 270deg; left: auto; right: 0; transform-origin: right center; }
-.voice-edge-halo > span > span {
+.dark .voice-edge-halo { --halo: #fbeea2; --halo-strength: 28%; }
+.voice-edge-halo:is([data-phase="speaking"], [data-phase="acting"]) { --halo-strength: 56%; }
+.voice-edge-halo[data-phase="acting"] { --halo: #22a559; }
+.dark .voice-edge-halo[data-phase="acting"] { --halo: #86efac; }
+.voice-edge-halo > span {
   position: absolute;
-  inset: 0;
-  transform-origin: inherit;
-  background: linear-gradient(var(--edge-dir), rgb(var(--edge) / .4), rgb(var(--edge) / .1) 45%, transparent);
-  animation: voice-edge-breathe 4.4s ease-in-out infinite;
-  transition: opacity var(--voice-tint) var(--ease-standard);
+  inset: 0 auto 0 0;
+  width: var(--halo-w);
+  background: linear-gradient(var(--toward, 90deg), color-mix(in srgb, var(--halo) var(--halo-strength), transparent), color-mix(in srgb, var(--halo) 20%, transparent) 38%, color-mix(in srgb, var(--halo) 6%, transparent) 70%, transparent);
+  animation: voice-edge-breathe 4.2s ease-in-out infinite;
 }
-.voice-edge-halo > span + span > span { animation-delay: -2.2s; }
-.voice-edge-halo .calm { --edge: var(--edge-calm); }
-.voice-edge-halo .act { --edge: var(--edge-act); opacity: 0; animation-duration: 1.2s; }
-.voice-edge-halo[data-phase="acting"] .calm { opacity: 0; }
-.voice-edge-halo[data-phase="acting"] .act { opacity: 1; }
-@media (min-width: 768px) { .voice-edge-halo { --edge-width: 2.5rem; } }
+.voice-edge-halo > :nth-child(2) { --toward: 270deg; inset: 0 0 0 auto; }
+.voice-edge-halo > :nth-child(3) { --toward: 180deg; inset: 0 0 auto; width: auto; height: var(--halo-w); }
+.voice-edge-halo > :nth-child(4) { --toward: 0deg; inset: auto 0 0; width: auto; height: var(--halo-w); }
+@media (min-width: 768px) { .voice-edge-halo { --halo-w: 2.75rem; } }
 
 /* ── The board comes down over the page like a classroom chart, and rolls back up once he picks up. It transitions from
    wherever it is, so hanging up early never jumps. ── */
@@ -157,7 +159,7 @@
   }
 }
 
-@keyframes voice-edge-breathe { 0%, 100% { transform: scaleX(.7); } 50% { transform: scaleX(1.05); } }
+@keyframes voice-edge-breathe { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
 @keyframes voice-fade-in { from { opacity: 0; } }
 @keyframes voice-fade-out { to { opacity: 0; } }
 @keyframes voice-board-down { from { transform: translateY(-103%); } }

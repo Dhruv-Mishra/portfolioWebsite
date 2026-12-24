@@ -51,21 +51,27 @@ def polylines(glyphs, name, scale):
     return contours
 
 
-def drawn(contour, rng):
-    """One contour redrawn by hand, as a closed run of relative quadratic curves through rounded points."""
+def stops(contour, rng):
+    """Evenly spaced points along a contour, each nudged off course."""
     points = contour + contour[:1]
     lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
     count = max(6, round(sum(lengths) / STEP))
-    spacing, walked, segment, stops = sum(lengths) / count, 0, 0, []
+    spacing, walked, segment, placed = sum(lengths) / count, 0, 0, []
     for i in range(count):
         while walked + lengths[segment] < i * spacing:
             walked += lengths[segment]
             segment += 1
         t = (i * spacing - walked) / (lengths[segment] or 1)
-        stops.append(tuple(a + (b - a) * t + rng.gauss(0, WOBBLE) for a, b in zip(points[segment], points[segment + 1])))
-    x, y = map(round, midpoint(stops[-1], stops[0]))
+        placed.append(tuple(a + (b - a) * t + rng.gauss(0, WOBBLE) for a, b in zip(points[segment], points[segment + 1])))
+    return placed
+
+
+def drawn(contour, rng):
+    """One contour redrawn by hand, as a closed run of relative quadratic curves through rounded points."""
+    points = stops(contour, rng)
+    x, y = map(round, midpoint(points[-1], points[0]))
     path, curves = f"M{x} {y}q", []
-    for control, following in zip(stops, stops[1:] + stops[:1]):
+    for control, following in zip(points, points[1:] + points[:1]):
         end = tuple(map(round, midpoint(control, following)))
         curves.append(f"{round(control[0]) - x} {round(control[1]) - y} {end[0] - x} {end[1] - y}")
         x, y = end

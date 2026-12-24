@@ -13,7 +13,7 @@ The app is `0.30.0` and later.
 |---|---|
 | Entry | Homepage note `Talk to AI Dhruv`, contextual `<AskAiButton />` controls (passing allowlisted `focus` context on projects, lab notes, and about sections), the voice button in the desktop rail and mobile dock, settings `Enter voice mode`, and the chat-only `start_voice_session` tool. Starting voice does not navigate to `/chat`. |
 | Persistence | Module singleton `voiceSessionRuntime` owns the live socket, playback, capture, and action queue. React only subscribes. Same call across routes = same socket. The socket stays open only while the call is live; after a spoken idle check-in and hangup the host closes it. New call after hangup remints and greets once. |
-| HUD | Intro is a board pulled down over the page, and blocks it until `setupComplete` + first greet `turnComplete` + playback idle. AI Dhruv is an inline SVG portrait on the phone (`components/voice/VoiceDoodle.tsx`): see [How AI Dhruv moves](#how-ai-dhruv-moves). Live mode uses an opacity/transform-only edge halo, the portrait and hangup dock at the bottom right, a live Agent Scratchpad showing real-time tool-call traces, and separate captions; reduced motion leaves a static portrait and bands. Cues are synthesized with Web Audio: a desk phone ringing on connect, a click when the call is picked up, the handset going down on hangup, a rate-limited tick for actions, and a looping room tone that ducks under agent speech. Exiting from live mode shows the farewell in his speech bubble (~1.4s) before he drops away; exiting during the intro rolls the board back up. |
+| HUD | Intro is a board pulled down over the page, and blocks it until `setupComplete` + first greet `turnComplete` + playback idle. AI Dhruv is a drawing of him on the phone (`components/voice/VoiceDoodle.tsx`): see [How AI Dhruv moves](#how-ai-dhruv-moves). Live mode has a glow round all four edges of the page (chalk yellow on the board, blue on paper, stronger while he talks, green while he acts), the portrait and hangup dock at the bottom right, a live Agent Scratchpad showing real-time tool-call traces, and separate captions; reduced motion leaves a static portrait and bands. Cues are synthesized with Web Audio: a desk phone ringing on connect, a click when the call is picked up, the handset going down on hangup, a rate-limited tick for actions, and a looping room tone that ducks under agent speech. Exiting from live mode shows the farewell in his speech bubble (~1.4s) before he drops away; exiting during the intro rolls the board back up. |
 | Queue | Gemini tool calls are authoritative and execute serially. Visual actions wait for playback idle, and dependent hosts (`project-video`, `terminal`, `chat`, `guestbook`, `feedback`) must be ready before commit. Provider cancellation IDs prevent queued actions from committing. Hangup twice forces. |
 | Transport | Direct browser WebSocket with a single-use, model- and generation-bound token from `POST /api/voice/session`. On `goAway`, resume at a safe provider checkpoint within the token lifetime without repeating the welcome. No checkpoint or expired token: offer retry on disconnect. PCM never transits the origin. |
 | Model | [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live) in default fast mode with explicit `BLOCKING` tools. The serial queue relies on cancellation IDs and `turnComplete` semantics. |
@@ -30,16 +30,18 @@ The app is `0.30.0` and later.
 
 | File (`components/voice/`) | Job |
 | --- | --- |
-| `VoiceDoodle.tsx` | The drawing. Everything that moves has a `data-part`. |
+| `VoiceDoodle.tsx` | The frame, his chest and the canvas the rest of him is painted on. |
 | `doodlePoses.ts` | Where each joint sits for every call phase, gesture and idle habit. Add or tune behaviour here. |
 | `useDoodleActing.ts` | Picks what he does next: the phase pose, blinks, glances, gestures while he talks, a hum or a sip while he listens. |
 | `doodleRig.ts` | Moves him. Every joint is a spring that heads for the current pose and keeps its speed when the pose changes. |
-| `voice-doodle.css` | Colours, plus breathing and swaying, which run on the compositor and never restart. |
+| `doodleDrawing.ts` | Paints one frame of him. The shapes live here. |
+| `DhruvFace.tsx` | The same face with fewer lines, for the buttons that start a call. |
+| `voice-doodle.css` | Breathing and swaying, which run on the compositor and never restart. |
 
 - **Lips.** Gemini sends speech faster than it plays, so `lib/mouthTrack.ts` reads mouth shapes (open, wide, teeth) from the PCM as it is scheduled and `readVoiceMouth()` looks them up on the audio clock. Never drive the mouth from chunk arrival.
 - **Hands.** Hands have a wrist, fingers and a forearm that points at the elbow. Changing what he holds sends the hand out of the picture first, so nothing appears in it. Points that touch his head (phone, chin, shaker) follow it.
 - **No swapping.** Mouth and eyes are one shape each that bends. Do not cross-fade between drawings.
-- **Cost.** The loop stops when he is still. In the dock it runs at 30 frames a second unless a hand is travelling. Measured on a desktop core at 4x slowdown: about 6% while he listens and 12% while he talks, with no dropped frames.
+- **Cost.** One canvas means one layer and no style or layout work per part. Parts that only move as a whole (hair, skull, handset, forearm) are drawn once and stamped. The loop stops when he is still, and in the dock it runs at 30 frames a second unless a hand is travelling.
 - The intro and dock portraits share one rig, so he carries on mid-gesture when he moves to the dock. Reduced motion puts him straight into each pose.
 
 ## HUD and agent state

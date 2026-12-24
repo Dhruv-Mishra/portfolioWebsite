@@ -4,7 +4,7 @@
  * Sticker Drawer — the achievement album page.
  *
  * Structure:
- *   - Header: hand-lettered title + WavyUnderline + subtitle.
+ *   - Header: title in sticker letters + subtitle.
  *   - SuperuserBanner (only when earned): premium gold-foil hero card at
  *     the top, taller/wider than a grid cell. The inline superuser tile
  *     is NOT appended to the grid anymore — the banner owns the celebration.
@@ -24,11 +24,11 @@ import Link from '@/components/RouteLink';
 import { STICKER_ROSTER, StickerSvg, rotationForId, SUPERUSER_STICKER, type StickerId, type StickerEntry } from '@/lib/stickers';
 import { useMatrixEscaped, useMatrixEscapedAt, useStickers } from '@/hooks/useStickers';
 import { TapeStrip } from '@/components/ui/TapeStrip';
-import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { cn } from '@/lib/utils';
 import { STICKER_TOKENS } from '@/lib/designTokens';
 import SuperuserBanner from '@/components/SuperuserBanner';
 import EscapeBanner from '@/components/matrix/EscapeBanner';
+import WordArt from '@/components/ui/WordArt';
 import './stickers.css';
 
 const ESCAPE_GLOW_SEEN_KEY = 'dhruv-escape-banner-seen-at';
@@ -97,10 +97,7 @@ export default function StickerDrawerPage() {
       <div className="max-w-6xl mx-auto">
         {/* ─── Header ─── */}
         <header className="text-center mb-6 md:mb-8">
-          <h1 className="text-[length:var(--t-h1)] leading-[var(--lh-snug)] md:text-[length:var(--t-h1-md)] font-hand font-bold text-[var(--c-heading)] inline-block">
-            The Sticker Drawer
-          </h1>
-          <WavyUnderline className="max-w-[360px] mx-auto" />
+          <h1><WordArt text="The Sticker Drawer" material="sticker" /></h1>
           <p className="mt-2 font-hand text-lg md:text-xl text-[var(--c-ink-muted)]">
             You get these for poking around. Some are hidden on purpose.
           </p>

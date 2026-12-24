@@ -4,6 +4,7 @@ const voiceSounds = vi.hoisted(() => ({
   duckVoiceAmbient: vi.fn(),
   playVoiceAction: vi.fn(),
   playVoiceHangup: vi.fn(),
+  playVoicePickup: vi.fn(),
   startVoiceAmbient: vi.fn(),
   stopVoiceSounds: vi.fn(),
 }));
@@ -456,6 +457,7 @@ describe('voice session runtime singleton', () => {
     expect(runtime.captureStop).toHaveBeenCalled();
     expect(runtime.fakePlayback.close).toHaveBeenCalled();
     expect(runtime.fakeCaller.close).toHaveBeenCalledWith('user');
+    expect(voiceSounds.playVoicePickup).toHaveBeenCalledTimes(1);
     expect(voiceSounds.playVoiceHangup).toHaveBeenCalledTimes(1);
     expect(VOICE_EXIT_VEIL_VARIATIONS).toContain(runtime.getVoiceSessionSnapshot().exitLine);
 

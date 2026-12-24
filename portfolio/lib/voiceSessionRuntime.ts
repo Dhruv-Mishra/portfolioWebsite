@@ -21,7 +21,7 @@ import {
   type VoicePlaybackOptions,
 } from '@/lib/voiceAudio';
 import { disposePrimedVoiceAudio } from '@/lib/voiceAudioActivation';
-import { duckVoiceAmbient, playVoiceAction, playVoiceHangup, startVoiceAmbient, stopVoiceSounds } from '@/lib/voiceSounds';
+import { duckVoiceAmbient, playVoiceAction, playVoiceHangup, playVoicePickup, startVoiceAmbient, stopVoiceSounds } from '@/lib/voiceSounds';
 import { getVoiceAgentPrefsSnapshot } from '@/lib/voiceAgentPrefs';
 import type { SiteToolCall, SiteToolName, SiteToolResult } from '@/lib/siteTools';
 import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
@@ -1174,6 +1174,7 @@ async function bootSession(): Promise<void> {
     const hasMic = capture != null;
     sendAudioLive = hasMic;
     socketReady = true;
+    playVoicePickup();
     patch({
       phase: 'listening',
       status: hasMic ? 'Connected — picking up…' : VOICE_MIC_PERMISSION_PROMPT,

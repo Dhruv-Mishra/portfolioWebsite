@@ -16,7 +16,7 @@ import {
   VOICE_SUBTITLE_FADE_MS,
   type VoiceToolTraceEntry,
 } from '@/lib/voiceSessionRuntime';
-import VoiceOrb from '@/components/voice/VoiceOrb';
+import VoiceDoodle from '@/components/voice/VoiceDoodle';
 
 const SCRATCHPAD_CHIP_HIDE_MS = 2_500;
 
@@ -46,9 +46,9 @@ const STAGE_STYLE = {
 } as CSSProperties;
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-focus)]';
-const PILL = `pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/55 px-4 font-hand text-sm text-white/85 ${FOCUS}`;
-const HANGUP = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ${FOCUS}`;
-const SCRATCHPAD_TOGGLE = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--c-ink-faint)] bg-[color-mix(in_srgb,var(--c-paper)_92%,transparent)] text-[var(--c-ink)] shadow-sm transition-colors hover:bg-[var(--c-paper)] ${FOCUS}`;
+const PILL = `pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-sm bg-[var(--c-polaroid)] px-4 font-hand text-base text-[var(--c-polaroid-ink)] shadow-sticker -rotate-1 ${FOCUS}`;
+const HANGUP = `voice-hangup press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white shadow-sticker ${FOCUS}`;
+const SCRATCHPAD_TOGGLE = `inline-flex h-10 w-10 shrink-0 items-center justify-center press rounded-full bg-[var(--c-polaroid)] text-[var(--c-polaroid-ink)] shadow-sticker ${FOCUS}`;
 
 export default function VoiceStage() {
   const snapshot = useSyncExternalStore(
@@ -59,7 +59,7 @@ export default function VoiceStage() {
   const reducedMotion = useEffectiveReducedMotion();
   const stageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
-  const dockOrbRef = useRef<HTMLDivElement>(null);
+  const dockPortraitRef = useRef<HTMLDivElement>(null);
   const modalHangupRef = useRef<HTMLButtonElement>(null);
   const dockHangupRef = useRef<HTMLButtonElement>(null);
   const wasModalRef = useRef(false);
@@ -95,12 +95,12 @@ export default function VoiceStage() {
     return () => clearTimeout(timer);
   }, [latestTrace]);
 
-  // When the intro hands over to the dock, fly the dock orb in from where the hero orb was.
+  // When the intro hands over to the dock, the portrait flies down from where it was drawn large.
   useLayoutEffect(() => {
     const wasModal = wasModalRef.current;
     wasModalRef.current = modal;
     const hero = heroRef.current;
-    const dock = dockOrbRef.current;
+    const dock = dockPortraitRef.current;
     if (modal || !wasModal || reducedMotion || !hero || !dock) return;
     const from = hero.getBoundingClientRect();
     const to = dock.getBoundingClientRect();
@@ -195,20 +195,20 @@ export default function VoiceStage() {
       {/* Stays mounted after the intro so its text fades out instead of vanishing. */}
       <div className="voice-stage-chrome absolute inset-0 flex h-[100dvh] flex-col" inert={!modal}>
         <header className="relative flex items-center justify-between gap-4 px-5 pt-[max(1rem,env(safe-area-inset-top))] md:px-8">
-          <p id="voice-stage-title" className="font-hand text-base text-white/70">On a call with AI Dhruv</p>
+          <p id="voice-stage-title" className="font-hand text-lg text-[var(--c-ink-muted)]">On a call with AI Dhruv</p>
           <div className="pointer-events-auto flex items-center gap-2">{modal ? retry : null}{hangup(modalHangupRef)}</div>
         </header>
         <div className="relative flex flex-1 flex-col items-center justify-center px-6">
-          <div ref={heroRef} className="voice-hero-orb h-44 w-44 md:h-56 md:w-56">
-            {modal ? <VoiceOrb phase={snapshot.phase} reducedMotion={reducedMotion} /> : null}
+          <div ref={heroRef} className="voice-hero size-44 md:size-56">
+            {modal ? <VoiceDoodle phase={snapshot.phase} reducedMotion={reducedMotion} /> : null}
           </div>
-          <p role="status" aria-live="polite" className="voice-stage-caption mt-16 max-w-xl text-center font-body text-xl leading-snug text-white/80 md:text-2xl">
+          <p role="status" aria-live="polite" className="voice-stage-caption mt-10 max-w-xl text-center font-body text-2xl leading-snug text-[var(--c-heading)] md:text-3xl">
             {caption}
           </p>
           {exiting ? null : snapshot.error ? (
-            modal ? <p role="alert" className="mt-3 max-w-xl text-center font-body text-sm text-rose-200/80">{snapshot.error}</p> : null
+            modal ? <p role="alert" className="mt-3 max-w-xl text-center font-body text-base text-rose-700 dark:text-rose-200">{snapshot.error}</p> : null
           ) : (
-            <p className="mt-4 text-center font-hand text-sm text-white/65">{snapshot.welcomeHint}</p>
+            <p className="mt-3 text-center font-hand text-lg text-[var(--c-ink-muted)]">{snapshot.welcomeHint}</p>
           )}
           {modal && enableMic ? <div className="mt-5">{enableMic}</div> : null}
         </div>
@@ -228,7 +228,7 @@ export default function VoiceStage() {
           ) : null}
 
           <div className="voice-live-dock pointer-events-auto absolute flex items-center gap-3">
-            <div ref={dockOrbRef} className="voice-dock-orb"><VoiceOrb phase={snapshot.phase} reducedMotion={reducedMotion} size="dock" showLabel={false} /></div>
+            <div ref={dockPortraitRef} className="voice-dock-portrait"><VoiceDoodle phase={snapshot.phase} reducedMotion={reducedMotion} size="dock" /></div>
             <div className="voice-dock-controls flex items-center gap-2.5">
               {toolTrace.length > 0 && !exiting ? (
                 <button
@@ -258,9 +258,10 @@ export default function VoiceStage() {
                 role="status"
                 aria-live="polite"
                 data-subtitle-phase={exiting ? 'visible' : snapshot.subtitlePhase}
-                className="voice-dock-transcript flex max-h-[7.5rem] flex-col justify-end overflow-hidden font-body text-sm leading-snug text-[var(--c-ink)]"
+                className="voice-dock-transcript font-body text-base leading-snug text-[var(--c-ink)]"
               >
-                <p className="whitespace-pre-wrap">{exiting ? caption : spoken}</p>
+                <div className="flex max-h-[6.5rem] flex-col justify-end overflow-hidden"><p className="whitespace-pre-wrap">{exiting ? caption : spoken}</p></div>
+                <svg className="voice-bubble-tail" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 0q2 9 16 14Q12 8 15 0" /></svg>
               </div>
             ) : null}
             {enableMic}

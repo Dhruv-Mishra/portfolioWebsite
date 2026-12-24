@@ -10,7 +10,7 @@ interface GuestbookWallProps {
  * Renders the masonry-style wall of approved guestbook entries.
  *
  * Server component: no hover/animation state lives here — entrance animations run purely
- * via CSS (`animate-wall-note-in` defined in globals.css). Child `<GuestbookNote>` is a
+ * via CSS (`animate-wall-note-in` in app/motion.css). Child `<GuestbookNote>` is a
  * memoized client component but does not own any local state that would cause churn.
  *
  * Layout uses CSS columns for a true masonry effect without JS measurement. `break-inside-avoid`

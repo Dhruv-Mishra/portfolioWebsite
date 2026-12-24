@@ -1,6 +1,6 @@
 /**
  * Look-and-feel choices. Each one is stored with the site prefs and mirrored to `<html data-*>` (by the pre-paint
- * boot script and AdminPrefsController), so CSS switches surfaces, materials and decorations without a re-render
+ * boot script and AdminPrefsController), so CSS switches surfaces and decorations without a re-render
  * or a flash. The first option of each list is the default.
  */
 export const LOOK_OPTIONS = {
@@ -8,20 +8,7 @@ export const LOOK_OPTIONS = {
   surface: ['canvas', 'paper', 'graph'],
   /** Dark-theme page: green school chalkboard, black slate chalkboard, or the flat dark sheet. */
   chalkboard: ['green', 'black', 'slate'],
-  /** Notes and cards: textured paper, kraft cardboard, or flat sticky notes that follow the theme. */
-  noteMaterial: ['paper', 'cardboard', 'sticky'],
-  /** Project cards: kraft cardboard, or whatever the notes are made of. */
-  cardMaterial: ['cardboard', 'notes'],
-  tornEdges: ['on', 'off'],
-  /** About page: notes pinned on a board, or laid straight on the page. */
-  aboutLayout: ['board', 'sheet'],
-  pinboard: ['cork', 'burlap'],
-  /** Experience photos: clipped to a wire mesh, or pegged to a twine line. */
-  timeline: ['mesh', 'wire'],
-  /** Opening a note: unpin (or peel, or unclip) and fly, fly straight away, or a plain fade. */
-  noteFlight: ['pin', 'zoom', 'fade'],
   decorations: ['lots', 'some', 'none'],
-  aging: ['light', 'worn', 'none'],
 } as const;
 
 export type LookKey = keyof typeof LOOK_OPTIONS;
@@ -31,15 +18,7 @@ export type LookPrefs = { -readonly [K in LookKey]: (typeof LOOK_OPTIONS)[K][num
 export const LOOK_ATTRS: Record<LookKey, string> = {
   surface: 'surface',
   chalkboard: 'chalkboard',
-  noteMaterial: 'notes',
-  cardMaterial: 'cards',
-  tornEdges: 'torn',
-  aboutLayout: 'about',
-  pinboard: 'pinboard',
-  timeline: 'timeline',
-  noteFlight: 'flight',
   decorations: 'decor',
-  aging: 'aging',
 };
 
 export const LOOK_KEYS = Object.keys(LOOK_OPTIONS) as LookKey[];

@@ -409,19 +409,16 @@ html[data-disco="on"] article.animate-wall-note-in>div {
 
 html[data-disco="on"] .sticker-card--unlocked {
   animation:
-    sticker-card-in 0.3s ease-out both,
-    sticker-float var(--card-float-dur, 3.4s) ease-in-out infinite,
+    enter var(--dur-panel) var(--ease-lift) backwards,
     disco-card-scale 500ms ease-in-out infinite;
-  animation-delay: var(--card-entrance-delay, 0s), var(--card-float-delay, 0s), var(--disco-motion-delay, 0ms);
-  animation-fill-mode: both, none, none;
+  animation-delay: var(--card-entrance-delay, 0s), var(--disco-motion-delay, 0ms);
 }
 
 html[data-disco="on"] .sticker-card--locked {
   animation:
-    sticker-card-in 0.3s ease-out both,
+    enter var(--dur-panel) var(--ease-lift) backwards,
     disco-card-scale 500ms ease-in-out infinite;
   animation-delay: var(--card-entrance-delay, 0s), var(--disco-motion-delay, 0ms);
-  animation-fill-mode: both, none;
 }
 
 @keyframes disco-card-scale {
@@ -437,13 +434,13 @@ html[data-disco="on"] .sticker-card--locked {
 }
 
 html[data-disco="on"] .animate-page-sheet {
-  animation: pageSheetIn 0.35s ease-out both, disco-spin-prop 1400ms ease-in-out infinite -0.5s;
+  animation: enter var(--dur-panel) var(--ease-paper) backwards, disco-spin-prop 1400ms ease-in-out infinite -0.5s;
   transform-origin: center;
 }
 
 @supports not (rotate: 1deg) {
   html[data-disco="on"] .animate-page-sheet {
-    animation: pageSheetIn 0.35s ease-out both, disco-wiggle 1400ms ease-in-out infinite -0.5s;
+    animation: enter var(--dur-panel) var(--ease-paper) backwards, disco-wiggle 1400ms ease-in-out infinite -0.5s;
   }
 }
 

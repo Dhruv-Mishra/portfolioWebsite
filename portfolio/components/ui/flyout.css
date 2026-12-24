@@ -14,8 +14,10 @@
   overscroll-behavior: contain;
 }
 .flyout[open] { display: grid; place-items: center; }
-.flyout::backdrop { background: rgb(18 12 4 / .5); animation: flyout-backdrop-in var(--dur-enter) var(--ease-paper) both; }
-.flyout[data-state="closing"]::backdrop { animation: flyout-backdrop-out 440ms var(--ease-standard) both; }
+.flyout::backdrop { background: rgb(18 12 4 / .5); animation: flyout-backdrop-in var(--dur-panel) var(--ease-paper) both; }
+/* The room dims as the note leaves the wall, not while its pin is still being pulled. */
+.flyout:has([data-held])::backdrop { animation: none; opacity: 0; }
+.flyout[data-state="closing"]::backdrop { animation: flyout-backdrop-out var(--dur-panel) var(--ease-standard) both; }
 @keyframes flyout-backdrop-in { from { opacity: 0; } }
 @keyframes flyout-backdrop-out { to { opacity: 0; } }
 
@@ -60,6 +62,9 @@
 .flyout[data-mode="fade"][data-state="closing"] .flyout-sheet { animation: flyout-fade-out 160ms var(--ease-paper-in) both; }
 @keyframes flyout-fade { from { opacity: 0; scale: .97; } }
 @keyframes flyout-fade-out { to { opacity: 0; scale: .98; } }
+
+/* Out of sight until its pin, tape or clip has let go of the note on the wall. */
+[data-held][data-held] { opacity: 0 !important; }
 
 /* While a note is out, its place on the wall stays empty; its fastener stays behind. */
 [data-flyout-note][data-away] { visibility: hidden; }

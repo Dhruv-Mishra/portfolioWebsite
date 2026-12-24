@@ -21,7 +21,7 @@
  */
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from '@/components/RouteLink';
-import { STICKER_ROSTER, StickerSvg, rotationForId, hashStickerId, SUPERUSER_STICKER, type StickerId, type StickerEntry } from '@/lib/stickers';
+import { STICKER_ROSTER, StickerSvg, rotationForId, SUPERUSER_STICKER, type StickerId, type StickerEntry } from '@/lib/stickers';
 import { useMatrixEscaped, useMatrixEscapedAt, useStickers } from '@/hooks/useStickers';
 import { TapeStrip } from '@/components/ui/TapeStrip';
 import { WavyUnderline } from '@/components/ui/WavyUnderline';
@@ -208,14 +208,8 @@ const ENTRANCE_STAGGER_MS = 30;
 const ENTRANCE_STAGGER_CAP_MS = 300;
 
 function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
-  const hash = useMemo(() => hashStickerId(sticker.id), [sticker.id]);
   const rotate = useMemo(() => rotationForId(sticker.id), [sticker.id]);
 
-  // Hash-staggered idle-float tempo. Matches the old framer values byte-for-byte:
-  //   floatDuration = 2.8..4.0s  (2.8 + (hash % 120)/100)
-  //   floatDelay    = 0..1s      ((hash % 100)/100)
-  const floatDuration = useMemo(() => `${(2.8 + (hash % 120) / 100).toFixed(2)}s`, [hash]);
-  const floatDelay = useMemo(() => `${((hash % 100) / 100).toFixed(2)}s`, [hash]);
   const entranceDelay = useMemo(
     () => `${Math.min(index * ENTRANCE_STAGGER_MS, ENTRANCE_STAGGER_CAP_MS)}ms`,
     [index],
@@ -224,27 +218,23 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
   const cardStyle = useMemo<CSSProperties>(
     () => ({
       '--card-rotate': `${rotate}deg`,
-      '--card-float-dur': floatDuration,
-      '--card-float-delay': floatDelay,
       '--card-entrance-delay': entranceDelay,
     } as CSSProperties),
-    [rotate, floatDuration, floatDelay, entranceDelay],
+    [rotate, entranceDelay],
   );
 
   const Label = unlocked ? 'h2' : 'p';
 
   return (
     <article
-      data-tilt-3d={unlocked ? 'foil' : undefined}
       className={cn(
-        'group relative border-2 border-dashed border-[var(--c-grid)]/30 rounded-sm shadow-md p-4 pt-6 flex flex-col items-center text-center font-hand overflow-visible bg-[var(--c-paper)]',
+        'group relative p-4 pt-6 flex flex-col items-center text-center font-hand overflow-visible bg-[var(--c-paper)]',
         'sticker-card',
         unlocked ? 'sticker-card--unlocked' : 'sticker-card--locked',
       )}
       style={cardStyle}
       aria-label={unlocked ? sticker.label : 'Locked sticker, keep exploring'}
     >
-      {unlocked ? <span aria-hidden="true" data-tilt-sheen="foil" className="rounded-sm" /> : null}
       <TapeStrip size="sm" />
 
       {/* Locked badge — subtle "??" at top-right */}

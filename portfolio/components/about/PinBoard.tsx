@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlyoutClose, FlyoutDialog, useFlyout } from '@/components/ui/Flyout';
-import { NoteTape } from '@/components/ui/NoteTape';
 import { requestVoiceMode } from '@/lib/voiceModeStore';
 import './pinboard.css';
 
@@ -17,7 +16,6 @@ export interface BoardNote {
   heading?: 'h1' | 'h2';
   paper: BoardPaper;
   pin: 'red' | 'amber' | 'blue' | 'green' | 'white';
-  torn?: 'top' | 'bottom';
   /** Shown on the board (clamped when `clamp` is set) and in full on the open sheet. */
   body: ReactNode;
   /** Only on the open sheet. */
@@ -72,12 +70,14 @@ function useFlaggedNote(notes: readonly BoardNote[]) {
       }
     };
     const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    // Next writes the URL inside useInsertionEffect, where React forbids state updates, so wait for that commit to end.
+    const readAfterCommit = () => queueMicrotask(read);
     read();
     window.addEventListener('hashchange', read);
-    navigation?.addEventListener('currententrychange', read);
+    navigation?.addEventListener('currententrychange', readAfterCommit);
     return () => {
       window.removeEventListener('hashchange', read);
-      navigation?.removeEventListener('currententrychange', read);
+      navigation?.removeEventListener('currententrychange', readAfterCommit);
     };
   }, [notes]);
 
@@ -85,7 +85,7 @@ function useFlaggedNote(notes: readonly BoardNote[]) {
 }
 
 /**
- * A cork board of notes. Opening one pulls its pin (or peels its tape, when the notes lie on the page) and flies
+ * A cork board of notes. Opening one pulls its pin and flies
  * the note to the middle of the screen as a reading sheet; closing flies it back and fastens it again.
  */
 export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
@@ -116,8 +116,6 @@ export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
                 data-flyout-note
                 data-note={note.id}
                 data-paper={note.paper}
-                data-torn-edge={note.torn}
-                data-torn-host={note.torn ? '' : undefined}
                 aria-labelledby={`board-${note.id}-title`}
               >
                 <Heading id={`board-${note.id}-title`} className="board-note-title font-hand ink-heavy">{note.title}</Heading>
@@ -141,8 +139,8 @@ export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
                 <span className="pin-shadow" />
                 <span className="pin-needle" />
                 <span className="pin-head" />
+                <span className="pin-pop" />
               </span>
-              <NoteTape className="board-tape" />
             </li>
           );
         })}
@@ -150,7 +148,7 @@ export default function PinBoard({ notes }: { notes: readonly BoardNote[] }) {
 
       <FlyoutDialog dialogRef={dialogRef} mode={mode} onDismiss={close} onClose={onClose} labelledBy={openNote ? `board-${openNote.id}-sheet` : undefined}>
         {openNote ? (
-          <article ref={sheetRef} className="flyout-sheet board-sheet note-material" data-paper={openNote.paper} data-torn-edge={openNote.torn}>
+          <article ref={sheetRef} className="flyout-sheet board-sheet note-material" data-paper={openNote.paper}>
             <div ref={contentRef} className="board-sheet-content">
               <FlyoutClose onClose={close} label="Close note" />
               <h2 id={`board-${openNote.id}-sheet`} className="board-sheet-title font-hand ink-heavy">{openNote.title}</h2>

@@ -45,7 +45,7 @@ describe('useRoutePrefetch', () => {
         return idleCallbacks.length;
       },
       cancelIdleCallback: vi.fn(),
-      setTimeout: globalThis.setTimeout.bind(globalThis),
+      setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
     });
   });
@@ -95,20 +95,25 @@ describe('useRoutePrefetch', () => {
     expect(prefetchMock).toHaveBeenCalledWith('/about');
   });
 
-  it('waits for intent on chat even on fast connections', async () => {
+  it('warms chat only after the page has been idle for a while, or at once on keyboard intent', async () => {
+    vi.useFakeTimers();
     await act(async () => {
       renderer = TestRenderer.create(React.createElement(Harness, { href: '/chat' }));
     });
-    expect(latest.prefetch).toBe(false);
-    expect(loadListeners).toHaveLength(0);
+    loadListeners[0]();
+    expect(idleCallbacks).toHaveLength(0);
+    vi.advanceTimersByTime(3000);
+    expect(prefetchMock).not.toHaveBeenCalled();
     const focus = (keyboard: boolean) => latest.onFocus({
       currentTarget: { matches: (selector) => selector === ':focus-visible' && keyboard },
     });
     focus(false);
     expect(prefetchMock).not.toHaveBeenCalled();
     focus(true);
+    expect(prefetchMock).toHaveBeenCalledExactlyOnceWith('/chat');
+    vi.advanceTimersByTime(3000);
     expect(prefetchMock).toHaveBeenCalledTimes(1);
-    expect(prefetchMock).toHaveBeenCalledWith('/chat');
+    vi.useRealTimers();
   });
 
   it.each([

@@ -95,7 +95,7 @@ export function hasEarnedAllRegularStickers(unlocked: readonly StickerId[]): boo
 }
 
 // ─── Deterministic hashing helpers (for stable per-sticker rotation / stagger) ───
-export function hashStickerId(id: string): number {
+function hashStickerId(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) {
     h = (h * 31 + id.charCodeAt(i)) | 0;

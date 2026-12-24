@@ -30,26 +30,12 @@
 }
 
 .case-study-sheet {
-  --fold: var(--c-corner-fold);
   --project-media-control: color-mix(in srgb, var(--c-polaroid-ink) 85%, transparent);
   position: relative;
   padding: 2rem 1.25rem 2.5rem;
   color: var(--c-ink);
   box-shadow: var(--shadow-note);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
 }
-.case-study-sheet::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: var(--fold);
-  height: var(--fold);
-  pointer-events: none;
-  background: var(--note-fold-underside);
-  clip-path: polygon(0 0, 0 100%, 100% 0);
-}
-
 .case-study-header {
   display: flex;
   flex-direction: column;

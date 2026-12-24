@@ -183,7 +183,7 @@ export function ModelPicker({ id, value, onValueChange }: ModelPickerProps) {
         <span className="flex min-w-0 flex-1 items-start gap-2">
           <span className="min-w-0">
             <span className="block break-words font-bold leading-tight">{getChatModelDisplayName(selectedModel)}</span>
-            <span className="block break-words text-sm leading-snug text-[var(--c-ink)]/60">{selectedModel?.group} · {selectedModel ? CHAT_PROVIDER_LABELS[selectedModel.provider] : null}</span>
+            <span className="block break-words text-sm leading-snug text-[var(--c-ink-muted)]">{selectedModel?.group} · {selectedModel ? CHAT_PROVIDER_LABELS[selectedModel.provider] : null}</span>
           </span>
           {selectedModelIsHealthyLocal ? <LocalModelHealthDot /> : null}
         </span>
@@ -247,7 +247,7 @@ export function ModelPicker({ id, value, onValueChange }: ModelPickerProps) {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-base font-bold leading-tight text-[var(--c-heading)]">{getChatModelDisplayName(model)}</span>
-                    <span className="block break-words text-sm leading-snug text-[var(--c-ink)]/60">{CHAT_PROVIDER_LABELS[model.provider]} · {model.quality}</span>
+                    <span className="block break-words text-sm leading-snug text-[var(--c-ink-muted)]">{CHAT_PROVIDER_LABELS[model.provider]} · {model.quality}</span>
                     {modelHasIssues ? <span className="block text-sm font-bold leading-snug text-rose-700 dark:text-rose-300">Facing issues</span> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1" aria-label={model.capabilities.map((capability) => CAPABILITY_DETAILS[capability].label).join(', ')}>

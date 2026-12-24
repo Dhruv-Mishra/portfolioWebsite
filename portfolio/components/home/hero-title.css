@@ -1,0 +1,54 @@
+/* The home title. Each line has a face and a shade; the ink and the block behind the letters are shared. */
+.hero-title {
+  /* "Dhruv?" is about 5.4 sizes wide; it sets how big the title can be. */
+  --size: clamp(2.75rem, 15.6vw, 6rem);
+  display: grid;
+  justify-items: center;
+  rotate: -3deg;
+}
+.hero-line { display: flex; }
+.hero-line[data-line="0"] { --face: #ff8a6b; --shade: #d9553f; font-size: calc(var(--size) * .92); translate: -22% 0; }
+.hero-line[data-line="1"] { --face: #7cb8ff; --shade: #3f7fd6; font-size: calc(var(--size) * .7); margin-top: -.42em; translate: 60% 0; }
+.hero-line[data-line="2"] { --face: #ffd25e; --shade: #eb9d2b; font-size: var(--size); margin-top: -.12em; }
+.dark .hero-line[data-line="0"] { --face: #f6bccb; --shade: #cf7f9b; }
+.dark .hero-line[data-line="1"] { --face: #b3daf3; --shade: #6fa9d2; }
+.dark .hero-line[data-line="2"] { --face: #fbf3c0; --shade: #d9bd62; }
+
+/* Letters overlap by the padding their ink needs, so the word stays tightly set. */
+.hero-letter {
+  width: calc(var(--w) * 1em);
+  margin-inline: calc(var(--pad) * -1.08em);
+  translate: 0 var(--sit);
+  rotate: var(--tilt);
+  transform-origin: 50% 88%;
+}
+.hero-letter svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hero-block { fill: var(--cel-line); stroke: var(--cel-line); stroke-width: 9; }
+.hero-ink { fill: none; stroke: var(--cel-line); stroke-width: 9; }
+.hero-shade { fill: var(--shade); }
+.hero-face { fill: var(--face); }
+
+/* Dropped from above the page: it falls, lands flat, springs back up and settles. */
+@keyframes hero-drop {
+  0% { transform: translateY(-34rem) rotate(calc(var(--tilt) * -3)) scale(.94, 1.12); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  46% { transform: translateY(0) scale(.94, 1.12); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  56% { transform: scale(1.24, .68); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  72% { transform: translateY(-11%) scale(.94, 1.09) rotate(calc(var(--tilt) * .5)); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  86% { transform: scale(1.07, .93); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+/* On later visits in the same session the title only hops: it has already introduced itself. */
+@keyframes hero-hop {
+  0% { transform: none; animation-timing-function: ease-out; }
+  22% { transform: scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  52% { transform: translateY(-16%) scale(.94, 1.1); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  78% { transform: scale(1.08, .9); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+html:not([data-reduced-motion]) .hero-letter { animation: hero-drop 820ms calc(var(--i) * 48ms + 80ms) backwards; }
+html[data-met-hero]:not([data-reduced-motion]) .hero-letter { animation: hero-hop 420ms calc(var(--i) * 28ms + 160ms) backwards; }
+@media (min-width: 1024px) {
+  .hero-title { --size: clamp(4rem, 6.1vw, 5.5rem); justify-items: start; }
+  .hero-line[data-line="0"] { translate: 0 0; }
+  .hero-line[data-line="1"] { translate: 128% 0; margin-top: -.62em; }
+}

@@ -8,7 +8,6 @@ import { AskAiButton } from '@/components/ui/AskAiButton';
 import { MarkedText } from '@/components/ui/MarkedText';
 import { Modal } from '@/components/ui/Modal';
 import { useEffectiveReducedMotion } from '@/hooks/useEffectiveReducedMotion';
-import { useSitePrefs } from '@/hooks/useSitePrefs';
 import { TAPE_STYLE_DECOR } from '@/lib/constants';
 import ProjectActions from '@/components/projects/ProjectActions';
 import ProjectPreview from '@/components/projects/ProjectPreview';
@@ -41,13 +40,12 @@ function visibleCard(slug: string): HTMLElement | null {
 function useCardFlight(slug: string) {
   const sheetRef = useRef<HTMLElement>(null);
   const reducedMotion = useEffectiveReducedMotion();
-  const { noteFlight } = useSitePrefs();
   const [isPresent, safeToRemove] = usePresence();
   const flownRef = useRef<HTMLElement | null>(null);
   const flightRef = useRef<Flight | null>(null);
   const takeoffFinishedRef = useRef<Promise<void> | null>(null);
   const presentRef = useRef(isPresent);
-  const enabled = !reducedMotion && noteFlight !== 'fade';
+  const enabled = !reducedMotion;
 
   const ground = useEffectEvent(() => {
     flightRef.current?.cleanup();
@@ -69,15 +67,12 @@ function useCardFlight(slug: string) {
       : null;
     if (!card) return;
     flownRef.current = card;
-    const fastener = noteFlight === 'pin' ? shownFastener(card) : null;
-    if (fastener) {
-      soundManager.play('fastener-off');
-      release(fastener);
-    }
-    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content, releasing: !!fastener });
+    const fastener = shownFastener(card);
+    if (fastener) soundManager.play('fastener-off');
+    const delay = release(fastener, card);
+    const flight = fly({ sheet, face: card, from: boxOf(card, rotationOf(card)), content, delay, onLaunch: () => { card.dataset.away = ''; } });
     flightRef.current = flight;
     takeoffFinishedRef.current = flight.finished;
-    card.dataset.away = '';
     void flight.finished.then(() => {
       if (flightRef.current === flight) ground();
     });

@@ -93,7 +93,7 @@ export async function GuestbookWallSection({ currentPage }: { currentPage: numbe
               {currentPage > 1 && (
                 <Link
                   href={currentPage === 2 ? '/guestbook' : `/guestbook?page=${currentPage - 1}`}
-                  className="group relative bg-note-paper border border-yellow-300/40 dark:border-yellow-400/20 px-4 py-2 shadow-sm font-hand text-sm md:text-base text-[var(--c-ink)] min-h-[44px] inline-flex items-center gap-1 rotate-[-1.5deg] hover:rotate-0 hover:shadow-md transition-[transform,box-shadow,opacity] opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50"
+                  className="group relative bg-note-paper px-4 py-2 shadow-sticker font-hand text-sm md:text-base text-[var(--c-ink)] min-h-[44px] inline-flex items-center gap-1 rotate-[-1.5deg] hover:rotate-0 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50"
                 >
                   <span aria-hidden="true">←</span> newer notes
                 </Link>
@@ -101,7 +101,7 @@ export async function GuestbookWallSection({ currentPage }: { currentPage: numbe
               {hasMore && (
                 <Link
                   href={`/guestbook?page=${currentPage + 1}`}
-                  className="group relative bg-note-paper border border-orange-300/40 dark:border-orange-400/20 px-4 py-2 shadow-sm font-hand text-sm md:text-base text-[var(--c-ink)] min-h-[44px] inline-flex items-center gap-1 rotate-[1.5deg] hover:rotate-0 hover:shadow-md transition-[transform,box-shadow,opacity] opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50"
+                  className="group relative bg-note-paper px-4 py-2 shadow-sticker font-hand text-sm md:text-base text-[var(--c-ink)] min-h-[44px] inline-flex items-center gap-1 rotate-[1.5deg] hover:rotate-0 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ink)]/50"
                 >
                   see older notes <span aria-hidden="true">→</span>
                 </Link>

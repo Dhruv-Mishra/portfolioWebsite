@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo } from 'react';
-import { PAPER_STOCK_ORDER } from '@/lib/designTokens';
 import { LOOK_KEYS, isLookKey, isLookValue, type LookPrefs } from '@/lib/lookPrefs';
 import {
   getAdminPrefsSnapshot,
@@ -26,7 +25,6 @@ export interface SitePrefs extends LookPrefs {
   stickersEnabled: boolean;
   stickerToastsEnabled: boolean;
   hapticsEnabled: boolean;
-  pageFlipEnabled: boolean;
   motionPreference: MotionPreference;
   readingFont: ReadingFont;
 }
@@ -40,7 +38,6 @@ export const CUSTOMIZATION_KEYS = [
   'paperGrain',
   'tapeEffects',
   'sketchOutlines',
-  'pageFlipEnabled',
   'motionPreference',
 ] as const satisfies readonly SitePrefKey[];
 
@@ -60,7 +57,6 @@ function toSitePrefs(prefs: AdminPrefs): SitePrefs {
     stickersEnabled: prefs.stickersEnabled,
     stickerToastsEnabled: prefs.stickerToastsEnabled,
     hapticsEnabled: prefs.hapticsEnabled,
-    pageFlipEnabled: prefs.pageFlipEnabled,
     motionPreference: prefs.motionPreference,
     readingFont: prefs.readingFont,
   };
@@ -105,17 +101,7 @@ export function setSitePref(
       return setAdminPref('stickerToastsEnabled', value);
     case 'hapticsEnabled':
       return setAdminPref('hapticsEnabled', value);
-    case 'pageFlipEnabled':
-      return setAdminPref('pageFlipEnabled', value);
   }
-}
-
-export function cyclePaperStock(): PaperStock {
-  const current = getAdminPrefsSnapshot().paperStock;
-  const idx = PAPER_STOCK_ORDER.indexOf(current);
-  const next = PAPER_STOCK_ORDER[(idx + 1) % PAPER_STOCK_ORDER.length];
-  setAdminPref('paperStock', next);
-  return next;
 }
 
 export function getSitePrefsSnapshot(): SitePrefs {

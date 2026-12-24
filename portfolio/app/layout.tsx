@@ -13,6 +13,7 @@ import { PERSONAL_LINKS, SITE } from "@/lib/links";
 import { LOOK_BOOT_SNIPPET, TEXTURE_PRELOAD_SNIPPET } from "@/lib/lookBoot";
 import { OG_IMAGE, SITE_DESCRIPTION } from "@/lib/pageMetadata";
 import "./globals.css";
+import "./motion.css";
 import "./look.css";
 
 // Self-hosted latin subsets, served from the same origin.
@@ -164,7 +165,6 @@ export default function RootLayout({
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
             <div role="status" className="route-loading pointer-events-none fixed font-hand text-lg shadow-sticker" style={{ zIndex: Z_INDEX.toast }}>
               Loading page…
-              <span className="route-loading-bar__stroke" aria-hidden="true" />
             </div>
             <SketchbookLayout>
               <Navigation />

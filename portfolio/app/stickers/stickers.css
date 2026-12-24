@@ -1,32 +1,6 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Sticker album — pure-CSS idle float + entrance.
-   Uses transform-only keyframes so the work is done on the compositor
-   (no layout / paint per frame and no persistent rAF loop).
+   Sticker album cards: they land when the page opens and answer a hover. Nothing moves while idle.
    ─────────────────────────────────────────────────────────────────────── */
-
-@keyframes sticker-float {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--card-rotate, 0deg));
-  }
-
-  50% {
-    transform: translateY(-1.5px) rotate(var(--card-rotate, 0deg));
-  }
-}
-
-@keyframes sticker-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) rotate(var(--card-rotate, 0deg));
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) rotate(var(--card-rotate, 0deg));
-  }
-}
 
 @keyframes sticker-wobble {
 
@@ -44,44 +18,17 @@
   }
 }
 
-/* Base card — holds the static rotation token + entrance.
-   Unlocked variant adds the infinite idle float on top. */
 .sticker-card {
+  --from: translateY(12px) rotate(var(--card-rotate, 0deg));
   transform: rotate(var(--card-rotate, 0deg));
-  animation: sticker-card-in 0.3s ease-out both;
-  animation-delay: var(--card-entrance-delay, 0s);
+  box-shadow: var(--shadow-note);
+  animation: enter var(--dur-panel) var(--ease-lift) var(--card-entrance-delay, 0s) backwards;
 }
 
-.sticker-card--unlocked {
-  animation:
-    sticker-card-in 0.3s ease-out both,
-    sticker-float var(--card-float-dur, 3.4s) ease-in-out infinite;
-  animation-delay: var(--card-entrance-delay, 0s), var(--card-float-delay, 0s);
-  /* fill-mode per animation: entrance keeps final frame, float runs normally. */
-  animation-fill-mode: both, none;
-}
-
-/* Hover — unlocked card straightens + scales (matches old framer spring target).
-   Only promote to its own compositor layer on hover so we don't burn 12 GPU
-   layers while idle. Idle float already animates transform which implicitly
-   composites during its run; this keeps the steady-state layer count low. */
 @media (hover: hover) and (pointer: fine) {
-  .sticker-card--unlocked:hover {
-    animation: none;
-    transform: perspective(700px) translateY(-4px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) rotate(0deg) scale(1.045);
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-  }
-
-  .sticker-card--locked:hover {
-    animation: sticker-card-in 0.3s ease-out both, sticker-wobble 400ms ease-in-out;
-    animation-delay: var(--card-entrance-delay, 0s), 0s;
-    will-change: transform;
-  }
-}
-
-html:not([data-pref-sketch="on"]) .sticker-card {
-  border-style: solid;
+  .sticker-card--unlocked { transition: transform var(--dur-quick) var(--ease-lift); }
+  .sticker-card--unlocked:hover { transform: translateY(-4px) scale(1.045); }
+  .sticker-card--locked:hover { animation: sticker-wobble 400ms ease-in-out; }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────

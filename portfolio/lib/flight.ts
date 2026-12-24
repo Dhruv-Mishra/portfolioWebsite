@@ -29,22 +29,46 @@ export function rotationOf(el: Element, depth = 1): number {
   return total;
 }
 
-export const FLIGHT = {
-  outEasing: 'cubic-bezier(0.42, 0.04, 0.24, 1.08)',
-  outMs: 440,
-  /** Back to the page: accelerate away, then ease into place. */
-  backEasing: 'cubic-bezier(0.45, 0, 0.2, 1)',
-  backMs: 340,
-};
+export const FLIGHT = { outMs: 500, backMs: 440 };
+
+const LAUNCH = 'cubic-bezier(0.3, 0, 0.6, 0.6)';
+const GLIDE = 'cubic-bezier(0.2, 0.7, 0.25, 1)';
+const DROP = 'cubic-bezier(0.5, 0, 0.9, 0.5)';
+
+/** Scale is relative to the open sheet, so `grow` 1.06 means a little nearer the viewer than the card itself. */
+interface Pose { x: number; y: number; sx: number; sy: number; rotate: number }
+const frame = ({ x, y, sx, sy, rotate }: Pose, offset?: number, easing?: string): Keyframe => ({
+  translate: `${x}px ${y}px`, scale: `${sx} ${sy}`, rotate: `${rotate}deg`,
+  ...(offset === undefined ? {} : { offset }), ...(easing ? { easing } : {}),
+});
+
+/** Off the wall toward the viewer, across with a lean, and a soft overshoot into place. */
+function flyOut(card: Pose, open: Pose): Keyframe[] {
+  const lean = Math.max(-5, Math.min(5, -card.x / 60)) || 2;
+  return [
+    frame(card, 0, LAUNCH),
+    frame({ x: card.x * .92, y: card.y * .92 - 14, sx: card.sx * 1.07, sy: card.sy * 1.07, rotate: card.rotate + lean }, .2, GLIDE),
+    frame({ ...open, sx: 1.018, sy: 1.018, rotate: open.rotate - lean * .12 }, .76, 'ease-in-out'),
+    frame(open, 1),
+  ];
+}
+
+/** Back over its place, held a moment above the wall, then dropped onto it. */
+function flyBack(open: Pose, card: Pose): Keyframe[] {
+  return [
+    frame(open, 0, 'cubic-bezier(0.4, 0, 0.3, 1)'),
+    frame({ x: card.x, y: card.y - 12, sx: card.sx * 1.07, sy: card.sy * 1.07, rotate: card.rotate * .4 }, .76, DROP),
+    frame(card, 1),
+  ];
+}
 
 function cloneFace(face: HTMLElement, from: Box, to: Box): HTMLElement {
   const clone = face.cloneNode(true) as HTMLElement;
-  for (const node of [clone, ...clone.querySelectorAll<HTMLElement>('[id], [data-project-slug], [data-away], [data-torn-host]')]) {
+  for (const node of [clone, ...clone.querySelectorAll<HTMLElement>('[id], [data-project-slug], [data-away]')]) {
     node.removeAttribute('id');
     node.removeAttribute('data-project-card');
     node.removeAttribute('data-project-slug');
     node.removeAttribute('data-away');
-    node.removeAttribute('data-torn-host');
   }
   // Pins and tape stay on the wall.
   for (const fastener of clone.querySelectorAll('[data-fastener]')) fastener.remove();
@@ -90,7 +114,7 @@ function faceHost(face: HTMLElement, clone: HTMLElement): HTMLElement {
 }
 
 /** Custom properties cards inherit from their list item that change how the face looks. */
-const FACE_VARS = ['--photo-tilt', '--tape-x', '--torn-x', '--tilt', '--accent'] as const;
+const FACE_VARS = ['--photo-tilt', '--tape-x', '--torn-card', '--tilt', '--accent'] as const;
 
 export interface FlightOptions {
   /** Laid out at its final, open position. */
@@ -102,7 +126,10 @@ export interface FlightOptions {
   content: HTMLElement;
   /** Fly the open sheet back into `from`. */
   back?: boolean;
-  releasing?: boolean;
+  /** Wait this long before leaving, while the card's fastener lets go in plain view. The sheet stays unseen until then. */
+  delay?: number;
+  /** The sheet has taken the card's place: hide the card now. */
+  onLaunch?: () => void;
   /** The sheet's own resting rotation. */
   restRotate?: number;
 }
@@ -116,37 +143,53 @@ export interface Flight {
 /** The newest flight on each sheet; an older flight's cleanup must not end a newer one. */
 const latestFlight = new WeakMap<HTMLElement, object>();
 
-export function fly({ sheet, face, from, content, back = false, releasing = false, restRotate = 0 }: FlightOptions): Flight {
+export function fly({ sheet, face, from, content, back = false, delay = 0, onLaunch, restRotate = 0 }: FlightOptions): Flight {
   const token = {};
   latestFlight.set(sheet, token);
   // Set before measuring: they switch off the sheet's own entrance animation, which would skew its resting box.
   sheet.dataset.flying = '';
   sheet.dataset.flown = '';
   const to = boxOf(sheet, restRotate);
-  const away = { translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: `${from.w / to.w} ${from.h / to.h}`, rotate: `${from.rotate}deg` };
-  const home = { translate: '0px 0px', scale: '1 1', rotate: `${restRotate}deg` };
+  const card: Pose = { x: from.x - to.x, y: from.y - to.y, sx: from.w / to.w, sy: from.h / to.h, rotate: from.rotate };
+  const open: Pose = { x: 0, y: 0, sx: 1, sy: 1, rotate: restRotate };
   const duration = back ? FLIGHT.backMs : FLIGHT.outMs;
-  // Hold the first pose while the fastener lifts, without blocking input or mounting the sheet late.
-  const timing = { duration, delay: releasing ? 120 : 0, fill: 'both' as const };
+  const timing = { duration, delay, fill: 'both' as const };
   const clone = cloneFace(face, from, to);
   const host = faceHost(face, clone);
   sheet.append(host);
 
   const animations = [
-    sheet.animate(back ? [home, away] : [away, home], { ...timing, easing: back ? FLIGHT.backEasing : FLIGHT.outEasing }),
+    sheet.animate(back ? flyBack(open, card) : flyOut(card, open), timing),
+    // One face is always opaque: the card's covers the sheet's while it fades, so the wall never shows through.
     clone.animate(back
-      ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }]
-      : [{ opacity: 1, offset: 0.18 }, { opacity: 0, offset: 0.58 }, { opacity: 0 }], timing),
+      ? [{ opacity: 0 }, { opacity: 0, offset: .08 }, { opacity: 1, offset: .42 }, { opacity: 1 }]
+      : [{ opacity: 1 }, { opacity: 1, offset: .24 }, { opacity: 0, offset: .62 }, { opacity: 0 }], timing),
     content.animate(back
-      ? [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }]
-      : [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.58 }, { opacity: 1 }], timing),
+      ? [{ opacity: 1 }, { opacity: 1, offset: .42 }, { opacity: 0, offset: .5 }, { opacity: 0 }]
+      : [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }], timing),
   ];
+
+  // Hidden by opacity, not visibility: the dialog has already moved focus inside the sheet.
+  let launch: ReturnType<typeof setTimeout> | undefined;
+  if (delay > 0) {
+    sheet.dataset.held = '';
+    launch = setTimeout(() => {
+      delete sheet.dataset.held;
+      onLaunch?.();
+    }, delay);
+  } else {
+    onLaunch?.();
+  }
 
   return {
     finished: Promise.all(animations.map((animation) => animation.finished)).then(() => undefined, () => undefined),
     cleanup: () => {
+      clearTimeout(launch);
       host.remove();
-      if (latestFlight.get(sheet) === token) delete sheet.dataset.flying;
+      if (latestFlight.get(sheet) === token) {
+        delete sheet.dataset.flying;
+        delete sheet.dataset.held;
+      }
       for (const animation of animations) animation.cancel();
     },
   };

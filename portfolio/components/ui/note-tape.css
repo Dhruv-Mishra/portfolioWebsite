@@ -1,18 +1,21 @@
+/* A strip of masking tape: inked, one hard shade along its lower edge. lib/fasteners.ts peels it by shortening the tail
+   while the coil rides the end of it. */
 .tape-tail, .tape-track { position: absolute; inset: 0; }
 .tape-tail {
   transform-origin: left center;
-  background: var(--tape-color);
-  clip-path: var(--tape-clip);
+  border: 2px solid var(--cel-line);
+  border-radius: 3px;
+  background: linear-gradient(transparent 68%, rgb(90 60 20 / .2) 0) var(--tape-color);
 }
 .tape-track { transform: translateX(100%); pointer-events: none; }
 .tape-coil {
   position: absolute;
-  bottom: -5%;
-  height: 158%;
-  aspect-ratio: 32 / 39;
+  bottom: -6%;
   left: 0;
-  translate: -43% 0;
-  transform-origin: 43% 91%;
+  height: 165%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
   opacity: 0;
-  background: url("/resources/textures/tape-coil.svg") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='%231c1714' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10 8C12 2 32 2 34 9l-3 21c-2 9-25 9-27 0z' fill='%23ddc48f'/%3E%3Cpath d='M12 7l-4 20' stroke='%23f6e8c4' stroke-width='3'/%3E%3Cellipse cx='17.500' cy='30' rx='13.500' ry='7.500' fill='%23c9ab72'/%3E%3Cpath d='M9 31c0-6 17-6 17-1 0 4-11 4-11 1 0-2 5-2 5 0' fill='none' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
 }

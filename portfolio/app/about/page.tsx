@@ -27,7 +27,6 @@ const NOTES: readonly BoardNote[] = [
     heading: 'h1',
     paper: 'note',
     pin: 'red',
-    torn: 'top',
     tilt: -1.2,
     clamp: true,
     cta: 'Read the whole note',
@@ -35,7 +34,7 @@ const NOTES: readonly BoardNote[] = [
     body: (
       <>
         <p>
-          I&apos;m Dhruv, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on. My incident-triage agents cut manual on-call triage by 40%, and I trimmed $240K a year off the Azure bill of a backend serving 7 billion requests a day.
+          I&apos;m Dhruv, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
         </p>
         <p>
           After hours I build voice agents like <Link className="board-link focus-ring" href="/projects?project=invoke" prefetch={false}>Invoke</Link> and <Link className="board-link focus-ring" href="/projects?project=jarvis-voice-agent" prefetch={false}>Jarvis</Link>. I studied CS and Applied Math (Honors) at IIIT Delhi, compete as a Codeforces Expert, and spend the rest of my time lifting, playing chess and overclocking PCs.
@@ -110,7 +109,6 @@ const NOTES: readonly BoardNote[] = [
     title: 'Right now',
     paper: 'note',
     pin: 'green',
-    torn: 'bottom',
     tilt: 0.8,
     cta: 'More',
     body: <p>Shipping AI agents for on-call engineers at Microsoft, and voice agents after hours.</p>,

@@ -153,10 +153,6 @@ export const TIMING_TOKENS = {
   storageSaveDebounce: 300,
   closeResetDelay: 300,
   successAutoClose: 2000,
-  trailLifeDark: 60,
-  trailLifeLight: 80,
-  cursorIdleThreshold: 200,
-  resizeDebounce: 100,
   scrollbarFadeDelay: 1200,
 } as const;
 
@@ -175,9 +171,6 @@ export const LAYOUT_TOKENS = {
   suggestionsContextSize: 4,
   pillHeightRatio: 0.12,
   pillMinPx: 20,
-  cursorMaxPoints: 128,
-  cursorMinDist2: 25,
-  cursorMaxDist2: 6400,
 } as const;
 
 /** Terminal color tokens */
@@ -193,7 +186,7 @@ export const TERMINAL_COLORS = {
   caret: 'caret-emerald-400',
   cursor: 'bg-emerald-400',
   placeholder: 'placeholder-gray-600',
-  border: 'border-gray-700/50',
+  border: 'border-[var(--cel-line)]',
   headerBorder: 'border-gray-600/30',
   headerLabel: 'text-gray-400',
   art: 'bg-linear-to-b from-emerald-300 via-sky-300 to-violet-300',
@@ -226,12 +219,6 @@ export const SOCIAL_COLORS = {
   email: 'hover:text-red-600',
 } as const;
 
-/** Cursor trail rendering config */
-export const CURSOR_TRAIL = {
-  dark: { color: 'rgba(255,255,255,0.6)', lineWidth: 4 },
-  light: { color: 'rgba(60,60,60,0.12)', lineWidth: 2 },
-} as const;
-
 /**
  * Z-Index Layer Stack — single source of truth for all global z-index values.
  *
@@ -241,8 +228,6 @@ export const CURSOR_TRAIL = {
  *
  * Layer hierarchy (lowest → highest):
  * ┌────────────────────────────────────────────────────────┐
- * │  cursor            10003   Custom pencil/chalk         │
- * │  contextMenu       10002   Desktop context menu        │
  * │  voice             10001   Native voice stage          │
  * │  matrixTransition  10000   Matrix escape / hint toast  │
  * │  matrixControls     9999   Matrix wake / escape buttons│
@@ -295,12 +280,8 @@ export const Z_INDEX = {
   tooltip: 9999,
   /** Matrix escape transition and hint toast — below voice stage */
   matrixTransition: 10000,
-  /** Native voice stage — above matrix, below the desktop context menu */
+  /** Native voice stage — always topmost */
   voice: 10001,
-  /** Desktop context menu, above full-screen effects but below the custom cursor */
-  contextMenu: 10002,
-  /** Custom cursor — always topmost */
-  cursor: 10003,
 } as const;
 
 /** Shadow tokens */
@@ -318,8 +299,6 @@ export const SKETCH_RADIUS = {
 export const GRADIENT_TOKENS = {
   foldCorner: 'linear-gradient(135deg, transparent 50%, rgba(0,0,0,0.06) 50%)',
   foldCornerAlt: 'linear-gradient(225deg, transparent 50%, rgba(0,0,0,0.06) 50%)',
-  /** Small dog-ear on taped sticky notes. */
-  noteFold: 'linear-gradient(135deg, transparent 50%, rgba(0,0,0,0.14) 50%)',
 } as const;
 
 /** Grid pattern background config */
@@ -359,14 +338,6 @@ export const NAV_POSITIONS = {
 
 /** Guestbook wall note rotation range (wider than chat notes) */
 export const WALL_NOTE_ROTATION = { minDeg: -5, rangeDeg: 10 } as const;
-
-/**
- * Guestbook note accent border — single shared class. The previous hash-indexed
- * palette cycled through yellow/blue/green/purple/orange borders paired with
- * matching --note-* CSS variables that all resolved to the same hex, so the
- * "color rotation" produced zero visible variety. Collapsed to one token.
- */
-export const GUESTBOOK_NOTE_BORDER = 'border-yellow-400/30' as const;
 
 /** Guestbook limits and pagination tokens */
 export const GUESTBOOK_LIMITS = {

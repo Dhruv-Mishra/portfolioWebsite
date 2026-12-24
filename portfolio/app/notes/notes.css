@@ -100,14 +100,11 @@ html[data-reduced-motion] .note-reading-progress {
   --hover-tilt-scale: 1.006;
   position: relative;
   display: block;
-  border: 1.5px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
-  border-radius: 0.375rem;
   padding: 1.5rem 1.35rem 1.35rem;
   box-shadow: var(--shadow-note);
   transition:
     transform var(--dur-quick) var(--ease-paper),
-    box-shadow var(--dur-quick) var(--ease-paper),
-    border-color var(--dur-quick) var(--ease-paper);
+    box-shadow var(--dur-quick) var(--ease-paper);
   text-decoration: none;
   color: var(--c-ink);
 }
@@ -164,8 +161,7 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 
 @media (hover: hover) and (pointer: fine) {
   .notes-card:hover {
-    border-color: color-mix(in srgb, var(--c-ink) 34%, transparent);
-    box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.24);
+    box-shadow: 0 0 0 2px var(--cel-line), 8px 10px 0 2px var(--cel-cast);
   }
 }
 
@@ -264,26 +260,10 @@ html:not([data-pref-tape="on"]) .notes-card::before {
 }
 
 .note-sheet {
-  --fold: var(--c-corner-fold);
   position: relative;
-  border: 1.5px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
-  border-radius: 0.375rem;
   padding: 2rem 1.25rem 2.25rem;
   box-shadow: var(--shadow-note);
   color: var(--c-ink);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
-}
-
-.note-sheet::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: var(--fold);
-  height: var(--fold);
-  pointer-events: none;
-  background: var(--note-fold-underside);
-  clip-path: polygon(0 0, 0 100%, 100% 0);
 }
 
 @media (min-width: 768px) {

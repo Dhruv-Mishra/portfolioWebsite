@@ -1,5 +1,4 @@
-/* Experience: instant photos pegged to a twine line, or clipped to a wire mesh (html[data-timeline]). Each row of
-   photos hangs from its own length of twine that sags under them; the first photo of a row draws it. */
+/* Experience: instant photos clipped to a wire mesh. */
 .tl-section {
   container: timeline / inline-size;
   width: 100%;
@@ -19,8 +18,6 @@
 .pol-line {
   --cols: 1;
   --gap-x: 1rem;
-  /* How far the twine dips mid-row; the wire mask below is drawn for exactly this, in px. */
-  --sag: 26px;
   --wire-top: .25rem;
   --marker: #22306a;
   display: grid;
@@ -30,68 +27,13 @@
   list-style: none;
 }
 
-/* Where along the sagging twine each photo hangs: y = sag * 4x(1 - x) at the middle of its column. */
 .pol {
-  --drop: var(--sag);
   position: relative;
   min-width: 0;
-  padding-top: calc(var(--wire-top) + var(--drop) + .5rem);
+  padding-top: calc(var(--wire-top) + .5rem);
 }
 .pol:hover,
 .pol:focus-within { z-index: 1; }
-
-.pol::before,
-.pol::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--wire-top) - 3px);
-  left: calc(var(--gap-x) / -2);
-  width: calc(var(--cols) * (100% + var(--gap-x)));
-  height: calc(var(--sag) + 6px);
-  pointer-events: none;
-  -webkit-mask: var(--wire-mask);
-  mask: var(--wire-mask);
-}
-.pol::before {
-  --wire-mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M0 3Q50 55 100 3' fill='none' stroke='%23000' stroke-width='2.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
-    radial-gradient(circle, #000 3.5px, transparent 4px) -1px -2px / 10px 10px no-repeat,
-    radial-gradient(circle, #000 3.5px, transparent 4px) calc(100% + 1px) -2px / 10px 10px no-repeat;
-  z-index: 1;
-  background: repeating-linear-gradient(115deg, #c3a172 0 1.5px, #8a6941 1.5px 3px);
-}
-/* Its shadow on the wall. */
-.pol::after {
-  --wire-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M0 3Q50 55 100 3' fill='none' stroke='%23000' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-  translate: 1px 4px;
-  background: rgb(0 0 0 / .22);
-}
-/* Wooden clothes peg: two halves, a steel spring, gripping the twine and the photo's top edge. */
-.pol-peg {
-  position: absolute;
-  z-index: 3;
-  top: calc(var(--wire-top) + var(--drop) - 1.05rem);
-  left: calc(50% - .3125rem);
-  width: .625rem;
-  height: 2.25rem;
-  border-radius: 2px 2px 3px 3px;
-  background:
-    linear-gradient(90deg, rgb(0 0 0 / .2), transparent 32% 62%, rgb(0 0 0 / .26)),
-    linear-gradient(transparent 40%, #c4c9ce 40% 44%, #6c7277 44% 52%, #d2d6da 52% 56%, transparent 56%),
-    var(--tex-wood) 30% 0 / 160px,
-    #c99c66;
-  box-shadow: 1px 2px 2px rgb(0 0 0 / .35);
-  pointer-events: none;
-}
-.pol-peg::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: calc(50% - .5px);
-  width: 1px;
-  background: rgb(60 35 10 / .45);
-}
 
 .pol-photo {
   position: relative;
@@ -110,31 +52,17 @@
   padding: .625rem;
   background-color: var(--c-polaroid);
   color: var(--c-polaroid-ink);
-  box-shadow: 0 1px 1px rgb(0 0 0 / .18), 0 12px 18px -10px rgb(0 0 0 / .5);
+  box-shadow: var(--shadow-note);
 }
 .pol-photo:has(.pol-open:focus-visible:not([data-quiet-focus])) .pol-frame { outline: 2px solid var(--c-focus); outline-offset: 4px; }
 
-/* Handled prints: a corner that was bent once and flattened again, a crease running across it. */
-.pol:nth-child(3n + 2) .pol-frame::after,
-.pol:nth-child(4n + 4) .pol-frame::after {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--crease-angle, -46deg), transparent 0 13%, rgb(0 0 0 / .07) 13.3%, rgb(255 255 255 / .4) 13.8%, transparent 14.6%),
-    radial-gradient(circle at var(--crease-corner, 100% 100%), rgb(0 0 0 / .07), transparent 24%);
-}
-.pol:nth-child(4n + 4) .pol-frame::after { --crease-angle: 136deg; --crease-corner: 0 0; }
+[data-category="work"] { --pol-a: #2a5588; --pol-b: #1f416a; }
+[data-category="internship"] { --pol-a: #1f6266; --pol-b: #174b4e; }
+[data-category="research"] { --pol-a: #5b3f86; --pol-b: #452f67; }
+[data-category="education"] { --pol-a: #2c6a45; --pol-b: #205136; }
+[data-category="achievement"] { --pol-a: #8f5522; --pol-b: #6f3f16; }
 
-[data-category="work"] { --pol-a: #1b3454; --pol-b: #132640; }
-[data-category="internship"] { --pol-a: #163739; --pol-b: #10282a; }
-[data-category="research"] { --pol-a: #342449; --pol-b: #231834; }
-[data-category="education"] { --pol-a: #1e3d2b; --pol-b: #142a1d; }
-[data-category="achievement"] { --pol-a: #5c3a1d; --pol-b: #3b2310; }
-
-/* The print: tactile archival material surfaces per category, sharing one grid cell. */
+/* The print: two flat tones per category, split by one hard diagonal, with a pattern that says what it is. */
 .pol-picture {
   position: relative;
   overflow: hidden;
@@ -143,88 +71,13 @@
   aspect-ratio: 1;
   color: #f8f5ec;
   background-color: var(--pol-b);
-  box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / .35),
-    inset 0 0 1.75rem rgb(0 0 0 / .42);
+  box-shadow: inset 0 0 0 2px var(--cel-line);
 }
 .pol-picture > * { grid-area: print; }
-.pol-picture { background-image: linear-gradient(160deg, var(--pol-a), var(--pol-b)); }
-
-/* Work: architectural cyanotype / blueprint contact print with crisp hairlines. */
-:is(.pol-line[data-pol-tex="ready"] [data-category="work"], .pol-sheet[data-category="work"]) .pol-picture {
-  background-image:
-    radial-gradient(125% 115% at 50% 45%, transparent 52%, rgb(7 15 28 / .38)),
-    repeating-linear-gradient(90deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
-    repeating-linear-gradient(0deg, rgb(214 234 255 / .11) 0 1px, transparent 1px 22px),
-    linear-gradient(160deg, rgb(255 255 255 / .08), transparent 45%, rgb(0 0 0 / .16)),
-    var(--tex-grain),
-    linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, auto, auto, 100% 100%, 120px 120px, 100% 100%;
-  background-blend-mode: normal, normal, normal, soft-light, soft-light, normal;
-}
-
-/* Internship: studio slate / blackboard study with chalk grain and faint margin rule. */
-:is(.pol-line[data-pol-tex="ready"] [data-category="internship"], .pol-sheet[data-category="internship"]) .pol-picture {
-  background-image:
-    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(4 16 17 / .4)),
-    linear-gradient(90deg, transparent 13%, rgb(224 242 239 / .18) 13% calc(13% + 1px), transparent calc(13% + 1px)),
-    var(--tex-smudge),
-    var(--tex-grain),
-    linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, 100% 100%, 360px 360px, 140px 140px, 100% 100%;
-  background-blend-mode: normal, normal, normal, soft-light, normal;
-}
-:is(.pol-line[data-pol-tex="ready"] [data-category="internship"], .pol-sheet[data-category="internship"]) .pol-picture::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--tex-chalk) 0 0 / 160px;
-  opacity: .08;
-  pointer-events: none;
-}
-
-/* Research: archival linen lab notebook print with ruled lines and faint foxing. */
-:is(.pol-line[data-pol-tex="ready"] [data-category="research"], .pol-sheet[data-category="research"]) .pol-picture {
-  background-image:
-    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(14 8 24 / .42)),
-    var(--tex-foxing),
-    repeating-linear-gradient(0deg, transparent 0 19px, rgb(236 226 248 / .1) 19px 20px),
-    var(--tex-canvas),
-    linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, 280px 280px, 100% 100%, 220px 220px, 100% 100%;
-  background-blend-mode: normal, normal, normal, overlay, normal;
-}
-
-/* Education: cloth-bound sage/forest ledger print with subtle dot-grid. */
-:is(.pol-line[data-pol-tex="ready"] [data-category="education"], .pol-sheet[data-category="education"]) .pol-picture {
-  background-image:
-    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(6 18 11 / .4)),
-    radial-gradient(circle, rgb(224 242 228 / .2) 1px, transparent 1.25px),
-    var(--tex-canvas),
-    var(--tex-grain),
-    linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-size: 100% 100%, 18px 18px, 220px 220px, 120px 120px, 100% 100%;
-  background-blend-mode: normal, normal, soft-light, soft-light, normal;
-}
-
-/* Achievement: corrugated kraft / warm umber studio print with faint ruled accents. */
-:is(.pol-line[data-pol-tex="ready"] [data-category="achievement"], .pol-sheet[data-category="achievement"]) .pol-picture {
-  background-image:
-    radial-gradient(125% 115% at 50% 45%, transparent 50%, rgb(24 12 4 / .42)),
-    linear-gradient(
-      0deg,
-      transparent 10%,
-      rgb(246 232 208 / .14) 10% calc(10% + 1px),
-      transparent calc(10% + 1px) 90%,
-      rgb(246 232 208 / .14) 90% calc(90% + 1px),
-      transparent calc(90% + 1px)
-    ),
-    var(--tex-grain),
-    linear-gradient(160deg, rgb(92 58 29 / .84), rgb(59 35 16 / .9)),
-    var(--tex-cardboard);
-  background-size: 100% 100%, 100% 100%, 110px 110px, 100% 100%, 260px 260px;
-  background-blend-mode: normal, normal, soft-light, multiply, normal;
-}
+.pol-picture { background-image: var(--print, none), linear-gradient(152deg, var(--pol-a) 58%, var(--pol-b) 0); }
+[data-category="work"] { --print: repeating-linear-gradient(90deg, rgb(214 234 255 / .13) 0 1px, transparent 0 22px), repeating-linear-gradient(rgb(214 234 255 / .13) 0 1px, transparent 0 22px); }
+[data-category="research"] { --print: repeating-linear-gradient(transparent 0 19px, rgb(236 226 248 / .14) 0 20px); }
+[data-category="education"] { --print: radial-gradient(circle, rgb(224 242 228 / .24) 1.2px, transparent 1.4px) 0 0 / 18px 18px; }
 
 .pol-scene {
   position: relative;
@@ -238,54 +91,26 @@
   text-align: center;
 }
 
-/* Tactile matte paper sticker / archival emblem held with a tiny masking-tape tab. */
+/* The employer's mark on an inked sticker. */
 .pol-logo {
   position: relative;
   display: grid;
   width: 36%;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid rgb(45 42 46 / .18);
-  border-radius: 3px 6px 4px 5px;
-  background-color: #f6f1e4;
-  background-image:
-    linear-gradient(155deg, rgb(255 255 255 / .45), transparent 50%, rgb(0 0 0 / .08)),
-    var(--tex-grain);
-  background-size: 100% 100%, 80px 80px;
-  background-blend-mode: soft-light, soft-light;
+  border-radius: 6px;
+  background: #f9f4e6;
   color: #3b3328;
   rotate: -2deg;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / .5),
-    0 2px 3px rgb(0 0 0 / .35),
-    0 6px 10px -4px rgb(0 0 0 / .4);
+  box-shadow: 0 0 0 2px var(--cel-line), 3px 4px 0 1px rgb(0 0 0 / .34);
 }
 .pol:nth-child(even) .pol-logo { rotate: 1.5deg; }
-.pol-logo::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  left: 50%;
-  width: 52%;
-  height: 11px;
-  translate: -50% 0;
-  rotate: 2.5deg;
-  border-radius: 1px;
-  background: rgb(236 224 192 / .72);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / .28),
-    0 1px 2px rgb(0 0 0 / .22);
-  pointer-events: none;
-}
-.pol:nth-child(even) .pol-logo::before { rotate: -2deg; }
-html:not([data-pref-tape="on"]) .pol-logo::before { display: none; }
 .pol-logo > * { width: 62%; height: 62%; object-fit: contain; }
 
 .pol-title {
   color: #f8f5ec;
   font-size: var(--t-body);
   line-height: 1.15;
-  text-shadow: 0 1px 3px rgb(0 0 0 / .55);
   text-wrap: balance;
 }
 .pol-open { color: inherit; text-align: inherit; outline: none; }
@@ -311,22 +136,10 @@ html:not([data-pref-tape="on"]) .pol-logo::before { display: none; }
   rotate: -3deg;
 }
 
-/* Lite devices: drop heavy blend modes and gray-50 texture layers while keeping full contrast. */
-html[data-lite] :is(.pol-line, .pol-sheet) .pol-picture {
-  background-image: linear-gradient(160deg, var(--pol-a), var(--pol-b));
-  background-blend-mode: normal;
-}
-html[data-lite] :is(.pol-line, .pol-sheet) [data-category="internship"] .pol-picture::before,
-html[data-lite] .pol-sheet[data-category="internship"] .pol-picture::before { display: none; }
-html[data-lite] .pol-logo {
-  background-image: none;
-  background-blend-mode: normal;
-}
-html[data-lite] .pol-peg { background-image: none; }
 /* An instant print starts a milky grey and develops. */
 .pol-develop {
   z-index: 2;
-  background: linear-gradient(160deg, #77736a, #938d82);
+  background: #8a857b;
   opacity: 0;
   pointer-events: none;
 }
@@ -346,10 +159,6 @@ html[data-lite] .pol-peg { background-image: none; }
 
 @container timeline (min-width: 40rem) {
   .pol-line { --cols: 3; --gap-x: 2.5rem; row-gap: 3.5rem; }
-  .pol { --drop: calc(var(--sag) * .56); }
-  .pol:nth-child(3n + 2) { --drop: var(--sag); }
-  .pol:not(:nth-child(3n + 1))::before,
-  .pol:not(:nth-child(3n + 1))::after { display: none; }
   .pol-photo { width: min(90%, 15rem); }
   .pol-frame { display: block; padding: 6% 6% 0; }
   .pol-scene { padding: 11% 9% 16%; }
@@ -363,7 +172,7 @@ html[data-lite] .pol-peg { background-image: none; }
 }
 
 /* Wire mesh: a steel grid panel with binder clips, photos hanging nearly straight. */
-html[data-timeline="mesh"] .pol-line {
+.pol-line {
   --mesh: rgb(48 52 56 / .8);
   --mesh-cell: 2.25rem;
   padding: 1.5rem 1.25rem 2.25rem;
@@ -375,40 +184,35 @@ html[data-timeline="mesh"] .pol-line {
     repeating-linear-gradient(transparent 0 calc(var(--mesh-cell) - 2px), rgb(0 0 0 / .14) 0 var(--mesh-cell)) 3px 4px;
   box-shadow: inset 0 0 0 4px var(--mesh), 0 20px 30px -20px rgb(0 0 0 / .55);
 }
-html.dark[data-timeline="mesh"] .pol-line { --mesh: rgb(176 184 190 / .7); }
-html[data-timeline="mesh"] .pol { --drop: 0px; }
-html[data-timeline="mesh"] .pol::before,
-html[data-timeline="mesh"] .pol::after { display: none; }
-html[data-timeline="mesh"] .pol-photo { rotate: calc(var(--tilt) * .4); }
-html[data-timeline="mesh"] .pol-peg {
-  top: calc(var(--wire-top) + .05rem);
-  left: calc(50% - .75rem);
-  width: 1.5rem;
-  height: .875rem;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+html.dark .pol-line { --mesh: rgb(176 184 190 / .7); }
+.pol-photo { rotate: calc(var(--tilt) * .4); }
+/* Binder clip: an inked black jaw with one glint, and its wire handles. */
+.pol-peg {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--wire-top) - .1rem);
+  left: calc(50% - .9rem);
+  width: 1.8rem;
+  height: 1rem;
+  pointer-events: none;
 }
-/* Binder clip: a black steel jaw and its two wire handles. */
-html[data-timeline="mesh"] .pol-peg::before {
+.pol-peg::before {
   content: "";
   position: absolute;
-  inset: auto 0 0;
-  height: .875rem;
-  background: linear-gradient(#45494e, #141618);
-  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
-  filter: drop-shadow(1px 2px 1px rgb(0 0 0 / .4));
+  inset: 0;
+  background: linear-gradient(112deg, transparent 24%, #8b949b 0 34%, transparent 0) #2b3034;
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
 }
-html[data-timeline="mesh"] .pol-peg::after {
-  top: -.7rem;
-  bottom: auto;
-  left: .125rem;
-  width: 1.25rem;
-  height: .875rem;
-  border: 2px solid #c9cdd2;
+.pol-peg::after {
+  content: "";
+  position: absolute;
+  top: -.75rem;
+  left: .3rem;
+  width: 1.2rem;
+  height: .85rem;
+  border: 3px solid #2b3034;
   border-bottom: 0;
   border-radius: 45% 45% 0 0;
-  background: none;
 }
 
 /* Hung one by one, swinging to rest, and developing, when the line scrolls in. */

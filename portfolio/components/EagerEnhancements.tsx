@@ -12,9 +12,7 @@ import ExperimentalFeaturesController from '@/components/ExperimentalFeaturesCon
 import VoiceModeController from '@/components/voice/VoiceModeController';
 
 // Controllers that must be live before the first keystroke or click; desktop-only UI loads on demand.
-const HoverTiltController = dynamic(() => import('@/components/HoverTiltController'), { ssr: false });
 const ShortcutsOverlayProvider = dynamic(() => import('@/components/ShortcutsOverlayProvider'), { ssr: false });
-const DesktopContextMenu = dynamic(() => import('@/components/DesktopContextMenu'), { ssr: false });
 
 const IGNORED_KEYS = new Set(['Unidentified', 'Process', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
 const INITIAL_REPLAY_KEYS = new Set(['?', 'g', 'G', 't', 'T']);
@@ -55,7 +53,6 @@ export default function EagerEnhancements() {
       <DiscoFlagController />
       <SoundRouteListener />
       <ClickSoundListener />
-      {isDesktop ? <HoverTiltController /> : null}
       <AdminPrefsController />
       <ExperimentalFeaturesController />
       <VoiceModeController />
@@ -65,7 +62,6 @@ export default function EagerEnhancements() {
           allowTouchShortcuts={!isDesktop && hybridKeyboard.detected}
         />
       ) : null}
-      {isDesktop ? <DesktopContextMenu /> : null}
     </>
   );
 }

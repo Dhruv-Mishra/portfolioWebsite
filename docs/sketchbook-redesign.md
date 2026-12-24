@@ -15,7 +15,7 @@ A readability and mobile pass over the whole site, compared with production `v0.
 - Fira Code renders for real now (the old `font-code` class produced no CSS). The card shrinks to fit narrow terminals instead of wrapping.
 
 **Projects**
-- No heading and no lined sheet: sticky notes are taped straight onto the page grid, with clipped photos, curled corners, per-note tilt and the 3D hover tilt.
+- No heading and no lined sheet: sticky notes are taped straight onto the page grid, with clipped photos, curled corners, per-note tilt and a small hover tilt. The visual style was later redrawn as cel shading; see [look and feel](look-and-feel.md).
 - Tiles carry one-line summaries; the longer story opens in an expanded note (`?project=` deep links still work).
 - Container-query layout: compact horizontal notes on phones, then two and three columns.
 

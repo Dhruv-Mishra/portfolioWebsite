@@ -3,9 +3,7 @@ import { cn } from '@/lib/utils';
 import { TapeStrip } from '@/components/ui/TapeStrip';
 import {
   WALL_NOTE_ROTATION,
-  GUESTBOOK_NOTE_BORDER,
   GUESTBOOK_LIMITS,
-  GRADIENT_TOKENS,
 } from '@/lib/designTokens';
 import { formatRelativeOrShort, type GuestbookEntry } from '@/lib/guestbook';
 import {
@@ -67,10 +65,6 @@ function hashId(id: number): number {
   return h;
 }
 
-/** Hoisted style fragments — avoid per-render allocation. */
-const FOLD_CORNER_LEFT_STYLE = { background: GRADIENT_TOKENS.foldCornerAlt } as const;
-const FOLD_CORNER_RIGHT_STYLE = { background: GRADIENT_TOKENS.foldCorner } as const;
-
 /** Corner-variant tape override: used on desktop for every 4th note for visual variety. */
 const CORNER_TAPE_CLASS = '!left-auto !right-4 !top-[-8px] rotate-[18deg] hidden md:block';
 
@@ -79,9 +73,6 @@ export function GuestbookNote({ entry, index }: GuestbookNoteProps) {
 
   // Rotation: -5deg .. +5deg driven by hash.
   const rotation = WALL_NOTE_ROTATION.minDeg + ((hash % 1000) / 1000) * WALL_NOTE_ROTATION.rangeDeg;
-
-  // Left/right fold corner alternates by hash parity.
-  const foldLeft = hash % 2 === 0;
 
   // Tape corner variant on every 4th note (desktop-only).
   const useCornerTape = hash % 4 === 0;
@@ -95,7 +86,7 @@ export function GuestbookNote({ entry, index }: GuestbookNoteProps) {
 
   const wrapperStyle: CSSProperties = {
     transform: `rotate(${rotation}deg)`,
-    // Custom props read by the @keyframes wall-note-in rule.
+    // Custom props read by .animate-wall-note-in.
     ['--note-rotate-start' as string]: `${rotation + 2}deg`,
     ['--note-rotate-end' as string]: `${rotation}deg`,
     animationDelay,
@@ -108,8 +99,7 @@ export function GuestbookNote({ entry, index }: GuestbookNoteProps) {
       style={wrapperStyle}
       className={cn(
         'relative w-full max-w-full animate-wall-note-in',
-        'shadow-md font-hand text-base md:text-lg text-[var(--c-ink)] border',
-        GUESTBOOK_NOTE_BORDER,
+        'font-hand text-base md:text-lg text-[var(--c-ink)]',
       )}
     >
       {/* Tape extends above the paper. */}
@@ -129,16 +119,6 @@ export function GuestbookNote({ entry, index }: GuestbookNoteProps) {
 
         {/* Optional mini-sketch */}
         {entry.sketch ? <GuestbookSketchSvg sketch={entry.sketch} /> : null}
-
-        {/* Folded corner — alternates side by hash parity */}
-        <div
-          aria-hidden="true"
-          className={cn(
-            'absolute pointer-events-none w-[18px] h-[18px] bottom-0',
-            foldLeft ? 'left-0' : 'right-0',
-          )}
-          style={foldLeft ? FOLD_CORNER_LEFT_STYLE : FOLD_CORNER_RIGHT_STYLE}
-        />
 
         {/* Posted date (bottom-left) */}
         <time

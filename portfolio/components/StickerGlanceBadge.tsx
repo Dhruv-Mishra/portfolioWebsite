@@ -67,7 +67,7 @@ export default function StickerGlanceBadge(): React.ReactElement | null {
         aria-hidden={isShown ? undefined : true}
         tabIndex={isShown ? undefined : -1}
         className={cn(
-          'fixed top-4 left-[calc(var(--c-binding-w-md)+1rem)] hidden md:flex -rotate-2 bg-[var(--c-paper)] border-2 border-dashed border-[var(--c-grid)]/50 rounded shadow-md min-h-11 pl-2.5 pr-3 py-1.5 items-center gap-1.5 font-hand text-base text-[var(--c-ink)] transition-[opacity,transform] duration-300 ease-[var(--ease-paper)] hover:scale-105 hover:-rotate-1 active:scale-95 focus-ring',
+          'fixed top-4 left-[calc(var(--c-binding-w-md)+1rem)] hidden md:flex -rotate-2 bg-[var(--c-paper)] rounded shadow-sticker min-h-11 pl-2.5 pr-3 py-1.5 items-center gap-1.5 font-hand text-base text-[var(--c-ink)] transition-[opacity,transform] duration-300 ease-[var(--ease-paper)] hover:scale-105 hover:-rotate-1 active:scale-95 focus-ring',
           isShown ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-2 pointer-events-none',
         )}
         style={{ zIndex: Z_INDEX.sidebar }}

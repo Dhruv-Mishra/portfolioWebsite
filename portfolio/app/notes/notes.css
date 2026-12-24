@@ -48,26 +48,12 @@ html[data-reduced-motion] .note-reading-progress {
   margin-bottom: 2.25rem;
 }
 
-.notes-title {
-  font-family: var(--font-hand);
-  font-size: var(--t-h1);
-  line-height: var(--lh-snug);
-  font-weight: 700;
-  color: var(--c-heading);
-}
-
-@media (min-width: 768px) {
-  .notes-title {
-    font-size: var(--t-h1-md);
-  }
-}
-
 .notes-subtitle {
   font-family: var(--font-hand);
   font-size: var(--t-lead);
   line-height: var(--lh-lead);
   color: var(--c-ink-muted);
-  margin-top: 0.5rem;
+  margin-top: 1rem;
   max-width: 44ch;
   margin-inline: auto;
 }

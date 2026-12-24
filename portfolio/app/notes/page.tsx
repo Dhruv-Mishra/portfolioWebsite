@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
 import Link from '@/components/RouteLink';
 import { ArrowRight } from 'lucide-react';
-import { WavyUnderline } from '@/components/ui/WavyUnderline';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { formatLabNoteDate } from '@/lib/labNotes';
 import { loadLabNotes } from '@/lib/labNotes.server';
 import { pageMetadata } from '@/lib/pageMetadata';
+import WordArt from '@/components/ui/WordArt';
 import './notes.css';
 
 export const dynamic = 'force-static';
@@ -25,8 +25,7 @@ export default function NotesPage() {
   return (
     <div className="notes-shell" style={PAGE_STYLE}>
       <header className="notes-header">
-        <h1 className="notes-title">Engineering Notes</h1>
-        <WavyUnderline className="max-w-xs mx-auto" />
+        <h1><WordArt text="Engineering Notes" material="blueprint" /></h1>
         <p className="notes-subtitle">
           What broke, what I tried, and what stuck.
         </p>

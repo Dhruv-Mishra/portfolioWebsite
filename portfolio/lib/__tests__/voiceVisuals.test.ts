@@ -2,12 +2,14 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VoiceAgentPhase } from '@/lib/voiceAgentProtocol';
+import type { DoodleFrame } from '@/components/voice/doodleDrawing';
 import { createDoodleRig, type DoodleRig } from '@/components/voice/doodleRig';
 import VoiceDoodle from '@/components/voice/VoiceDoodle';
 import VoiceStage from '@/components/voice/VoiceStage';
 
 const state = vi.hoisted(() => ({
   reduced: false,
+  painted: null as DoodleFrame | null,
   mouth: null as { open: number; wide: number; teeth: number } | null,
   listeners: new Set<() => void>(),
   hangup: vi.fn(),
@@ -27,6 +29,10 @@ vi.mock('@/lib/voiceAudio', () => ({
     return () => state.listeners.delete(listener);
   },
 }));
+vi.mock('@/components/voice/doodleDrawing', () => ({
+  HAND_HIDDEN_Y: 112,
+  createDoodlePainter: () => ({ paint: (frame: DoodleFrame) => { state.painted = structuredClone(frame); }, sharpen: () => {} }),
+}));
 vi.mock('@/hooks/useEffectiveReducedMotion', () => ({ useEffectiveReducedMotion: () => state.reduced }));
 vi.mock('@/lib/voiceSessionRuntime', () => ({
   subscribeVoiceSession: () => () => {},
@@ -44,15 +50,6 @@ class ElementMock {
   focus = vi.fn();
   style: Record<string, string> = {};
   dataset: Record<string, string> = {};
-  attributes: Record<string, string> = {};
-  parts = new Map<string, ElementMock>();
-  setAttribute = (name: string, value: string) => { this.attributes[name] = value; };
-  getAttribute = (name: string) => this.attributes[name] ?? null;
-  querySelector = (selector: string) => {
-    const name = /data-part="(.+)"/.exec(selector)![1]!;
-    if (!this.parts.has(name)) this.parts.set(name, new ElementMock());
-    return this.parts.get(name)!;
-  };
   getBoundingClientRect = () => ({ x: 100, y: 100, width: 64, height: 64 });
   animate = vi.fn(() => ({ cancel: vi.fn() }));
   contains = (node: unknown) => node instanceof ElementMock && node.insideStage;
@@ -80,11 +77,8 @@ const update = (element: React.ReactElement) => act(() => tree.update(element));
 const refs = (match: (props: Record<string, unknown>) => boolean) => mocks.filter(({ props }) => match(props)).map(({ node }) => node);
 const refByClass = (name: string) => refs(props => String(props.className).split(' ').includes(name)).at(-1)!;
 const figure = () => refByClass('voice-doodle');
-const part = (name: string) => figure().querySelector(`[data-part="${name}"]`);
-const numbers = (text = '') => (text.match(/-?[\d.]+/g) ?? []).map(Number);
-/** How far his mouth is open: the drop from its upper to its lower edge. */
-const mouthOpening = () => { const d = numbers(part('mouth').attributes.d); return d[11]! - d[3]!; };
-const eyeOpening = () => { const d = numbers(part('whiteL').attributes.d); return d[7]! - d[3]!; };
+/** What he looked like in the last frame. */
+const him = () => state.painted!;
 const hangupRefs = () => refs(props => props['aria-label'] === 'Hang up voice call');
 const runFrame = () => {
   now += 16;
@@ -123,6 +117,7 @@ beforeEach(() => {
   });
   state.reduced = false;
   state.mouth = null;
+  state.painted = null;
   rig = createDoodleRig();
   state.snapshot = { ...state.snapshot, hud: 'intro', introComplete: false, phase: 'listening', recovery: 'none', error: null, micLive: true, agentLine: '' };
   vi.clearAllMocks();
@@ -146,7 +141,7 @@ describe('VoiceDoodle', () => {
     mount(portrait('listening'));
     runFrames(5);
     expect(frames.size).toBe(0);
-    expect(mouthOpening()).toBe(0);
+    expect(him().mouthOpen).toBe(0);
   });
 
   it('opens his mouth with the voice, closes it after, and then stops the loop', () => {
@@ -155,29 +150,27 @@ describe('VoiceDoodle', () => {
     state.mouth = { open: 1, wide: 0.5, teeth: 0 };
     state.listeners.forEach(listener => listener());
     runFrames(60);
-    expect(mouthOpening()).toBeGreaterThan(8);
+    expect(him().mouthOpen).toBeGreaterThan(0.75);
     update(portrait('listening'));
-    expect(mouthOpening()).toBeGreaterThan(8);
+    expect(him().mouthOpen).toBeGreaterThan(0.75);
 
     state.mouth = null;
     runFrames(300);
-    expect(mouthOpening()).toBe(0);
+    expect(him().mouthOpen).toBe(0);
     expect(frames.size).toBe(0);
   });
 
   it('never jumps between poses, even when the call changes phase mid-movement', () => {
     mount(portrait('connecting'));
     const phases: VoiceAgentPhase[] = ['speaking', 'thinking', 'acting', 'listening', 'error', 'exiting'];
-    const moving = ['phone', 'hand'] as const;
-    let before = moving.map(name => numbers(part(name).style.transform));
+    const places = () => { const { phoneX, phoneY, handX, handY, headX, headY } = him(); return [[phoneX, phoneY], [handX, handY], [headX, headY]] as const; };
+    let before = places();
     for (const phase of phases) {
       update(portrait(phase));
       for (let i = 0; i < 25; i++) {
         runFrame();
-        const after = moving.map(name => numbers(part(name).style.transform));
-        after.forEach((values, k) => {
-          expect(Math.hypot(values[0]! - before[k]![0]!, values[1]! - before[k]![1]!)).toBeLessThan(6);
-        });
+        const after = places();
+        after.forEach(([x, y], k) => { expect(Math.hypot(x - before[k]![0], y - before[k]![1])).toBeLessThan(6); });
         before = after;
       }
     }
@@ -186,16 +179,14 @@ describe('VoiceDoodle', () => {
   it('picks up and puts down what he holds only while his hand is out of the picture', () => {
     mount(portrait('thinking'));
     runFrames(120);
-    const holding = () => part('pencil').attributes.visibility === 'inherit';
-    const height = () => numbers(part('hand').style.transform)[1]!;
-    expect(height()).toBeLessThan(100);
-    expect(holding()).toBe(false);
+    expect(him().handY).toBeLessThan(100);
+    expect(him().held).toBeNull();
     for (const phase of ['acting', 'listening'] as VoiceAgentPhase[]) {
-      const was = holding();
+      const was = him().held;
       update(portrait(phase));
       let lowest = 0;
-      for (let i = 0; i < 200 && holding() === was; i++) { runFrame(); lowest = Math.max(lowest, height()); }
-      if (phase === 'acting') expect(holding()).toBe(true);
+      for (let i = 0; i < 200 && him().held === was; i++) { runFrame(); lowest = Math.max(lowest, him().handY); }
+      expect(him().held).toBe(phase === 'acting' ? 'pencil' : null);
       expect(lowest).toBeGreaterThan(110);
       runFrames(120);
     }
@@ -204,10 +195,10 @@ describe('VoiceDoodle', () => {
   it('carries on from the same pose when the dock takes over', () => {
     mount(portrait('thinking'));
     runFrames(20);
-    const mid = part('hand').style.transform;
+    const { handX, handY } = him();
     act(() => tree.unmount());
     mount(portrait('thinking'));
-    expect(part('hand').style.transform).toBe(mid);
+    expect(him()).toMatchObject({ handX, handY });
   });
 
   it('takes each pose at once and holds it under reduced motion, including when it is enabled mid-speech', () => {
@@ -217,9 +208,9 @@ describe('VoiceDoodle', () => {
     update(portrait('speaking', true));
     expect(frames.size).toBe(0);
     expect(state.listeners.size).toBe(0);
-    expect(mouthOpening()).toBe(0);
+    expect(him().mouthOpen).toBe(0);
     update(portrait('thinking', true));
-    expect(numbers(part('hand').style.transform)[1]).toBeLessThan(100);
+    expect(him().handY).toBeLessThan(100);
     expect(frames.size).toBe(0);
   });
 });
@@ -235,7 +226,7 @@ describe('VoiceDoodle between lines', () => {
       runFrame();
       if (!frames.size) now += 16;
       vi.advanceTimersByTime(16);
-      if (eyeOpening() < 1) seen.add('blink');
+      if (him().lids < 0.1) seen.add('blink');
       if (figure().dataset.bit) seen.add(figure().dataset.bit!);
     }
     return seen;
@@ -265,7 +256,7 @@ describe('VoiceDoodle between lines', () => {
     keys.get('pointermove')?.({ clientX: -900, clientY: 130 } as unknown as KeyboardEvent);
     for (let i = 0; i < 9000 && figure().dataset.bit !== 'page'; i++) { runFrame(); vi.advanceTimersByTime(16); }
     for (let i = 0; i < 40; i++) { runFrame(); vi.advanceTimersByTime(16); }
-    expect(numbers(part('irisL').style.transform)[0]).toBeLessThan(-2);
+    expect(him().eyeX).toBeLessThan(-0.8);
   });
 
   it('drops what he was doing when the phase changes', () => {

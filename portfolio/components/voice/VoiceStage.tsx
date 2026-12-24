@@ -189,8 +189,7 @@ export default function VoiceStage() {
 
       {modal ? null : (
         <div aria-hidden className="voice-edge-halo absolute inset-0" data-phase={snapshot.phase}>
-          <span><span className="calm" /><span className="act" /></span>
-          <span><span className="calm" /><span className="act" /></span>
+          <span /><span /><span /><span />
         </div>
       )}
 

@@ -76,7 +76,7 @@ function SocialSidebar({ onFeedbackClick }: { onFeedbackClick: () => void }) {
             </svg>
 
             <RailSlot label="Talk to AI Dhruv">
-                <GlobalVoiceFab className={cn(RAIL_ICON_CLASS, "text-indigo-500 hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200")} />
+                <GlobalVoiceFab className={RAIL_ICON_CLASS} />
             </RailSlot>
             <RailSlot label="Theme"><ThemeToggle /></RailSlot>
             <RailSlot><SoundToggleButton /></RailSlot>

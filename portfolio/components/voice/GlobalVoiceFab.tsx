@@ -1,12 +1,12 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { AudioLines } from 'lucide-react';
+import DhruvFace from '@/components/voice/DhruvFace';
 import { requestVoiceMode } from '@/lib/voiceModeStore';
 import { topicFromPath } from '@/lib/voiceInvocation';
 
 /** "Talk to AI Dhruv" launcher shared by the desktop rail and the mobile dock; each passes its own look. */
-export default function GlobalVoiceFab({ className, iconSize = 22 }: { className?: string; iconSize?: number }) {
+export default function GlobalVoiceFab({ className }: { className?: string }) {
   const pathname = usePathname();
   return (
     <button
@@ -17,7 +17,7 @@ export default function GlobalVoiceFab({ className, iconSize = 22 }: { className
       aria-label="Talk to AI Dhruv"
       className={className}
     >
-      <AudioLines size={iconSize} strokeWidth={2.2} aria-hidden="true" />
+      <DhruvFace className="size-9" />
     </button>
   );
 }

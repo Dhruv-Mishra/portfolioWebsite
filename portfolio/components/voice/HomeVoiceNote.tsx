@@ -1,7 +1,7 @@
 "use client";
 
-import { AudioLines } from 'lucide-react';
 import { NoteFace } from '@/components/home/NoteFace';
+import DhruvFace from '@/components/voice/DhruvFace';
 import { requestVoiceMode } from '@/lib/voiceModeStore';
 import type { VoiceInvocationContext } from '@/lib/voiceInvocation';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ export default function HomeVoiceNote({
       className={cn('group relative inline-block text-left focus-ring', className)}
       onClick={() => requestVoiceMode(context)}
     >
-      <NoteFace icon={AudioLines} label={label} tone="blue" className="-rotate-1" />
+      <NoteFace icon={DhruvFace} iconClassName="-my-1.5 -ml-1 size-9" label={label} tone="blue" className="-rotate-1" />
       <span className="sr-only">, {srHint}</span>
     </button>
   );

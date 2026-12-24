@@ -31,7 +31,7 @@ export default function Home() {
 
         <div className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
           <p className="mb-2 font-hand text-[length:var(--t-h3)] leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h3-md)]">Good question! Welcome to my sketchbook.</p>
-          <p>The short answer: I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure services they run on. For the long answer, keep flipping.</p>
+          <p>I&apos;m a software engineer at Microsoft who loves building things. For the long answer, keep flipping.</p>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">

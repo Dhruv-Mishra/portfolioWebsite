@@ -66,7 +66,6 @@ export interface AdminPrefs extends LookPrefs {
   stickerToastsEnabled: boolean;
   /** Whether supported touch/pen interactions may emit haptics. */
   hapticsEnabled: boolean;
-  pageFlipEnabled: boolean;
   /** `system` follows the OS; `reduced` always reduces; `full` overrides the OS. Default: full. */
   motionPreference: MotionPreference;
   /** Paragraph face: handwritten Patrick Hand or the clean Atkinson Hyperlegible. Default: hand. */
@@ -86,7 +85,6 @@ function defaultPrefs(): AdminPrefs {
     stickersEnabled: true,
     stickerToastsEnabled: false,
     hapticsEnabled: true,
-    pageFlipEnabled: false,
     // Deliberate owner default over OS motion; Settings offers system and reduced overrides.
     motionPreference: 'full',
     readingFont: 'hand',
@@ -123,7 +121,6 @@ function parseStoredPrefs(raw: string | null): AdminPrefs {
       stickersEnabled: booleanField(parsed, 'stickersEnabled', true),
       stickerToastsEnabled: booleanField(parsed, 'stickerToastsEnabled', false),
       hapticsEnabled: booleanField(parsed, 'hapticsEnabled', true),
-      pageFlipEnabled: booleanField(parsed, 'pageFlipEnabled', false),
       motionPreference:
         parsed.motionPreference === 'system'
           || parsed.motionPreference === 'reduced'

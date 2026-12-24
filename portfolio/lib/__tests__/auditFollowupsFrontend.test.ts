@@ -2,7 +2,6 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StickyNoteChat, { type StickyNoteChatProps } from '@/components/StickyNoteChat';
-import SketchbookCursor from '@/components/SketchbookCursor';
 import { __resetTtsVoiceRevisionCacheForTests, useTtsPlayback } from '@/hooks/useTtsPlayback';
 import { useCyclingPlaceholder, useTerminalPlaceholder } from '@/hooks/useTerminalPlaceholder';
 import type { ChatMessage } from '@/hooks/useStickyChat';
@@ -401,47 +400,3 @@ describe('shared cycling placeholder', () => {
   });
 });
 
-// Minimal DOM nodes preserve the Element/HTMLElement distinction without adding a DOM dependency.
-class ElementMock {
-  style = { transform: '', opacity: '' };
-  constructor(readonly tagName: string, readonly parent: ElementMock | null = null) {}
-  closest(selector: string): ElementMock | null {
-    if (this.tagName.toLowerCase() === selector) return this;
-    return this.parent?.closest(selector) ?? null;
-  }
-}
-class HTMLElementMock extends ElementMock {}
-
-it.each(['A', 'BUTTON'])('detects SVG hover inside %s and resets on a noninteractive SVG', async (tagName) => {
-  vi.stubGlobal('Element', ElementMock);
-  vi.stubGlobal('HTMLElement', HTMLElementMock);
-  let frame: FrameRequestCallback | null = null;
-  vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => { frame = callback; return 1; }));
-  vi.stubGlobal('cancelAnimationFrame', vi.fn());
-  const cursor = new HTMLElementMock('DIV');
-  const ctx = { clearRect: vi.fn(), setTransform: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), quadraticCurveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() };
-  const canvas = { style: {}, width: 0, height: 0, getContext: () => ctx };
-  await render(React.createElement(SketchbookCursor), ({ type, props }) => type === 'canvas' ? canvas : (props as { style?: { transform?: string } }).style?.transform ? cursor : null);
-  expect(document.documentElement.dataset.customCursor).toBeUndefined();
-  const settleFrames = () => {
-    for (let i = 0; i < 20 && frame; i++) {
-      const next = frame;
-      frame = null;
-      next(performance.now());
-    }
-  };
-  const move = (target: ElementMock) => {
-    const event = new Event('pointermove');
-    Object.defineProperties(event, { target: { value: target }, clientX: { value: 20 }, clientY: { value: 30 } });
-    window.dispatchEvent(event);
-    settleFrames();
-  };
-  const icon = new ElementMock('svg', new HTMLElementMock(tagName));
-  expect(icon).not.toBeInstanceOf(HTMLElementMock);
-  move(new ElementMock('path', icon));
-  expect(document.documentElement.dataset.customCursor).toBe('ready');
-  expect(cursor.style.opacity).toBe('1');
-  expect(cursor.style.transform).toContain('scale(1.22)');
-  move(new ElementMock('svg'));
-  expect(cursor.style.transform).toContain('scale(1)');
-});

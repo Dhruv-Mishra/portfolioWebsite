@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { useDesktopOnly, useIsDesktopViewport } from "@/hooks/useMediaQuery";
+import { useIsDesktopViewport } from "@/hooks/useMediaQuery";
 import { useSitePrefs } from "@/hooks/useSitePrefs";
 import { useMatrixActive, useMatrixEscaped, useSuperuserUnlocked } from "@/hooks/useStickers";
 
-const SketchbookCursor = dynamic(() => import("@/components/SketchbookCursor"), { ssr: false });
 const StickerToastListener = dynamic(() => import("@/components/StickerToastListener"), { ssr: false });
 const StickerGlanceBadge = dynamic(() => import("@/components/StickerGlanceBadge"), { ssr: false });
 const SuperuserToastController = dynamic(() => import("@/components/superuser/SuperuserToastController"), { ssr: false });
@@ -17,7 +16,6 @@ const AssetPrefetchController = dynamic(() => import("@/components/AssetPrefetch
 export default function DeferredEnhancements() {
     const [ready, setReady] = useState(false);
     const desktop = useIsDesktopViewport();
-    const finePointer = useDesktopOnly();
     const { stickerToastsEnabled } = useSitePrefs();
     const hasSuperuser = useSuperuserUnlocked();
     const hasEscaped = useMatrixEscaped();
@@ -37,7 +35,6 @@ export default function DeferredEnhancements() {
 
     return (
         <>
-            {desktop && finePointer ? <SketchbookCursor /> : null}
             {stickerToastsEnabled ? <StickerToastListener /> : null}
             {hasEscaped || matrixActive ? <EscapeToastListener /> : null}
             {desktop ? <StickerGlanceBadge /> : null}

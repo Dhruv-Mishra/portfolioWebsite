@@ -34,29 +34,6 @@ beforeEach(() => {
 });
 
 describe('site preference migration and facade', () => {
-  it.each([null, '{', '{}', '{"pageFlipEnabled":"true"}'])(
-    'keeps page flips off without an explicit valid opt-in: %s',
-    async (raw) => {
-      if (raw !== null) storage.setItem(STORAGE_KEY, raw);
-      const site = await import('@/hooks/useSitePrefs');
-
-      expect(site.getSitePrefsSnapshot().pageFlipEnabled).toBe(false);
-    },
-  );
-
-  it('persists page flip opt-in and opt-out across reloads', async () => {
-    let site = await import('@/hooks/useSitePrefs');
-    expect(site.setSitePref('pageFlipEnabled', true)).toBe(true);
-    vi.resetModules();
-    site = await import('@/hooks/useSitePrefs');
-    expect(site.getSitePrefsSnapshot().pageFlipEnabled).toBe(true);
-
-    expect(site.setSitePref('pageFlipEnabled', false)).toBe(true);
-    vi.resetModules();
-    site = await import('@/hooks/useSitePrefs');
-    expect(site.getSitePrefsSnapshot().pageFlipEnabled).toBe(false);
-  });
-
   it.each([
     ['absent storage', null],
     ['malformed storage', '{'],
@@ -239,7 +216,7 @@ describe('site preference migration and facade', () => {
     expect(dataset).not.toHaveProperty('reducedMotion');
   });
 
-  it('validates, cycles, and applies physical paper stock preferences cleanly', async () => {
+  it('validates and applies physical paper stock preferences cleanly', async () => {
     const dataset: Record<string, string> = {};
     Object.defineProperty(globalThis, 'document', {
       configurable: true,
@@ -256,9 +233,7 @@ describe('site preference migration and facade', () => {
     internal.applyPrefsToDocument(internal.getAdminPrefsSnapshot());
     expect(dataset.paperStock).toBe('blueprint');
 
-    expect(site.cyclePaperStock()).toBe('kraft');
-    expect(site.cyclePaperStock()).toBe('sage');
-    expect(site.cyclePaperStock()).toBe('cream');
+    expect(site.setSitePref('paperStock', 'cream')).toBe(true);
     internal.applyPrefsToDocument(internal.getAdminPrefsSnapshot());
     expect(dataset).not.toHaveProperty('paperStock');
 
@@ -290,8 +265,8 @@ describe('site preference migration and facade', () => {
 });
 
 describe('look preferences', () => {
-  const stored = { surface: 'paper', chalkboard: 'neon', noteMaterial: 'cardboard', aging: 42 };
-  const resolved = { surface: 'paper', chalkboard: 'green', noteMaterial: 'cardboard', cardMaterial: 'cardboard', aging: 'light', aboutLayout: 'board', timeline: 'mesh', decorations: 'lots' };
+  const stored = { surface: 'paper', chalkboard: 'neon', decorations: 42 };
+  const resolved = { surface: 'paper', chalkboard: 'green', decorations: 'lots' };
 
   it('falls back to the first option for missing or invalid stored values', async () => {
     storage.setItem(STORAGE_KEY, JSON.stringify(stored));
@@ -314,7 +289,7 @@ describe('look preferences', () => {
     internal.applyPrefsToDocument(internal.getAdminPrefsSnapshot());
 
     expect(JSON.parse(storage.getItem(STORAGE_KEY) as string)).toMatchObject({ chalkboard: 'green', decorations: 'lots' });
-    expect(dataset).toMatchObject({ surface: 'canvas', chalkboard: 'green', decor: 'lots', notes: 'paper', about: 'board', timeline: 'mesh' });
+    expect(dataset).toMatchObject({ surface: 'canvas', chalkboard: 'green', decor: 'lots' });
   });
 
   it('resolves the same attributes in the pre-paint boot snippet as in the store', async () => {
@@ -322,7 +297,7 @@ describe('look preferences', () => {
     const e = { dataset: {} as Record<string, string> };
     new Function('e', 'o', LOOK_BOOT_SNIPPET)(e, stored);
 
-    expect(e.dataset).toMatchObject({ surface: 'paper', chalkboard: 'green', notes: 'cardboard', cards: 'cardboard', aging: 'light', about: 'board', timeline: 'mesh', decor: 'lots' });
+    expect(e.dataset).toMatchObject({ surface: 'paper', chalkboard: 'green', decor: 'lots' });
   });
 
   it.each([
@@ -363,14 +338,14 @@ describe('look preferences', () => {
 
   it('resets customization in one write and leaves the other settings alone', async () => {
     storage.setItem(STORAGE_KEY, JSON.stringify({
-      ...stored, paperStock: 'kraft', tapeEffects: false, pageFlipEnabled: true, stickerToastsEnabled: true, readingFont: 'clean',
+      ...stored, paperStock: 'kraft', tapeEffects: false, stickerToastsEnabled: true, readingFont: 'clean',
     }));
     const site = await import('@/hooks/useSitePrefs');
 
     expect(site.resetCustomization()).toBe(true);
 
     expect(site.getSitePrefsSnapshot()).toMatchObject({
-      surface: 'canvas', noteMaterial: 'paper', paperStock: 'cream', tapeEffects: true, pageFlipEnabled: false,
+      surface: 'canvas', paperStock: 'cream', tapeEffects: true,
       stickerToastsEnabled: true, readingFont: 'clean',
     });
     expect(JSON.parse(storage.getItem(STORAGE_KEY) as string)).toMatchObject({ surface: 'canvas', paperStock: 'cream', readingFont: 'clean' });

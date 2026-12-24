@@ -89,31 +89,14 @@ const READING_FONT_OPTIONS = [
   { value: 'clean', label: 'Clean', className: 'font-clean' },
 ] as const;
 
-type LookChoice = { [K in LookKey]: { key: K; title: string; detail?: string; labels: Record<LookPrefs[K], string> } }[LookKey];
+type LookChoice = { [K in LookKey]: { key: K; title: string; labels: Record<LookPrefs[K], string> } }[LookKey];
 
 /** Labels for the look choices, in display order; values come from LOOK_OPTIONS (first is the default). */
-const MATERIAL_CHOICES: readonly LookChoice[] = [
+const LOOK_CHOICES: readonly LookChoice[] = [
   { key: 'surface', title: 'Page in light mode', labels: { canvas: 'Canvas', paper: 'Drawing paper', graph: 'Graph' } },
   { key: 'chalkboard', title: 'Page in dark mode', labels: { green: 'Greenboard', black: 'Blackboard', slate: 'Slate' } },
-  { key: 'noteMaterial', title: 'Notes', labels: { paper: 'Paper', cardboard: 'Cardboard', sticky: 'Sticky' } },
-  { key: 'cardMaterial', title: 'Project cards', labels: { cardboard: 'Cardboard', notes: 'Same as notes' } },
-  { key: 'tornEdges', title: 'Note edges', detail: 'Paper and cardboard only.', labels: { on: 'Torn', off: 'Clean' } },
-  { key: 'aboutLayout', title: 'About page', labels: { board: 'Pin board', sheet: 'On the page' } },
-  { key: 'pinboard', title: 'Pin board', labels: { cork: 'Cork', burlap: 'Burlap' } },
-  { key: 'timeline', title: 'Experience photos', labels: { mesh: 'Wire mesh', wire: 'On a line' } },
-];
-
-const WEAR_CHOICES: readonly LookChoice[] = [
   { key: 'decorations', title: 'Doodles and props', labels: { lots: 'Lots', some: 'Some', none: 'None' } },
-  { key: 'aging', title: 'Wear and tear', labels: { light: 'Lived-in', worn: 'Well-worn', none: 'Brand new' } },
 ];
-
-const FLIGHT_CHOICE: LookChoice = {
-  key: 'noteFlight',
-  title: 'Opening a note',
-  detail: 'Pins pull out, tape peels and pegs open first.',
-  labels: { pin: 'Unfasten', zoom: 'Zoom', fade: 'Fade' },
-};
 
 /** Old links to the look settings open the customization drawer. */
 const CUSTOMIZATION_HASHES = new Set(['#customization', '#look', '#appearance']);
@@ -212,7 +195,6 @@ function LookChoiceRow({ choice, value, onChange }: { choice: LookChoice; value:
     <div className="space-y-1.5 pb-1">
       <p id={titleId} className="font-hand text-base text-[var(--c-heading)] md:text-lg">
         {choice.title}
-        {choice.detail ? <span className="ml-2 text-sm text-[var(--c-ink)]/55">{choice.detail}</span> : null}
       </p>
       <SegmentedChoice
         name={`look-${choice.key}`}
@@ -602,25 +584,13 @@ export default function SettingsPanel() {
             />
           </CustomizationPart>
 
-          <CustomizationPart title="Surfaces and materials">
-            {MATERIAL_CHOICES.map((choice) => (
-              <LookChoiceRow key={choice.key} choice={choice} value={prefs[choice.key]} onChange={setLookPref(choice.key)} />
-            ))}
-          </CustomizationPart>
-
-          <CustomizationPart title="Doodles and wear">
-            {WEAR_CHOICES.map((choice) => (
+          <CustomizationPart title="Page and doodles">
+            {LOOK_CHOICES.map((choice) => (
               <LookChoiceRow key={choice.key} choice={choice} value={prefs[choice.key]} onChange={setLookPref(choice.key)} />
             ))}
           </CustomizationPart>
 
           <CustomizationPart title="Motion">
-            <LookChoiceRow choice={FLIGHT_CHOICE} value={prefs.noteFlight} onChange={setLookPref('noteFlight')} />
-            <SettingToggle
-              label="Page flip animation"
-              checked={prefs.pageFlipEnabled}
-              onChange={(checked) => setBooleanPref('pageFlipEnabled', checked)}
-            />
             <SegmentedChoice
               name="motion"
               value={prefs.motionPreference}

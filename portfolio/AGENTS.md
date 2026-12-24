@@ -20,9 +20,9 @@ Scope: the Next.js application under this directory.
 | **Routes** | `lib/navigationPaths.ts`, `lib/actions.ts`, `lib/voiceInvocation.ts`, `lib/voiceClientSnapshot.ts`, `app/sitemap.ts` | Nav tabs, chat/voice navigation allowlists, page snapshots, sitemap, and `content/facts/site/pages.md` |
 | **Site Tools** | `lib/siteTools.ts`, `lib/siteToolDeclarations.ts`, `lib/siteToolExecutor.ts` | Shared Voice + Chat action schemas, validation (`lib/siteToolValidation.ts`), and browser execution |
 | **Terminal Commands** | `lib/terminalCommandNames.ts`, `lib/terminalCommands.tsx`, `lib/siteTools.ts`, `lib/chatContext.server.ts` | Terminal parser, voice `run_terminal_command` allowlist, chat grounding, and `content/facts/site/terminal.md` |
-| **Animations** | `components/ui/Presence.tsx`, CSS `linear()` springs in `app/globals.css`, WAAPI `lib/flight.ts` | No `framer-motion` or `components/motion/`; respect reduced motion |
+| **Animations** | `app/motion.css`, `components/ui/Presence.tsx`, WAAPI `lib/flight.ts` + `lib/fasteners.ts`, page turns `lib/pageTurn.ts` | Reuse the `enter`/`leave` pair before adding keyframes; transforms and opacity only; no `framer-motion`; respect reduced motion. Style rules: `../docs/look-and-feel.md` |
 | **Guestbook & Sketches** | `lib/guestbookSketch.ts`, `lib/guestbook.ts`, `lib/notes.server.ts` | `/guestbook` form & wall, `/api/guestbook`, quantized vector polyline mini-sketches |
-| **Textures & Preloads** | `lib/lookBoot.ts`, `app/look.css`, `scripts/build-textures.py` | Pre-paint surface/chalkboard AVIF+WebP preloads, `lib/lookPrefs.ts` defaults, `public/resources/textures/` |
+| **Textures, Title & Preloads** | `lib/lookBoot.ts`, `app/look.css`, `scripts/build-textures.py`, `scripts/build-hero-letters.py` | Pre-paint surface/chalkboard AVIF+WebP preloads, `lib/lookPrefs.ts` defaults, `public/resources/textures/` |
 
 ## Commands
 

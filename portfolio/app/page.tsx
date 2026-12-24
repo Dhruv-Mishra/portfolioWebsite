@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "@/components/RouteLink";
 import { BookOpen, FileText, Linkedin, Mail, type LucideIcon } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
+import HeroTitle from "@/components/home/HeroTitle";
 import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
 import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
 import HomeChatIsland from "@/components/HomeChatIsland";
@@ -26,17 +27,7 @@ export default function Home() {
   return (
     <div className="home-grid mx-auto grid w-full max-w-[70rem] grid-cols-1 gap-y-16 px-2 pb-4 pt-4 sm:px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-16 lg:gap-y-16 lg:px-0 lg:pt-8">
       <section aria-label="Introduction" className="order-1 flex flex-col items-center gap-7 text-center lg:order-none lg:col-start-1 lg:row-start-1 lg:items-start lg:gap-6 lg:self-center lg:text-left">
-        <div className="relative isolate">
-          <h1
-            data-disco-motion="wiggle"
-            className="animate-hero-title font-hand ink-heavy text-[length:var(--t-hero)] leading-[var(--lh-display)] tracking-tight text-indigo-950 md:text-[length:var(--t-hero-md)] lg:text-[length:var(--t-hero-lg)] dark:text-indigo-100"
-          >
-            Hello World!
-          </h1>
-          <svg aria-hidden="true" viewBox="0 0 300 24" preserveAspectRatio="none" className="hero-swash absolute -bottom-1 left-[14%] -z-10 h-[0.3em] w-[72%] -rotate-3 text-[length:var(--t-hero)] md:text-[length:var(--t-hero-md)] lg:left-1 lg:text-[length:var(--t-hero-lg)]">
-            <path d="M6 16 C 70 8, 150 6, 294 11" pathLength={1} fill="none" strokeWidth="12" strokeLinecap="round" />
-          </svg>
-        </div>
+        <HeroTitle />
 
         <p className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
           I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
@@ -66,7 +57,6 @@ export default function Home() {
         <div
           data-disco-home-terminal
           data-hover-tilt
-          data-tilt-3d="paper"
           data-disco-motion="breath"
           style={WIDGET_TILT_STYLE}
           className="relative z-20 transition-transform duration-300 md:rotate-1 md:hover:rotate-0"

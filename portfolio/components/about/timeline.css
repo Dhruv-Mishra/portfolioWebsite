@@ -45,6 +45,7 @@
 }
 
 .pol-frame {
+  --accent: var(--pol-a);
   position: relative;
   display: grid;
   grid-template-columns: 42% minmax(0, 1fr);
@@ -71,7 +72,7 @@
   aspect-ratio: 1;
   color: #f8f5ec;
   background-color: var(--pol-b);
-  box-shadow: inset 0 0 0 2px var(--cel-line);
+  box-shadow: inset 0 0 0 var(--cel-w) var(--cel-line);
 }
 .pol-picture > * { grid-area: print; }
 .pol-picture { background-image: var(--print, none), linear-gradient(152deg, var(--pol-a) 58%, var(--pol-b) 0); }
@@ -102,7 +103,7 @@
   background: #f9f4e6;
   color: #3b3328;
   rotate: -2deg;
-  box-shadow: 0 0 0 2px var(--cel-line), 3px 4px 0 1px rgb(0 0 0 / .34);
+  box-shadow: 0 0 0 var(--cel-w) var(--cel-line), 3px 4px 0 1px rgb(0 0 0 / .34);
 }
 .pol:nth-child(even) .pol-logo { rotate: 1.5deg; }
 .pol-logo > * { width: 62%; height: 62%; object-fit: contain; }
@@ -115,26 +116,6 @@
 }
 .pol-open { color: inherit; text-align: inherit; outline: none; }
 .pol-open::after { content: ""; position: absolute; z-index: 2; inset: 0; }
-
-/* Inked rubber stamp pressed onto the bottom-right corner of the print, where the print is big enough to spare it. */
-.pol-stamp {
-  position: relative;
-  display: none;
-  z-index: 1;
-  align-self: end;
-  justify-self: end;
-  margin: 0 6% 5.5% 0;
-  padding: .125rem .375rem;
-  border: 1px solid rgb(246 241 228 / .45);
-  border-radius: 2px;
-  background: rgb(0 0 0 / .14);
-  color: rgb(246 241 228 / .82);
-  font-size: .625rem;
-  line-height: 1.1;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  rotate: -3deg;
-}
 
 /* An instant print starts a milky grey and develops. */
 .pol-develop {
@@ -151,7 +132,7 @@
   line-height: 1.1;
   rotate: -1.5deg;
 }
-.pol-impact { margin-top: .375rem; font-size: var(--t-hand-sm); line-height: var(--lh-snug); }
+.pol-impact { margin-top: .375rem; font-size: var(--t-hand-sm); line-height: 1.35; text-wrap: pretty; }
 
 @media (hover: hover) and (pointer: fine) {
   .pol:hover .pol-photo:not([data-away]) { rotate: calc(var(--tilt) * .3); translate: 0 -2px; }
@@ -161,10 +142,9 @@
   .pol-line { --cols: 3; --gap-x: 2.5rem; row-gap: 3.5rem; }
   .pol-photo { width: min(90%, 15rem); }
   .pol-frame { display: block; padding: 6% 6% 0; }
-  .pol-scene { padding: 11% 9% 16%; }
+  .pol-scene { padding: 11% 9%; }
   .pol-caption { padding: .5rem .25rem .875rem; text-align: center; }
   .pol-title { font-size: var(--t-lead); }
-  .pol-stamp { display: block; font-size: .6875rem; }
 }
 
 @media (min-width: 768px) {
@@ -233,45 +213,78 @@ html:not([data-reduced-motion]) .pol-line[data-hang="go"] .pol-develop { animati
 html[data-reduced-motion] .pol-line[data-hang] :is(.pol-photo, .pol-peg) { opacity: 1; }
 html[data-reduced-motion] .pol-line[data-hang] .pol-develop { opacity: 0; }
 
-/* The open photo: a big print with the whole story written underneath. */
-.pol-sheet {
+/* The back of the photo, written like a postcard. It is never taller than the screen; the writing scrolls inside it. */
+.pol-back {
   --material-tint: var(--c-polaroid);
+  --accent: var(--pol-a);
   --c-ink: var(--c-polaroid-ink);
   --c-heading: var(--note-heading);
   --c-ink-muted: color-mix(in srgb, var(--c-polaroid-ink) 74%, var(--c-polaroid));
   --c-ink-faint: color-mix(in srgb, var(--c-polaroid-ink) 42%, var(--c-polaroid));
-  width: min(40rem, 100%);
-  padding: .875rem .875rem 1.5rem;
+  width: min(42rem, 100%);
   background-color: var(--c-polaroid);
-  color: var(--c-polaroid-ink);
+  color: var(--c-ink);
+  box-shadow: var(--shadow-note);
 }
-.pol-sheet .pol-picture { aspect-ratio: 16 / 7; min-height: 11.5rem; }
-.pol-sheet .pol-scene { gap: .625rem; padding: 1.25rem 1.5rem 2.25rem; }
-.pol-sheet .pol-logo { width: 3.5rem; height: 3.5rem; }
-.pol-sheet .pol-title { font-size: var(--t-h3); }
-.pol-sheet .pol-stamp { display: block; margin: 0 .875rem .75rem 0; }
-.pol-sheet-body { padding: 1rem .5rem 0; font-size: var(--t-body); line-height: var(--lh-lead); }
-.pol-sheet-when { color: var(--marker, #22306a); font-size: var(--t-lead); rotate: -1deg; }
-.pol-sheet-where { margin-top: .25rem; opacity: .75; }
-.pol-sheet-highlights { display: grid; gap: .625rem; margin-top: 1rem; list-style: none; }
-.pol-sheet-highlights li { position: relative; padding-left: 1rem; }
-.pol-sheet-highlights li::before {
+.pol-back-scroll {
+  max-height: calc(100dvh - 3.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1.25rem 2rem;
+}
+/* The writing fades out where there is more of it below. */
+.pol-back::after {
   content: "";
   position: absolute;
-  top: calc(.5lh - 3px);
-  left: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pol-a);
+  inset: auto 1rem 0 0;
+  height: 2rem;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--c-polaroid) 85%);
 }
-.pol-sheet-tools { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1.125rem; font-size: var(--t-chip); list-style: none; }
-.pol-sheet-tools li { padding: .125rem .375rem; border: 1px solid rgb(0 0 0 / .2); border-radius: 3px; }
+.pol-back .flyout-close { top: -.875rem; right: -.625rem; }
+
+.pol-back-head { display: flex; justify-content: space-between; gap: 1rem; }
+.pol-back-title { color: var(--c-heading); font-size: var(--t-h2); line-height: 1.1; text-wrap: balance; }
+.pol-back-when { margin-top: .375rem; color: #22306a; font-size: var(--t-lead); }
+.pol-back-where { color: var(--c-ink-muted); font-size: var(--t-hand-sm); line-height: var(--lh-snug); }
+
+/* The dotted border is the colour of the card, which bites the perforations out of the stamp. */
+.pol-postage { position: relative; flex: none; width: 4.75rem; margin: .75rem .25rem 0 0; }
+.pol-postage-stamp {
+  display: grid;
+  width: 4.25rem;
+  height: 5rem;
+  margin-left: auto;
+  place-items: center;
+  border: 6px dotted var(--c-polaroid);
+  background: linear-gradient(#f9f4e6, #f9f4e6) center / calc(100% - 8px) calc(100% - 8px) no-repeat var(--pol-a);
+  color: #3b3328;
+  rotate: 2deg;
+}
+.pol-postage-stamp > * { width: 2rem; height: 2rem; object-fit: contain; }
+.pol-postmark {
+  position: absolute;
+  top: 2.5rem;
+  right: 1.5rem;
+  width: 6.5rem;
+  color: color-mix(in srgb, var(--pol-b) 72%, transparent);
+  rotate: -11deg;
+}
+/* Hit with the postmark once it has landed. */
+@keyframes pol-postmark { from { opacity: 0; transform: scale(1.7); } 60% { opacity: 1; transform: scale(.93); } }
+.pol-back[data-flying] .pol-postmark { opacity: 0; }
+html:not([data-reduced-motion]) .pol-back[data-flown]:not([data-flying]) .pol-postmark { animation: pol-postmark 260ms var(--ease-paper-in); }
+
+.pol-story { margin-top: 1.375rem; font-size: var(--t-body); line-height: var(--lh-lead); text-wrap: pretty; }
+.pol-story-title { color: var(--pol-a); font-size: var(--t-h3); line-height: var(--lh-snug); }
+.pol-story > p { margin-top: .125rem; }
+.pol-back-tools { margin: 1.5rem 0 1rem; color: var(--c-ink-muted); font-size: var(--t-hand-sm); line-height: var(--lh-lead); }
 
 @media (min-width: 768px) {
-  .pol-sheet { padding: 1.125rem 1.125rem 2rem; }
-  .pol-sheet .pol-scene { gap: .75rem; padding: 1.5rem 2rem 2.5rem; }
-  .pol-sheet .pol-logo { width: 4.5rem; height: 4.5rem; }
-  .pol-sheet .pol-title { font-size: var(--t-h2); }
-  .pol-sheet-body { padding: 1.25rem 1.25rem 0; font-size: var(--t-body-md); }
+  .pol-back-scroll { padding: 2.25rem 2.5rem 2.25rem; }
+  .pol-back-title { font-size: var(--t-h2-md); }
+  .pol-story { font-size: var(--t-body-md); }
+  .pol-postage-stamp { width: 5rem; height: 6rem; }
+  .pol-postage-stamp > * { width: 2.5rem; height: 2.5rem; }
+  .pol-postage { width: 5.5rem; margin: 0; }
 }

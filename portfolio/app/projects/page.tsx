@@ -36,6 +36,8 @@ const ICONS: Record<ProjectSlug, LucideIcon> = {
 const EAGER_IMAGES = 1;
 /** Top-row cards keep inline blur placeholders (~2KB total) so client navigations never flash blank frames. */
 const TOP_ROW_BLUR_IMAGES = 3;
+/** The rest of the stack is one tap away in the open note. */
+const CARD_STACK = 4;
 /** The card that wears a coffee ring once wear is on. */
 const STAINED = 4;
 // Inherited by every note's tape so the long polygon ships once instead of per note.
@@ -104,10 +106,9 @@ export default function Projects() {
                     </h2>
                     <span className="project-card-label font-hand"><Icon aria-hidden="true" />{project.label}</span>
                   </div>
-                  <p className="project-card-lang font-hand">{project.lang}</p>
-                  <p id={`${id}-desc`} className="project-card-desc font-body"><MarkedText text={project.details} /></p>
+                  <p id={`${id}-desc`} className="project-card-desc font-body"><MarkedText text={project.hook} /></p>
                   <ul className="project-card-stack font-code" aria-label="Tech stack">
-                    {project.stack.map((tech) => <li key={tech}>{tech}</li>)}
+                    {project.stack.slice(0, CARD_STACK).map((tech) => <li key={tech}>{tech}</li>)}
                   </ul>
                   <div className="project-card-actions font-hand">
                     <a href={project.link} target="_blank" rel="noopener noreferrer" className="project-card-action focus-ring">

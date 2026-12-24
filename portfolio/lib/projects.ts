@@ -1,3 +1,4 @@
+import { stripMarks } from '@/lib/markedText';
 import type { ProjectSlug } from '@/lib/projectCatalog';
 
 export type ProjectAccent = 'emerald' | 'amber' | 'violet' | 'sky' | 'blue' | 'indigo' | 'rose' | 'orange' | 'green';
@@ -5,9 +6,11 @@ export type ProjectAccent = 'emerald' | 'amber' | 'violet' | 'sky' | 'blue' | 'i
 export interface ProjectRecord {
   slug: ProjectSlug;
   name: string;
-  /** Two-line pitch for project tiles and the home carousel; `details` is the expanded story. */
+  /** Why anyone would open it, in a line or two; tiles show all of it. Same marks as `details`. */
+  hook: string;
+  /** `hook` as plain text, for the home carousel, metadata and the chat index. */
   summary: string;
-  /** The story, with `**strong**`, `==highlight==` and `~~wavy~~` marks (lib/markedText.ts). Cards clamp it to three lines. */
+  /** The story, with `**strong**`, `==highlight==` and `~~wavy~~` marks (lib/markedText.ts). Shown once the project is open. */
   details: string;
   /** Short kind badge on the card, e.g. "Voice Agent". */
   label: string;
@@ -49,12 +52,12 @@ export const FEATURED_PROJECT_SLUGS = [
   'jarvis-voice-agent', 'personal-portfolio', 'invoke', 'cropio', 'port-solace', 'fluent-ui-android',
 ] as const satisfies readonly ProjectSlug[];
 
-export const PROJECTS: ProjectRecord[] = [
+const RECORDS: Omit<ProjectRecord, 'summary'>[] = [
   {
     slug: 'jarvis-voice-agent',
     name: 'Jarvis',
-    summary: 'Phone an AI dispatcher that haggles freight rates.',
-    details: 'A **voice agent** for a demo logistics app. While you talk, it looks up loads, assigns carriers, ==negotiates freight rates== and submits quotes through **MCP tools**, with ~~RAG over load and carrier data~~. The call streams over one WebSocket and stays up as you move between pages.',
+    hook: 'Phone an AI dispatcher and haggle over a freight rate. ==It haggles back.==',
+    details: 'A **voice agent** for a demo logistics app. While you talk it looks up loads, assigns carriers and submits quotes through **MCP tools**, and argues its corner on price. The call runs over one WebSocket and ~~stays up while you change pages~~.',
     label: 'Voice Agent',
     lang: 'JavaScript / Node.js',
     accent: 'emerald',
@@ -67,15 +70,15 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2026',
     duration: 'Ongoing',
     highlights: [
-      'Takes real actions in the app through tool calls: load lookups, carrier assignment, rate negotiation, and quotes',
-      'Phone-call UX with barge-in, personas, and phone-line audio filtering; the call survives page changes',
+      'Interrupt it mid-sentence, switch personas, and hear it through a phone-line filter',
+      'Looks up loads and carriers with RAG before it answers',
     ],
   },
   {
     slug: 'personal-portfolio',
     name: 'This portfolio',
-    summary: 'This site, with a voice agent you can interrupt.',
-    details: 'A hand-drawn sketchbook with a **live voice agent** you can ~~interrupt mid-sentence~~. It has ==25+ tools== to switch pages, open projects, fill forms and run terminal commands. There\'s also a **RAG chatbot** with 5 LLMs (one self-hosted) and a retro terminal. Built on Next.js 16 and shipped as Docker images.',
+    hook: 'You\'re looking at it. Ask the **voice agent** to show you around, and ==interrupt it== whenever you like.',
+    details: 'A hand-drawn sketchbook you can talk to. The **live voice agent** has ==25+ tools== to turn pages, open projects, fill in forms and run terminal commands, and it ~~stops when you cut in~~. There is a **RAG chatbot** too, and a terminal that knows more commands than it lists.',
     label: 'This Website',
     lang: 'Next.js / TypeScript',
     accent: 'amber',
@@ -87,16 +90,15 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2025',
     duration: 'Ongoing',
     highlights: [
-      'Full-duplex voice agent with 25+ site tools that can navigate, fill forms, and run commands',
-      'RAG chatbot over a curated fact base with 5 selectable LLMs, one of them self-hosted',
-      'Docker images built and deployed by GitHub Actions to Linux VMs behind Nginx and Cloudflare',
+      'The chatbot answers from a curated fact base, with 5 models to pick from and one of them self-hosted',
+      'GitHub Actions builds Docker images and ships them to Linux VMs behind Nginx and Cloudflare',
     ],
   },
   {
     slug: 'invoke',
     name: 'Invoke',
-    summary: 'Talk to coding agents that work in parallel.',
-    details: 'A Windows **voice assistant for coding agents**. It answers simple requests itself and hands bigger tasks to ==GitHub Copilot CLI agents==, each in ~~its own Git worktree~~ so several can run at once. Speech-to-text, the LLM and text-to-speech all **run locally**; speculative decoding made generation 35% faster.',
+    hook: 'Say what you want built. **Copilot agents** go off and build it, ==several at once==.',
+    details: 'A Windows **voice assistant that manages coding agents**. It answers small things itself and hands big ones to ==GitHub Copilot CLI agents==, each in ~~its own Git worktree~~ so they don\'t trip over each other. Speech, language model and voice all **run on your machine**.',
     label: 'Coding Agents',
     lang: 'Electron / Node.js / Python',
     accent: 'violet',
@@ -108,16 +110,16 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2026',
     duration: 'Ongoing',
     highlights: [
-      'Delegates coding and research tasks to GitHub Copilot CLI agents, each coding task in an isolated Git worktree',
-      'Runs speech recognition, the language model, and speech synthesis locally with Parakeet, llama.cpp, and Kokoro',
+      'Parakeet listens, llama.cpp thinks and Kokoro talks back, all locally',
+      'Speculative decoding made generation 35% faster',
       'A benchmark harness picked a speech model with 57% fewer errors than Whisper Small at 5x the speed',
     ],
   },
   {
     slug: 'cropio',
     name: 'Cropio',
-    summary: 'Pose detection turns raw photos into headshots.',
-    details: 'A **privacy-conscious portrait cropper**. ==YOLO11 pose estimation== and face-orientation detection suggest several headshot crops; an interactive editor lets you adjust them and export at full resolution in the browser. Saved sessions get AI descriptions and ~~semantic search~~.',
+    hook: 'Drop in a photo. It works out ==where your head is== and hands back a few good headshots.',
+    details: 'A **portrait cropper that keeps your photos in your browser**. ==YOLO11 pose estimation== finds the person and which way they face, suggests several crops, and leaves the last word to you. Saved sessions get AI descriptions, so you can ~~search them by what\'s in the picture~~.',
     label: 'AI Cropper',
     lang: 'Next.js / FastAPI',
     accent: 'sky',
@@ -130,16 +132,16 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2026',
     duration: 'Ongoing',
     highlights: [
-      'Generates multiple portrait crop suggestions with pose detection and deterministic fallbacks',
-      'Supports drag-resize editing, aspect ratio presets, and full-resolution browser exports',
-      'Adds AI descriptions and semantic search over saved sessions via local IndexedDB embeddings',
+      'Falls back to plain geometry when pose detection has nothing to go on',
+      'Drag, resize and aspect-ratio presets, with full-resolution exports made in the browser',
+      'Search runs on embeddings kept in IndexedDB; no image is stored on a server',
     ],
   },
   {
     slug: 'port-solace',
     name: 'Port Solace',
-    summary: 'Co-op voxel heists you can play in the browser.',
-    details: 'A **voxel open-world game** in a harbour city where the lights never quite go out. Drive cars, fly planes, ride jet skis and pull a ==co-op heist== with up to four friends over ~~peer-to-peer WebRTC~~. A custom three.js streaming engine meshes in Web Workers so nothing stutters, on desktop and phones.',
+    hook: 'Grab three friends and ==rob a voxel city== from a browser tab. Planes and jet skis included.',
+    details: 'An **open-world voxel game** set in a harbour city where the lights never quite go out. Drive, fly, outrun the police, or pull a ==co-op heist== with friends over ~~peer-to-peer WebRTC~~. A custom three.js engine builds the city in Web Workers as you move, on desktop and phones.',
     label: 'Voxel Game',
     lang: 'JavaScript / three.js',
     accent: 'amber',
@@ -152,16 +154,16 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2026',
     duration: 'Ongoing',
     highlights: [
-      'Co-op for up to four players over WebRTC data channels, with a Cloudflare Worker that only brokers the join',
-      'Streams a voxel city and an outland four times its size, meshed in Web Workers with dithered LOD cross-fades',
-      'Shaders are compiled ahead of time so no program links during play; per-frame code allocates nothing',
+      'Up to four players talk directly over WebRTC; a Cloudflare Worker only makes the introductions',
+      'The land outside the city is four times its size, streamed in with dithered cross-fades',
+      'Shaders compile before you play and per-frame code allocates nothing, so nothing hitches',
     ],
   },
   {
     slug: 'fluent-ui-android',
     name: 'Fluent UI Android',
-    summary: 'Microsoft\'s Compose UI kit; I shipped 10 releases.',
-    details: 'Microsoft\'s open-source **Jetpack Compose** component library for ~~Microsoft 365~~ Android apps. As its ==primary maintainer== I shipped 10 releases used by Copilot, Office, Outlook, OneDrive and Teams, and owned the library\'s security compliance.',
+    hook: 'The UI kit inside **Copilot, Teams and Outlook** on Android. I ran it for ==10 releases==.',
+    details: 'Microsoft\'s open-source **Jetpack Compose** component library. As its ==primary maintainer== I shipped 10 releases to Copilot, Office, Outlook, OneDrive and Teams. If you use one of those on Android, ~~you may have tapped my work~~.',
     label: 'Android Lib',
     lang: 'Kotlin / Java',
     accent: 'blue',
@@ -173,16 +175,15 @@ export const PROJECTS: ProjectRecord[] = [
     year: '2024',
     duration: '6 months',
     highlights: [
-      'Primary maintainer, shipped 10 releases',
-      'Used by Copilot, Office, Outlook, OneDrive, and Teams',
+      'Release owner for 10+ partner teams',
       'Owned the library\'s security compliance',
     ],
   },
   {
     slug: 'bloom-filter-research',
     name: 'Bloom filter research',
-    summary: 'A lock-free Bloom filter with 3x the throughput.',
-    details: 'Undergrad research at IIIT Delhi\'s **Distributed Computing Lab** under Prof. Bapi Chatterjee. My lock-free C++ counting Bloom filter relaxes synchronization to reach ==3x the baseline throughput== under ~~high contention~~, with error rates close to the strict version. Published in the IIIT Delhi repository.',
+    hook: 'What if a Bloom filter ==stopped waiting for locks==? It gets **3x the throughput** and stays nearly as accurate.',
+    details: 'Undergrad research at IIIT Delhi\'s **Distributed Computing Lab** under Prof. Bapi Chatterjee. My C++ counting Bloom filter relaxes synchronization instead of making threads queue. Under ~~high contention~~ it reaches ==3x the baseline throughput== with error rates close to the strict version.',
     label: 'Research Paper',
     lang: 'Research / C++',
     accent: 'indigo',
@@ -196,15 +197,14 @@ export const PROJECTS: ProjectRecord[] = [
     duration: '8 months',
     highlights: [
       'Published in the IIIT Delhi research repository',
-      'Lock-free design with 3x baseline throughput under high contention',
-      'Benchmarked against existing concurrent filter implementations',
+      'Benchmarked against existing concurrent filters',
     ],
   },
   {
     slug: 'ivc-vital-checkup',
     name: 'IVC Vital Checkup',
-    summary: 'A camera kiosk that checks vitals hands-free.',
-    details: 'A ==contactless== health-screening kiosk that ~~automates patient triage~~. One camera and an **OpenCV and MediaPipe** pipeline measure height, weight, BMI and pulse from a distance in real time, so patients spend less time waiting to be seen.',
+    hook: 'Stand in front of a camera. It reads your ==pulse, height, weight and BMI== without touching you.',
+    details: 'A **contactless health kiosk** that takes the first measurements itself. An ==OpenCV and MediaPipe== pipeline reads them ~~from a distance, in real time~~, so patients spend less time waiting to be seen.',
     label: 'Vitals Scan',
     lang: 'Python / OpenCV',
     accent: 'green',
@@ -215,16 +215,13 @@ export const PROJECTS: ProjectRecord[] = [
     role: 'Computer vision',
     year: '2023',
     duration: '4 months',
-    highlights: [
-      'Contactless measurement of height, weight, BMI, and pulse with a single camera',
-      'Real-time computer vision pipeline using OpenCV and MediaPipe',
-    ],
+    highlights: ['One camera does all four measurements'],
   },
   {
     slug: 'hybrid-recommender',
     name: 'Hybrid Recommender',
-    summary: 'Movie picks that work even for brand-new users.',
-    details: 'A context-aware ~~movie recommender~~ that blends **collaborative**, ==content-based== and demographic filtering. Combining the three tackles the **cold-start problem**, so new users still get useful picks, and tunes suggestions to each viewer\'s age and context.',
+    hook: 'Movie picks for people it ==has never met==. Three kinds of filtering cover each other\'s blind spots.',
+    details: 'Most recommenders struggle until they know you. This one blends **collaborative**, ==content-based== and demographic filtering, so ~~brand-new users~~ get useful picks too, and it adjusts to each viewer\'s age and context.',
     label: 'Movie Night',
     lang: 'Python / ML',
     accent: 'rose',
@@ -235,17 +232,13 @@ export const PROJECTS: ProjectRecord[] = [
     role: 'Machine learning',
     year: '2023',
     duration: '3 months',
-    highlights: [
-      'Hybrid engine combining collaborative, content-based, and demographic filtering',
-      'Designed to solve the cold-start problem in recommendation systems',
-      'Personalizes content for diverse user groups',
-    ],
+    highlights: ['Built around the cold-start problem: what to suggest before there is any history'],
   },
   {
     slug: 'course-evaluator',
     name: 'Course Evaluator',
-    summary: 'Flags courses that teach the same material.',
-    details: 'A Python tool that compares course syllabi across university curriculums. ==Fuzzy matching== and text similarity flag modules that cover ~~the same material~~, with adjustable thresholds, so students don\'t end up **taking the same course twice**.',
+    hook: 'Reads two syllabi and tells you if you\'re about to ==take the same course twice==.',
+    details: 'Two universities, two course names, one syllabus. This Python tool compares them with ==fuzzy matching== and text similarity, then flags the modules that cover ~~the same material~~. You choose **how strict** it should be.',
     label: 'Overlap Detector',
     lang: 'Python',
     accent: 'orange',
@@ -256,17 +249,13 @@ export const PROJECTS: ProjectRecord[] = [
     role: 'Algorithms and ML',
     year: '2023',
     duration: '2 months',
-    highlights: [
-      'Built fuzzy matching pipeline to compare course syllabi across universities',
-      'Identifies redundant modules with configurable similarity thresholds',
-      'Helps students avoid retaking equivalent coursework',
-    ],
+    highlights: ['Started as an engineering project at IIIT Delhi under Prof. Dhruv Kumar'],
   },
   {
     slug: 'atomvault',
     name: 'AtomVault',
-    summary: 'A banking database with rollback-safe transfers.',
-    details: 'A banking database built for ~~reliable transactions~~. Every transfer is **ACID-compliant** with rollback and recovery, and ==role-based access control== separates what admins, tellers and customers can do. Built with Java, JDBC and MySQL.',
+    hook: 'A bank database that ==won\'t lose your money halfway== through a transfer.',
+    details: 'Either the whole transfer happens or none of it does. Every one is **ACID-compliant**, with ==rollback and recovery== when something breaks. Built with Java, JDBC and MySQL.',
     label: 'Bank Vault',
     lang: 'Java / MySQL',
     accent: 'green',
@@ -277,12 +266,11 @@ export const PROJECTS: ProjectRecord[] = [
     role: 'Full stack',
     year: '2022',
     duration: '2 months',
-    highlights: [
-      'Full ACID compliance with transaction rollback and recovery',
-      'Role-based access control with admin, teller, and customer roles',
-    ],
+    highlights: ['Admins, tellers and customers each get only what their role allows'],
   },
 ];
+
+export const PROJECTS: ProjectRecord[] = RECORDS.map((record) => ({ ...record, summary: stripMarks(record.hook) }));
 
 const PROJECTS_BY_SLUG: Record<ProjectSlug, ProjectRecord> = Object.fromEntries(
   PROJECTS.map(project => [project.slug, project]),

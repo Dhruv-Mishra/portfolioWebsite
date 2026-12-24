@@ -11,8 +11,10 @@ export interface ExperienceTimelineEntry {
   location: string;
   /** Square mark under /public; entries without one get a doodle. */
   logo?: string;
+  /** The line on the front of the photo. It and the stories take the marks of lib/markedText.ts. */
   impact: string;
-  highlights: readonly string[];
+  /** What is written on the back. */
+  stories: readonly { title: string; text: string }[];
   tools: readonly string[];
 }
 
@@ -25,13 +27,13 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     organization: 'Microsoft',
     location: 'Noida, India',
     logo: '/resources/logos/microsoft.svg',
-    impact: 'Triage agents cut manual on-call triage 40%. Saved $240K a year on Azure.',
-    highlights: [
-      'Built and shipped LLM incident-triage agents for on-call engineers. MCP servers give the agent Kusto, service-health, and config tools, with fallback logic and human escalation. Manual low/mid-severity triage dropped 40%, measured by replaying resolved incidents.',
-      'Cut Azure spend by $240K a year (15%) on a 7B+ requests/day Service Fabric backend by raising the Redis cache hit ratio from 31% to 80%, tuning Cosmos DB and log retention, and retuning autoscaling across 12+ VM Scale Sets, all within the 99.99% availability target.',
-      'Shipped PDF encryption for Word, Excel, and PowerPoint in Office for the web by sandboxing a C++ encryption SDK and routing its Azure RMS calls through a C# proxy over IPC.',
-      'Cut Office Android cold-start and file-open latency by about 500ms with custom baseline profiles, and Excel\'s loading shimmer from 300ms to 3ms.',
-      'Primary maintainer of Fluent UI Android, Microsoft\'s open-source Jetpack Compose library: 10 releases used by Copilot, Office, Outlook, OneDrive, and Teams, plus its security compliance.',
+    impact: 'I build the agents that look at an incident ==before a human has to==.',
+    stories: [
+      { title: 'Agents that take the first look', text: 'LLM agents triage the low and mid-severity incidents through MCP servers that read Kusto, service health and config, and hand over to a person when they are out of their depth. Replayed on resolved incidents, they cut manual triage by ==40%==.' },
+      { title: 'A smaller Azure bill', text: 'A backend taking 7B+ requests a day found only 31% of what it needed in Redis. It finds 80% now, and with Cosmos DB, log retention and autoscaling retuned it costs ==$240K a year less== (15%), still inside its 99.99% availability target.' },
+      { title: 'Locked PDFs from the browser', text: 'Office for the web can encrypt PDFs from Word, Excel and PowerPoint. A C++ encryption SDK runs in a sandbox and reaches Azure RMS through a C# proxy over IPC.' },
+      { title: 'Half a second back', text: 'Custom baseline profiles took about ==500ms== off cold starts and file opens in Office for Android. Excel\'s loading shimmer went from 300ms to 3ms.' },
+      { title: 'Looking after Fluent UI Android', text: 'Primary maintainer of Microsoft\'s open-source Jetpack Compose library: 10 releases for Copilot, Office, Outlook, OneDrive and Teams, and its security compliance.' },
     ],
     tools: ['C#', 'TypeScript', 'Python', 'C++', 'Kotlin', 'MCP', 'Kusto', 'Service Fabric', 'Redis', 'Cosmos DB', 'VM Scale Sets', 'Jetpack Compose'],
   },
@@ -43,9 +45,9 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     organization: 'growIndigo',
     location: 'Delhi, India',
     logo: '/resources/logos/growindigo.webp',
-    impact: 'Took crop-classification accuracy from 80% to 93%.',
-    highlights: [
-      'Replaced a manual Google Earth Engine crop-classification workflow with a Python pipeline built on XGBoost and Random Forest.',
+    impact: 'Taught a model to tell crops apart ==from space==.',
+    stories: [
+      { title: 'Which crop is that?', text: 'People used to sort satellite images of farmland by hand in Google Earth Engine. I replaced that with a Python pipeline on XGBoost and Random Forest, and accuracy went from 80% to ==93%==.' },
     ],
     tools: ['Python', 'XGBoost', 'Random Forest', 'Google Earth Engine', 'Scikit-Learn'],
   },
@@ -57,10 +59,10 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     organization: 'Microsoft Loop',
     location: 'Noida, India',
     logo: '/resources/logos/microsoft-loop.svg',
-    impact: 'Built the backend later shared by all Loop third-party integrations.',
-    highlights: [
-      'Built a TypeScript connection-management backend that syncs Jira, Trello, and GitHub connection state for Microsoft Loop.',
-      'Integrated the GitHub and Azure DevOps REST APIs into the Microsoft Power Platform Connector and raised module test coverage to over 60%.',
+    impact: 'Got Loop talking to Jira, Trello and GitHub. ==Every integration== shares that backend now.',
+    stories: [
+      { title: 'One backend for every connection', text: 'A TypeScript service that keeps Loop in step with what is connected in Jira, Trello and GitHub. Other integrations later moved onto it.' },
+      { title: 'Into the Power Platform', text: 'Wired the GitHub and Azure DevOps REST APIs into the Power Platform Connector and took the module\'s test coverage past 60%.' },
     ],
     tools: ['TypeScript', 'REST APIs', 'GitHub APIs', 'Azure DevOps', 'Power Platform', 'Microsoft Loop'],
   },
@@ -72,10 +74,10 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     organization: 'Distributed Computing Lab, IIIT Delhi',
     location: 'Delhi, India',
     logo: '/resources/logos/iiitd.webp',
-    impact: 'Lock-free counting Bloom filter with 3x the baseline throughput.',
-    highlights: [
-      'Used relaxed synchronization to trade a little strictness for much higher throughput.',
-      'Kept false positive and false negative rates close to the strict baseline.',
+    impact: 'Found out how fast a Bloom filter goes when nobody waits for a lock: ==3x==.',
+    stories: [
+      { title: 'Letting go of the lock', text: 'A lock-free counting Bloom filter in C++. Relaxed synchronization gives up a little strictness for ==3x== the baseline throughput.' },
+      { title: 'Still nearly right', text: 'False positive and false negative rates stayed close to the strict version.' },
     ],
     tools: ['C++', 'Lock-free', 'Concurrency', 'Bloom Filters', 'Benchmarking'],
   },
@@ -86,12 +88,12 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     title: 'Competitive programming',
     organization: 'Codeforces, CodeChef, Google, Microsoft',
     location: 'Online + on-site',
-    impact: 'Codeforces Expert, CodeChef 5-star, Most Voted at Microsoft Hackathon 2026.',
-    highlights: [
-      'Codeforces Expert with peak rating 1703 and CodeChef 5-star with peak rating 2003.',
-      'Global rank 291 in Google Code Jam 2023 Round A and rank 353 in Google Kick Start 2022 Round H.',
-      'Microsoft Hackathon 2026 Most Voted for "Shell Assistant", an incident-response agent, and Microsoft Hackathon 2025 Fundamental Category for "WXP ActionEase".',
-      'AI Champ on the Microsoft AI Productivity team; ran workshops on multi-agent engineering and LLM automation.',
+    impact: 'Puzzles against the clock. ==Codeforces Expert==, CodeChef 5-star.',
+    stories: [
+      { title: 'Ratings', text: 'Peaked at 1703 on Codeforces (Expert) and 2003 on CodeChef (5-star).' },
+      { title: 'Against the world', text: '291st in Google Code Jam 2023 Round A and 353rd in Google Kick Start 2022 Round H.' },
+      { title: 'Hackathons', text: 'Most Voted at Microsoft Hackathon 2026 with Shell Assistant, an incident-response agent, and Fundamental Category at the 2025 one with WXP ActionEase.' },
+      { title: 'Passing it on', text: 'AI Champ on the Microsoft AI Productivity team. I ran workshops on multi-agent engineering and LLM automation.' },
     ],
     tools: ['Algorithms', 'Data Structures', 'C++', 'AI Agents', 'Teaching'],
   },
@@ -103,10 +105,10 @@ export const experienceTimelineEntries: readonly ExperienceTimelineEntry[] = [
     organization: 'IIIT Delhi',
     location: 'Delhi, India',
     logo: '/resources/logos/iiitd.webp',
-    impact: 'Honors in CS and Applied Math, CGPA 8.96.',
-    highlights: [
-      'Built a Course Recommendation System, a Python NLP similarity-scoring recommender, under Prof. Dhruv Kumar.',
-      'Coursework and projects across machine learning, deep learning, LLMs, systems, and applied mathematics.',
+    impact: 'CS and applied maths, with Honors and an ==8.96 CGPA==.',
+    stories: [
+      { title: 'Picking the next course', text: 'Built a course recommender in Python that scores how alike two courses are with NLP, under Prof. Dhruv Kumar.' },
+      { title: 'What I studied', text: 'Machine learning, deep learning, LLMs, systems and applied maths.' },
     ],
     tools: ['Computer Science', 'Applied Mathematics', 'Machine Learning', 'Deep Learning', 'LLMs'],
   },

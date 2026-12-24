@@ -15,10 +15,12 @@ describe('project records', () => {
     expect(FEATURED_PROJECT_SLUGS).toEqual(PROJECTS.slice(0, 6).map(project => project.slug));
   });
 
-  it.each(PROJECTS)('$slug has a two-line tile summary, a longer marked-up story, and a worded role', project => {
+  it.each(PROJECTS)('$slug has a short marked-up hook for its tile, a longer story, and a worded role', project => {
     const story = stripMarks(project.details);
-    expect(project.summary.length).toBeGreaterThan(0);
-    expect(project.summary.length).toBeLessThanOrEqual(50);
+    expect(project.summary).toBe(stripMarks(project.hook));
+    expect(project.summary).not.toMatch(/\*\*|==|~~/);
+    expect(project.summary.length).toBeLessThanOrEqual(110);
+    expect(parseMarks(project.hook).some(segment => segment.mark)).toBe(true);
     expect(story.length).toBeGreaterThan(project.summary.length);
     expect(story.length).toBeLessThanOrEqual(300);
     expect(story).not.toMatch(/\*\*|==|~~/);

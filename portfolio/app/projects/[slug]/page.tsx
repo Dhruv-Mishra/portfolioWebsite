@@ -115,7 +115,7 @@ export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyP
               <span className="font-code text-xs text-[var(--c-ink-muted)]">{timeline}</span>
             </div>
             <h1 className="case-study-title font-hand ink-heavy">{project.name}</h1>
-            <p className="case-study-summary font-hand">{project.summary}</p>
+            <p className="case-study-summary font-hand"><MarkedText text={project.hook} /></p>
             <p className="project-sheet-meta font-body">{project.role}. {project.lang}.</p>
             <ProjectActions project={project} />
           </header>

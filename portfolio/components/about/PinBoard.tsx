@@ -72,12 +72,14 @@ function useFlaggedNote(notes: readonly BoardNote[]) {
       }
     };
     const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    // Next writes the URL inside useInsertionEffect, where React forbids state updates, so wait for that commit to end.
+    const readAfterCommit = () => queueMicrotask(read);
     read();
     window.addEventListener('hashchange', read);
-    navigation?.addEventListener('currententrychange', read);
+    navigation?.addEventListener('currententrychange', readAfterCommit);
     return () => {
       window.removeEventListener('hashchange', read);
-      navigation?.removeEventListener('currententrychange', read);
+      navigation?.removeEventListener('currententrychange', readAfterCommit);
     };
   }, [notes]);
 

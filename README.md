@@ -41,7 +41,7 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 
 ### Tactile UI Without Heavy Runtime Overhead
 
-- **A cartoon sketchbook:** painted canvas, cork and chalkboard pages with cel-shaded, inked props on top. The title drops in letter by letter, pages turn, and pins, tape and clips let go of notes as they fly open, all in CSS and native WAAPI (no `framer-motion`).
+- **A cartoon sketchbook:** painted canvas, cork and chalkboard pages with cel-shaded, inked props on top. The hand-lettered title drops in letter by letter, pages turn, and pins, tape and clips let go of notes as they fly open, all in CSS and native WAAPI (no `framer-motion`).
 - **Tunable feel:** switch between handwritten (`Patrick Hand`) and clean (`Atkinson Hyperlegible`) paragraph fonts, paper stocks, doodle density, wear, sound effects, haptics, and reduced motion in `/settings`.
 - **Deep case studies & writing:** 11 projects with shareable `/projects/[slug]` case studies and Polaroid Open Graph cards, plus an Engineering Lab Notebook at `/notes`.
 

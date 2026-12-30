@@ -50,8 +50,8 @@ const CONTEXTUAL_FALLBACK_DEFS: ContextualFallback[] = [
   {
     keywords: ['email', 'linkedin', 'twitter', 'github', 'contact', 'reach', 'socials', 'links'],
     messages: [
-      "Reach me at dhruvmishra.id@gmail.com, or find GitHub (Dhruv-Mishra) and LinkedIn in the sidebar.",
-      "GitHub is Dhruv-Mishra, email's dhruvmishra.id@gmail.com — all links are right in the sidebar.",
+      "Reach me at dhruvmishra.id@gmail.com, or find GitHub (Dhruv-Mishra) and LinkedIn under More, in the corner.",
+      "GitHub is Dhruv-Mishra, email's dhruvmishra.id@gmail.com — all my links are under More, in the corner.",
     ],
   },
 ];

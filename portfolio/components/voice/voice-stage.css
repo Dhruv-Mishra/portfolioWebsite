@@ -3,10 +3,10 @@
 
 [data-voice-stage] {
   --voice-tint: 420ms;
-  --voice-dock-right: max(1.25rem, calc(env(safe-area-inset-right, 0px) + 1rem));
+  --voice-dock-right: var(--c-rail-gutter);
   --voice-dock-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 1rem));
 }
-/* On phones the call dock takes the site dock's corner (the site dock hides during a call). */
+/* On desktop the call sits beside the site dock; on phones it takes the dock's corner, and the dock hides. */
 @media (max-width: 767px) {
   [data-voice-stage] { --voice-dock-right: var(--c-dock-right); --voice-dock-bottom: var(--c-dock-bottom); }
 }

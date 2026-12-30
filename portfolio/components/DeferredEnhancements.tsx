@@ -2,20 +2,16 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { useIsDesktopViewport } from "@/hooks/useMediaQuery";
 import { useSitePrefs } from "@/hooks/useSitePrefs";
 import { useMatrixActive, useMatrixEscaped, useSuperuserUnlocked } from "@/hooks/useStickers";
 
 const StickerToastListener = dynamic(() => import("@/components/StickerToastListener"), { ssr: false });
-const StickerGlanceBadge = dynamic(() => import("@/components/StickerGlanceBadge"), { ssr: false });
 const SuperuserToastController = dynamic(() => import("@/components/superuser/SuperuserToastController"), { ssr: false });
-const MatrixNotesEntryButton = dynamic(() => import("@/components/matrix/MatrixNotesEntryButton"), { ssr: false });
 const EscapeToastListener = dynamic(() => import("@/components/matrix/EscapeToastListener"), { ssr: false });
 const AssetPrefetchController = dynamic(() => import("@/components/AssetPrefetchController"), { ssr: false });
 
 export default function DeferredEnhancements() {
     const [ready, setReady] = useState(false);
-    const desktop = useIsDesktopViewport();
     const { stickerToastsEnabled } = useSitePrefs();
     const hasSuperuser = useSuperuserUnlocked();
     const hasEscaped = useMatrixEscaped();
@@ -37,9 +33,7 @@ export default function DeferredEnhancements() {
         <>
             {stickerToastsEnabled ? <StickerToastListener /> : null}
             {hasEscaped || matrixActive ? <EscapeToastListener /> : null}
-            {desktop ? <StickerGlanceBadge /> : null}
             {hasSuperuser ? <SuperuserToastController /> : null}
-            {hasEscaped ? <MatrixNotesEntryButton /> : null}
             {hasSuperuser ? <AssetPrefetchController /> : null}
         </>
     );

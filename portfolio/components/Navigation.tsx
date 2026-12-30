@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from '@/components/RouteLink';
+import { revealChrome, useReadingDown } from '@/hooks/useReadingDown';
 import { useRoutePrefetch } from '@/hooks/useRoutePrefetch';
 import { useAppHaptics } from '@/lib/haptics';
 import { isRouteMatch } from '@/lib/pageTurn';
@@ -32,13 +33,25 @@ const NAV_STYLE = {
 export default function Navigation() {
     const pathname = usePathname();
     const { navigate } = useAppHaptics();
+    const reading = useReadingDown();
     const activeIndex = LINKS.findIndex((link) => isRouteMatch(pathname, link.href));
 
     return (
         <nav
-            className="fixed top-0 left-0 w-full md:w-auto md:left-auto md:right-[var(--c-rail-gutter)] flex flex-nowrap justify-center md:justify-end gap-1 sm:gap-2 md:gap-4 perspective-[500px]"
+            className="site-tabs fixed top-0 left-0 w-full md:w-auto md:left-auto md:right-[var(--c-rail-gutter)] flex flex-nowrap justify-center md:justify-end gap-1 sm:gap-2 md:gap-4 perspective-[500px]"
             aria-label="Main navigation"
             style={NAV_STYLE}
+            data-reading-chrome
+            data-tucked={reading || undefined}
+            // Tucked tabs are too small to aim at, so a mouse or a tap brings them back first.
+            onPointerEnter={reading ? (event) => {
+                if (event.pointerType === 'mouse') revealChrome();
+            } : undefined}
+            onClickCapture={reading ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                revealChrome();
+            } : undefined}
         >
             {LINKS.map((item, i) => (
                 <NavTab

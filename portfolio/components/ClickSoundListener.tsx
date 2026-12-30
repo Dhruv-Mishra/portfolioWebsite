@@ -10,7 +10,7 @@
  *
  * Skips:
  *   - keyboard pseudo-clicks (detail === 0)
- *   - clicks on the SoundToggleButton itself (it plays its own ack)
+ *   - clicks on the dock's mute button (it plays its own ack)
  *   - clicks inside the Terminal form row (terminal has its own keycap sound)
  *   - internal <a href> links that navigate to a different pathname, so
  *     navigation links play only `page-flip` and never double-fire

@@ -32,12 +32,6 @@ function ChatWidgetPlaceholder({
               Pass me a note
             </h2>
           </div>
-          <span
-            aria-hidden="true"
-            className="inline-flex h-9 w-24 items-center justify-center rounded-full border border-dashed border-[var(--c-ink)]/25 font-hand text-sm text-[var(--c-ink-muted)]"
-          >
-            Hear Dhruv
-          </span>
         </div>
         <div className="flex h-[var(--c-home-chat-h)] flex-col justify-between p-4 md:h-[var(--c-home-chat-h-md)] md:p-5" aria-hidden="true">
           <div className="max-w-[20rem] rounded-sm border border-[var(--c-ink)]/12 bg-[var(--c-paper)]/45 p-3 font-hand text-sm text-[var(--c-ink-muted)]">

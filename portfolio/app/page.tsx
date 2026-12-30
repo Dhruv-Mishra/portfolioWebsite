@@ -1,32 +1,24 @@
 import type { CSSProperties } from "react";
 import Link from "@/components/RouteLink";
-import { BookOpen, FileText, Linkedin, Mail, type LucideIcon } from "lucide-react";
+import { FileText } from "lucide-react";
 import FeaturedProjects from "@/components/home/FeaturedProjects";
 import HeroTitle from "@/components/home/HeroTitle";
 import HomeAboutPolaroid from "@/components/home/HomeAboutPolaroid";
-import { NoteFace, type NoteTone } from "@/components/home/NoteFace";
+import { NoteFace } from "@/components/home/NoteFace";
+import SectionHead from "@/components/home/SectionHead";
 import HomeChatIsland from "@/components/HomeChatIsland";
 import HomeTerminalIsland from "@/components/HomeTerminalIsland";
 import HomeVoiceNote from "@/components/voice/HomeVoiceNote";
 import { PERSONAL_LINKS } from "@/lib/links";
 import "@/components/home/home.css";
 
-const TEXT_LINK_CLASS = "inline-flex min-h-11 items-center font-hand text-xl text-indigo-700 underline decoration-wavy decoration-indigo-300 underline-offset-4 transition-colors duration-[var(--dur-micro)] hover:text-indigo-900 hover:decoration-indigo-500 focus-ring dark:text-indigo-300 dark:decoration-indigo-500/60 dark:hover:text-indigo-200";
+const INLINE_LINK_CLASS = "rounded-sm text-indigo-700 underline decoration-wavy decoration-indigo-300 underline-offset-4 transition-colors duration-[var(--dur-micro)] hover:text-indigo-900 hover:decoration-indigo-500 focus-ring dark:text-indigo-300 dark:decoration-indigo-500/60 dark:hover:text-indigo-200";
 const WIDGET_TILT_STYLE = { '--hover-tilt-lift': '-2px', '--hover-tilt-scale': '1.005' } as CSSProperties;
-
-const NOTE_LINK_PROPS = { 'data-hover-tilt': true, 'data-disco-motion': 'wiggle', className: 'group relative inline-block focus-ring' } as const;
-
-const QUICK_LINKS: readonly { href: string; label: string; icon: LucideIcon; tone: NoteTone; tilt: string; newTab?: string }[] = [
-  { href: PERSONAL_LINKS.resume, label: 'Resume', icon: FileText, tone: 'card', tilt: 'rotate-1', newTab: 'PDF, opens in a new tab' },
-  { href: PERSONAL_LINKS.email, label: 'Email me', icon: Mail, tone: 'coral', tilt: '-rotate-1' },
-  { href: PERSONAL_LINKS.linkedin, label: 'LinkedIn', icon: Linkedin, tone: 'card', tilt: '-rotate-2', newTab: 'opens in a new tab' },
-  { href: '/notes', label: 'Engineering notes', icon: BookOpen, tone: 'yellow', tilt: 'rotate-1' },
-];
 
 export default function Home() {
   return (
-    <div className="home-grid mx-auto grid w-full max-w-[70rem] grid-cols-1 gap-y-16 px-2 pb-4 pt-4 sm:px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-16 lg:gap-y-16 lg:px-0 lg:pt-8">
-      <section aria-label="Introduction" className="order-1 flex flex-col items-center gap-7 text-center lg:order-none lg:col-start-1 lg:row-start-1 lg:items-start lg:gap-6 lg:self-center lg:text-left">
+    <div className="mx-auto grid w-full max-w-[70rem] grid-cols-1 gap-y-16 px-2 pb-4 pt-4 sm:px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-16 lg:gap-y-20 lg:px-0 lg:pt-8">
+      <section aria-label="Introduction" className="order-1 flex flex-col items-center gap-7 text-center lg:order-none lg:self-center lg:items-start lg:text-left">
         <HeroTitle />
 
         <div className="max-w-[var(--measure-lead)] font-body text-[length:var(--t-lead)] leading-[var(--lh-lead)] text-[var(--c-ink)] md:text-[length:var(--t-lead-md)]">
@@ -34,27 +26,23 @@ export default function Home() {
           <p>I&apos;m Dhruv Mishra, a software engineer at Microsoft who loves building things. For the long answer, keep flipping.</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 lg:justify-start">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-4 max-[359px]:gap-x-3 lg:justify-start">
           <HomeVoiceNote context={{ source: 'home', topic: 'home' }} />
-          <Link href="/chat" prefetch={false} className={TEXT_LINK_CLASS}>Type a question</Link>
+          <a
+            href={PERSONAL_LINKS.resume}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-hover-tilt
+            data-disco-motion="wiggle"
+            className="group relative inline-block focus-ring"
+          >
+            <NoteFace icon={FileText} label="Resume" tone="card" className="rotate-1" />
+            <span className="sr-only"> (PDF, opens in a new tab)</span>
+          </a>
         </div>
-
-        <nav aria-label="Quick links" className="flex flex-wrap justify-center gap-x-5 gap-y-4 pt-1 lg:justify-start">
-          {QUICK_LINKS.map(({ href, label, icon, tone, tilt, newTab }) => {
-            const face = <NoteFace icon={icon} label={label} tone={tone} className={tilt} />;
-            return href.startsWith('/notes') ? (
-              <Link key={href} href={href} prefetch={false} {...NOTE_LINK_PROPS}>{face}</Link>
-            ) : (
-              <a key={href} href={href} {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...NOTE_LINK_PROPS}>
-                {face}
-                {newTab ? <span className="sr-only"> ({newTab})</span> : null}
-              </a>
-            );
-          })}
-        </nav>
       </section>
 
-      <div className="order-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:self-center">
+      <div className="order-4 lg:order-none lg:self-center">
         <div
           data-disco-home-terminal
           data-hover-tilt
@@ -66,33 +54,29 @@ export default function Home() {
         </div>
       </div>
 
-      <section aria-labelledby="home-chat-heading" className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
+      <FeaturedProjects className="order-2 lg:order-none lg:col-span-2" />
+
+      <section aria-labelledby="about-mini-heading" className="order-5 lg:order-none lg:pt-3">
+        <SectionHead id="about-mini-heading" title="About me" href="/about" link="More about me" />
+        {/* On phones the text runs round the photo, as it would on a page. */}
+        <div className="flow-root sm:flex sm:gap-7">
+          <HomeAboutPolaroid className="float-left mb-2 mr-5 mt-1 sm:float-none sm:m-0" />
+          <div className="max-w-[36ch] space-y-4 font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
+            <p>IIIT Delhi grad and Codeforces Expert. Off the clock I lift, play chess, and run PCs faster than their makers intended.</p>
+            <p>
+              Say hello by <a href={PERSONAL_LINKS.email} className={INLINE_LINK_CLASS}>email</a> or on <a href={PERSONAL_LINKS.linkedin} target="_blank" rel="noopener noreferrer" className={INLINE_LINK_CLASS}>LinkedIn<span className="sr-only"> (opens in a new tab)</span></a>, or <Link href="/guestbook" prefetch={false} className={INLINE_LINK_CLASS}>sign my guestbook</Link>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="home-chat-heading" className="order-3 lg:order-none">
         <div
           data-disco-home-chat
           data-disco-motion="breath"
           className="relative z-20 transition-transform duration-300 md:-rotate-[0.6deg] md:hover:rotate-0 md:focus-within:rotate-0"
         >
           <HomeChatIsland />
-        </div>
-      </section>
-
-      <FeaturedProjects className="order-2 lg:order-none lg:col-start-2 lg:row-start-3" />
-
-      <section aria-labelledby="about-mini-heading" className="order-5 lg:order-none lg:col-start-1 lg:row-start-3">
-        <h2 id="about-mini-heading" className="mb-5 text-center font-hand ink-heavy text-[length:var(--t-h2)] leading-[var(--lh-snug)] text-[var(--c-heading)] md:text-[length:var(--t-h2-md)] lg:mb-4 lg:text-left">
-          About me
-        </h2>
-        <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:gap-5 sm:text-left">
-          <HomeAboutPolaroid />
-          <div className="min-w-0">
-            <p className="max-w-[36ch] font-body text-[length:var(--t-body-md)] leading-[var(--lh-body)] text-[var(--c-ink)]">
-              IIIT Delhi grad and Codeforces Expert. Off the clock I lift, play chess, and run PCs faster than their makers intended.
-            </p>
-            <div className="flex flex-wrap justify-center gap-x-5 sm:justify-start">
-              <Link href="/about" prefetch={false} className={TEXT_LINK_CLASS}>More about me</Link>
-              <Link href="/guestbook" prefetch={false} className={TEXT_LINK_CLASS}>Sign my sketchbook</Link>
-            </div>
-          </div>
         </div>
       </section>
     </div>

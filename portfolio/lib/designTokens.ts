@@ -99,11 +99,11 @@ export const FEATURED_CAROUSEL = {
   visibleRatio: 0.5,
 } as const;
 
-/** Mobile dock: hides while reading down the page, returns on scroll-up or near the end. */
-export const DOCK_TOKENS = {
+/** The tabs, and the dock on phones, step aside while reading down a page and return on scroll-up or near the end. */
+export const READING_TOKENS = {
   hideAfterPx: 160,
   scrollDeltaPx: 8,
-  bottomRevealPx: 24,
+  endRevealPx: 24,
 } as const;
 
 /** Matrix / escape-the-matrix palette (canvas rain, medals, toasts). */
@@ -211,13 +211,14 @@ export const FEEDBACK_COLORS = {
   other: { bg: PAPER_PALETTE.green, text: 'text-green-900', border: 'border-green-300' },
 } as const;
 
-/** Social sidebar hover colors */
+/** Hover colors for the links in the dock's More card */
 export const SOCIAL_COLORS = {
   github: 'hover:text-gray-800',
   linkedin: 'hover:text-blue-700',
   codeforces: 'hover:text-yellow-600',
   cpHistory: 'hover:text-amber-500',
   email: 'hover:text-red-600',
+  resume: 'hover:text-emerald-700',
 } as const;
 
 /**
@@ -238,8 +239,8 @@ export const SOCIAL_COLORS = {
  * │  toast               500   Sitewide reveal toasts      │
  * │  skipNav             200   Skip-to-content (focused)   │
  * │  modal               100   Full-screen modals (portal) │
- * │  nav                  50   Navigation, ThemeToggle     │
- * │  sidebar              40   SocialSidebar, FeedbackTab  │
+ * │  nav                  50   Navigation                  │
+ * │  sidebar              40   SiteDock, sticker toasts    │
  * │  binding              30   Stitched binding spine      │
  * │  crease               20   Crease / fold shadows       │
  * │  content              10   Main scrollable content     │
@@ -261,9 +262,9 @@ export const Z_INDEX = {
   crease: 20,
   /** Stitched binding sidebar spine */
   binding: 30,
-  /** Social sidebar links, Feedback trigger button */
+  /** Site dock, sticker toasts */
   sidebar: 40,
-  /** Navigation header, Theme toggle */
+  /** Navigation header */
   nav: 50,
   /** Full-screen modals — portaled to document.body (project detail, feedback, etc.) */
   modal: 100,

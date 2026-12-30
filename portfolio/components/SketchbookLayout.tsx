@@ -2,14 +2,11 @@
 import { lazy, useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { DeferredDialog } from '@/components/ui/DeferredDialog';
-import { useIsDesktopViewport, useIsMobile } from '@/hooks/useMediaQuery';
 import { PAPER_NOISE_SVG } from '@/lib/assets';
 import { GRID_PATTERN, Z_INDEX } from '@/lib/designTokens';
 import { TOGGLE_DOODLE_MODE_EVENT } from '@/lib/doodleModeEvents';
 const FeedbackNote = lazy(() => import('./FeedbackNote'));
-// Desktop-only right rail; mobile renders SiteDock instead so phones never download SocialSidebar.
-const SocialSidebar = dynamic(() => import('./SocialSidebar'), { ssr: false });
-// Mobile-only chrome; desktop visitors never download it.
+// Talk, Theme and More; nothing on it is needed before the page is interactive.
 const SiteDock = dynamic(() => import('./SiteDock'), { ssr: false });
 // Client-only page doodles; kept out of SSR HTML and filtered to active viewport, density, and theme.
 const SketchbookDecor = dynamic(() => import('./SketchbookDecorClient'), { ssr: false });
@@ -37,8 +34,6 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
     const [feedbackOpen, setFeedbackOpen] = useState(false);
     const [doodleMounted, setDoodleMounted] = useState(false);
     const [doodleOpen, setDoodleOpen] = useState(false);
-    const isMobile = useIsMobile();
-    const isDesktopViewport = useIsDesktopViewport();
 
     // Listen for 'open-feedback' custom event (from terminal command)
     const openFeedback = useCallback(() => setFeedbackOpen(true), []);
@@ -115,8 +110,7 @@ export default function SketchbookLayout({ children }: { children: React.ReactNo
                     {children}
                 </main>
 
-                {isDesktopViewport ? <SocialSidebar onFeedbackClick={openFeedback} /> : null}
-                {isMobile ? <SiteDock onFeedbackClick={openFeedback} /> : null}
+                <SiteDock onFeedbackClick={openFeedback} />
                 <DeferredDialog open={feedbackOpen} label="the feedback form" onCancel={closeFeedback}>
                     <FeedbackNote isOpen={feedbackOpen} onClose={closeFeedback} />
                 </DeferredDialog>

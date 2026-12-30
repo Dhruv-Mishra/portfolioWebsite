@@ -6,6 +6,16 @@ A cartoon sketchbook. Three rules decide how anything new should look:
 - **On canvas, what you press is felt and what you read is paper.** The default light page is linen, so tabs, buttons and chips are wool felt sewn on with a running stitch (`.patch` and `.nav-tab` in `app/look.css`), titles are worked in wool, doodles are backstitched and earned stickers are sewn badges. Notes, cards and sheets stay paper. It is all CSS on the same markup and turns on with the weave, so Save-Data, disco, the other light pages and dark keep taped paper and ink. A new small control gets the `patch` class. On the chalkboards the tabs are rubbed in with the side of the chalk, and the current page is gone over twice.
 - **Motion answers someone.** The home title drops in once, and a page's own entrance plays only when the visit starts there. Everything else moves because somebody tapped it.
 
+## Getting around
+
+One job, one place. Before adding a button, find the surface that already owns it.
+
+- **Tabs** (`components/Navigation.tsx`) are the pages people come for. Reading down a page lifts them until only the current page's name and the others' hems show; scrolling up, a mouse on them, keyboard focus, or the end of the page brings them back (`hooks/useReadingDown.ts`).
+- **The dock** (`components/SiteDock.tsx`, `site-dock.css`) is the same three labelled buttons on every screen: Talk, Theme, More. It stands in the right gutter on desktop, clear of the page, and is a corner pill on phones, where it steps aside with the tabs.
+- **The More card** holds everything used now and then: links elsewhere, guestbook, stickers, doodling, feedback, settings, volume. New site-wide tools go here, not on the dock.
+- **The home page** has two buttons, Talk and Resume. Other links live in a section's heading or in its sentence, and nothing on it repeats a tab. Featured projects get the full width because they are what visitors came to see.
+- **Margin doodles** stand in one column down each side, with none touching the page, the dock or each other.
+
 ## Tokens
 
 `app/globals.css` holds the ink: `--cel-line` (colour) and `--cel-w` (width) of the outline, `--cel-cast` and `--cel-reach` (colour and length of the hard shadow), `--cel-drop` (the soft shadow under it), `--cel-band` and `--cel-shade` (the hard shade), and the shadows built from them: `--shadow-note`, `--shadow-sticker` and `--shadow-polaroid`. `html[data-ink]` swaps the whole set, so write outlines as multiples of `--cel-w` and never as fixed pixels. Timings are `--dur-*` and easings `--ease-*`. A note gets the whole treatment from the `note-material` or `sheet-material` class in `app/look.css`.

@@ -1,6 +1,6 @@
 /**
  * Tiny event bus for toggling the lazy-loaded site-wide chalk/pen doodle mode.
- * Kept minimal so eager bundles (`SiteDock`, `SocialSidebar`, `SketchbookLayout`,
+ * Kept minimal so eager bundles (`SiteDock`, `SketchbookLayout`,
  * terminal commands) ship zero canvas code until the visitor actually toggles it.
  */
 

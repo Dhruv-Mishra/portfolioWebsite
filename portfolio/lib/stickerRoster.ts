@@ -22,7 +22,7 @@ export const STICKER_ROSTER = [
   { id: 'project-explorer', label: 'Case Files', description: 'Opened a project note.', hint: 'tap any project card to peek inside.', family: 'coral' },
   { id: 'chat-conductor', label: 'Chat Conductor', description: 'Let chat-me steer the ship.', hint: 'ask the chat to actually *do* something.', family: 'mint' },
   { id: 'repo-hunter', label: 'Repo Hunter', description: 'Followed a project back to its source.', hint: 'source code lives a click away from each card.', family: 'denim' },
-  { id: 'social-butterfly', label: 'Social Butterfly', description: 'Tapped one of the social links.', hint: 'the links along the edge go somewhere ~', family: 'rose' },
+  { id: 'social-butterfly', label: 'Social Butterfly', description: 'Tapped one of the social links.', hint: 'the links under More go somewhere ~', family: 'rose' },
   { id: 'phoned-a-friend', label: 'Phoned a Friend', description: 'Called the website voice agent.', hint: 'talk to AI Dhruv by voice — give the voice agent a ring.', family: 'mint' },
 ] as const satisfies ReadonlyArray<{
   id: string;

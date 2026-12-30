@@ -136,8 +136,8 @@
     --c-terminal-h: clamp(18rem, 42dvh, 21rem);
     --c-terminal-h-md: 20rem;
     --c-terminal-max-w: 48rem;
-    --c-home-chat-h: clamp(23rem, 54dvh, 26rem);
-    --c-home-chat-h-md: 27rem;
+    --c-home-chat-h: clamp(20rem, 48dvh, 22rem);
+    --c-home-chat-h-md: 22rem;
     --t-terminal: 0.8125rem;
     --t-terminal-md: 0.9375rem;
     --c-terminal-shadow: inset 0 0 18px rgba(0, 0, 0, 0.32);
@@ -156,12 +156,13 @@
     --c-pill-w: 5px;
     --c-modal-top: 8vh;
     --c-modal-top-md: 12vh;
-    /* Mobile dock (bottom-right) and desktop rail (right edge). --c-dock-clear is the dock's top edge plus air. */
+    /* Site dock (components/site-dock.css): a corner pill on phones, a column in the page's right gutter on desktop.
+       --c-dock-clear is the pill's top edge plus air. */
     --c-dock-right: max(0.75rem, env(safe-area-inset-right, 0px));
     --c-dock-bottom: max(0.75rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
-    --c-dock-h: 3.25rem;
+    --c-dock-h: 3.75rem;
+    --c-dock-w: 4rem;
     --c-dock-clear: calc(var(--c-dock-bottom) + var(--c-dock-h) + 0.75rem);
-    --c-rail-right: 1.5rem;
     --c-rail-gutter: 6rem;
     --c-page-header-h: calc(var(--c-nav-tab-pt) + var(--c-nav-tab-py) + 1.5rem);
     --c-page-footer-h: calc(var(--c-dock-clear) + 0.5rem);
@@ -392,34 +393,12 @@
     :root {
       --c-page-header-h: calc(var(--c-nav-tab-pt-md) + var(--c-nav-tab-py-md) + 1.5rem);
       --c-page-footer-h: 3rem;
+      --c-dock-right: 1rem;
+      --c-dock-bottom: 1.25rem;
       --c-terminal-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5);
     }
   }
 
-}
-
-/* Keep fixed interaction surfaces reachable when landscape orientation or
-   an on-screen keyboard leaves little vertical room. These overrides live
-   outside Tailwind layers so they beat the generated size/position utilities. */
-@media (min-width: 768px) and (min-height: 641px) {
-  [data-social-sidebar-layout="desktop"] {
-    top: 50%;
-    translate: 0 -50%;
-  }
-}
-
-@media (min-width: 768px) and (max-height: 640px) {
-  [data-social-sidebar-layout="desktop"] {
-    top: max(0.5rem, env(safe-area-inset-top, 0px));
-    bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
-    transform: none;
-    gap: 0.25rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    padding-block: 0.125rem;
-  }
 }
 
 body {
@@ -617,14 +596,7 @@ html[data-voice-mode] [data-chat-composer] {
 html[data-voice-mode] [data-skip-nav],
 html[data-voice-mode] .disco-spotlights,
 html[data-voice-mode] [data-disco-media],
-html[data-voice-mode] [data-disco-track-control],
-html[data-voice-mode] [data-sound-toggle],
-html[data-voice-mode] [data-global-voice-fab],
-html[data-voice-mode] [data-site-dock] {
-  display: none !important;
-}
-
-html[data-voice-mode="intro"] [data-social-sidebar-frame] {
+html[data-voice-mode] [data-disco-track-control] {
   display: none !important;
 }
 
@@ -633,50 +605,11 @@ html[data-matrix] [data-feedback-trigger] {
   display: none !important;
 }
 
-/* Mobile dock: tucks away while reading down a page; its drawer is a native popover in the top layer. */
-.site-dock {
-  transition:
-    transform var(--dur-quick) var(--ease-paper),
-    opacity var(--dur-quick) var(--ease-paper);
-}
-
-.site-dock[data-tucked="true"] {
-  transform: translateY(calc(100% + 1rem)) rotate(-1.5deg);
-  opacity: 0;
-  pointer-events: none;
-  transition-timing-function: var(--ease-paper-in);
-}
-
-.site-drawer {
-  position: fixed;
-  inset: auto var(--c-dock-right) calc(var(--c-dock-bottom) + var(--c-dock-h) + 0.5rem) auto;
-  margin: 0;
-  opacity: 0;
-  transform: translateY(0.5rem) rotate(1deg);
-  transition:
-    opacity var(--dur-quick) var(--ease-paper),
-    transform var(--dur-quick) var(--ease-paper),
-    overlay var(--dur-quick) allow-discrete,
-    display var(--dur-quick) allow-discrete;
-}
-
-.site-drawer:popover-open {
-  opacity: 1;
-  transform: rotate(-0.5deg);
-}
-
-@starting-style {
-  .site-drawer:popover-open {
-    opacity: 0;
-    transform: translateY(0.5rem) rotate(1deg);
-  }
-}
-
-html[data-matrix] [data-mobile-social-frame] {
-  z-index: 9998 !important;
-}
-
 @media (max-width: 767px) {
+  html[data-matrix] [data-site-dock] {
+    z-index: 9998 !important;
+  }
+
   [data-matrix-wake] {
     bottom: var(--c-dock-clear) !important;
   }
@@ -1161,21 +1094,4 @@ html:not([data-pref-sketch="on"]) .border-dashed {
   background: var(--c-paper);
   border: 2px solid var(--c-ink);
   box-shadow: 1px 1px 0 color-mix(in srgb, var(--c-ink) 18%, transparent);
-}
-
-.master-volume-slider--vertical {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 2.75rem;
-  height: 6.5rem;
-}
-
-.master-volume-slider--vertical::-webkit-slider-runnable-track {
-  width: 6px;
-  height: 100%;
-}
-
-.master-volume-slider--vertical::-webkit-slider-thumb {
-  margin-top: 0;
-  margin-left: -6px;
 }

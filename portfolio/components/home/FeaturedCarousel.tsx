@@ -161,7 +161,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hold('focus', false);
       }}
       data-disco-motion="wiggle"
-      className="clipboard-sheet sheet-material relative p-3 pt-9 sm:p-4 sm:pt-10"
+      className="clipboard-sheet sheet-material relative p-3 pt-9 sm:p-4 sm:pt-10 lg:px-8 lg:pb-5 lg:pt-12"
     >
       <div
         className="featured-track"
@@ -186,7 +186,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
               } : undefined}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${count}: ${slide.name}`}
-              className="featured-slide relative grid gap-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-center"
+              className="featured-slide relative grid gap-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-center lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12"
             >
               <div className="-rotate-2 bg-[var(--c-polaroid)] p-2 pb-0 shadow-polaroid">
                 <div className="print-gloss aspect-video overflow-hidden bg-[var(--c-ink-faint)]/20">
@@ -195,7 +195,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                       src={slide.image}
                       alt={`${slide.name} preview`}
                       fill
-                      sizes="(max-width: 639px) calc(100vw - 5.25rem), (min-width: 1800px) 290px, 240px"
+                      sizes="(max-width: 639px) calc(100vw - 5.25rem), (max-width: 1023px) 240px, 416px"
                       loading="lazy"
                       fetchPriority={state === 'active' ? 'auto' : 'low'}
                       placeholder="blur"
@@ -207,7 +207,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                 <p className="py-1 text-center font-hand text-[length:var(--t-hand-sm)] text-[var(--c-polaroid-ink)]">{slide.year}</p>
               </div>
               <div className="min-w-0">
-                <h3 className="font-hand text-[length:var(--t-h3)] leading-[var(--lh-snug)] text-[var(--c-heading)]">
+                <h3 className="font-hand text-[length:var(--t-h3)] leading-[var(--lh-snug)] text-[var(--c-heading)] lg:text-[length:var(--t-h2-md)]">
                   <Link
                     href={`/projects/${slide.slug}`}
                     prefetch={false}
@@ -217,10 +217,10 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
                     {slide.name}
                   </Link>
                 </h3>
-                <p className="mt-1.5 line-clamp-3 font-body text-[length:var(--t-small)] leading-[var(--lh-body)] text-[var(--c-ink)] md:text-[0.9375rem]">
+                <p className="mt-1.5 line-clamp-3 max-w-[40ch] font-body text-[length:var(--t-small)] leading-[var(--lh-body)] text-[var(--c-ink)] md:text-[0.9375rem] lg:mt-3 lg:text-[length:var(--t-lead-md)]">
                   {slide.summary}
                 </p>
-                <p className="mt-2 [font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[length:var(--t-chip)] text-[var(--c-ink-muted)]">{slide.stack}</p>
+                <p className="mt-2 lg:mt-4 [font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[length:var(--t-chip)] text-[var(--c-ink-muted)] lg:text-[length:var(--t-small)]">{slide.stack}</p>
               </div>
             </article>
           );

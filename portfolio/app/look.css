@@ -245,7 +245,6 @@ html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-disco="on
     pointer-events: none;
   }
   & .patch > [data-tape-strip] { display: none; }
-  & .chat-chip { padding-block: .5rem .5625rem; }
   & .site-dock { border-radius: 999px; }
   & .site-dock::after { inset: 1px; border-radius: inherit; }
 
@@ -296,6 +295,8 @@ html[data-ink="bold"] { --felt-line: 1.5px; }
 
 html[data-decor="some"] .decor[data-tier="some"],
 html[data-decor="lots"] .decor { display: block; }
+/* A landscape phone or a squat window has no margin to draw in. */
+@media (max-height: 560px) { .decor { display: none !important; } }
 html.dark .decor[data-theme="paper"],
 html:not(.dark) .decor[data-theme="board"] { display: none; }
 
@@ -380,7 +381,9 @@ html:not(.dark):not([data-reduced-motion]) .decor {
 html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]):not([data-disco="on"]):not([data-lite]) {
   & .nav-tab {
     clip-path: none;
-    background: none;
+    border-radius: 0 0 .5rem .5rem;
+    /* The board behind the chalk: a page scrolled under a tab must not read through the gaps in it. */
+    background: var(--c-paper);
     color: color-mix(in srgb, var(--c-paper) 45%, #050a08);
   }
   & .nav-tab::before,

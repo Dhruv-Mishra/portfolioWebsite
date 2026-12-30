@@ -59,8 +59,9 @@ export default function RouteScrollSurface({ children }: { children: ReactNode }
       className={cn(
         'relative z-10 h-full min-h-0',
         isChatRoute
+          // Until the desk is narrower than the page by both gutters, it has to leave the dock its own.
           // From 79rem the title sits beside the tab rail; chat.css left-aligns it until there is room to centre it.
-          ? 'min-h-0 min-w-0 max-w-full overflow-hidden p-0 pt-[var(--c-page-header-h)] min-[79rem]:pt-[max(1rem,env(safe-area-inset-top))]'
+          ? 'min-h-0 min-w-0 max-w-full overflow-hidden p-0 md:max-[62rem]:pr-[var(--c-rail-gutter)] pt-[var(--c-page-header-h)] min-[79rem]:pt-[max(1rem,env(safe-area-inset-top))]'
           : ROUTE_SCROLL_CLASSES,
       )}
       data-route-scroll-container

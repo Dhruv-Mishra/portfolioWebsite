@@ -538,8 +538,8 @@ export const FOLLOWUP_CONVERSATIONAL = [
 /** Initial suggestions shown before any conversation */
 const INITIAL_SUGGESTIONS = [
   "Tell me about your AI work",
-  'Start voice mode',
   "What's your tech stack?",
+  'Start voice mode',
   "Tell me about Jarvis",
   DISCO_EXPLAINER_LABEL,
   "What's the Escape the Matrix puzzle?",

@@ -10,11 +10,15 @@ const LEGACY_TOOL_NAMES = [
 
 const TOOL_NAMES: readonly string[] = [...SITE_TOOL_NAMES, ...LEGACY_TOOL_NAMES];
 const TOOL_NAMES_PATTERN = TOOL_NAMES.join('|');
+/** A label followed by call syntax. The words alone are prose: replies about agents say "tool calls" all the time. */
+const LABELLED_CALL_PATTERN = `(?:calling\\s+tools?|(?:tool|function)[\\s_]*calls?)\\s*[:=-]*\\s*(?:\\{|\\[\\s*\\{|\`\`\`|[a-z]+_[a-z_]+\\b|[a-z_]+\\(|(?:${TOOL_NAMES_PATTERN})\\b)`;
+const LABELLED_CALL = new RegExp(LABELLED_CALL_PATTERN, 'i');
 
 const TRAILING_TOOL_ARTIFACT_PATTERNS = [
   /\n*```(?:json)?\s*[\s\S]*?"(?:name|parameters|arguments|tool_calls?)"[\s\S]*?```\s*$/i,
   /\n*\{[\s\S]*?"(?:name|parameters|arguments|tool_calls?)"[\s\S]*\}\s*$/i,
-  /\n*(?:calling\s+tool|tool\s*call|function\s*call)[:\s-]*[\s\S]*$/i,
+  new RegExp(`\\n*${LABELLED_CALL_PATTERN}[\\s\\S]*$`, 'i'),
+  /(?:^|\n)\s*(?:calling\s+tool|(?:tool|function)\s*call)\s*:?\s*$/i,
   new RegExp(`\\n*(?:${TOOL_NAMES_PATTERN})\\b[\\s\\S]*$`, 'i'),
   // A tool call the provider failed to parse arrives as raw template text.
   /\s*<\/?tool_call>[\s\S]*$/i,
@@ -22,7 +26,7 @@ const TRAILING_TOOL_ARTIFACT_PATTERNS = [
 ] as const;
 
 const INLINE_TRAILING_ARTIFACT_PATTERN = new RegExp(
-  `\\s+(?:\\{\\s*"name"\\s*:|\`\`\`(?:json)?|calling\\s+tool|tool\\s*call|function\\s*call|(?:${TOOL_NAMES_PATTERN})\\b)`,
+  `\\s+(?:\\{\\s*"name"\\s*:|\`\`\`(?:json)?|${LABELLED_CALL_PATTERN}|(?:${TOOL_NAMES_PATTERN})\\b)`,
   'i',
 );
 
@@ -53,7 +57,7 @@ export function looksLikeToolArtifact(text: string): boolean {
     return true;
   }
 
-  if (/\b(?:calling\s+tool|tool\s*call|function\s*call)\b/i.test(trimmed)) {
+  if (LABELLED_CALL.test(trimmed)) {
     return true;
   }
 

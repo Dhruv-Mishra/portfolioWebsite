@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveAcceptedOffer, resolveChatIntent, type ChatIntentResolution } from '@/lib/chatActionRouter';
+import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
 
 type Expected =
   | { kind: 'null' }
@@ -235,12 +236,32 @@ describe('resolveChatIntent — project action intents', () => {
     check('open the port solace repo', { kind: 'action', openUrlContains: 'VoxelGame' });
   });
 
+  it.each([
+    'How does the voice agent handle interruptions?',
+    'Why did you build Jarvis?',
+    'How does Cropio find the face in a photo?',
+    'What does Invoke do differently from Copilot CLI?',
+  ])('leaves a specific question about a project to the model: %s', (question) => {
+    expect(resolveChatIntent(question)).toBeNull();
+  });
+
+  it('answers an overview with a few whole sentences, not the full project record', () => {
+    for (const { slug } of PROJECT_ACTIONS) {
+      const resolution = resolveChatIntent(`tell me about ${slug.replaceAll('-', ' ')}`);
+      if (resolution?.kind !== 'project-info') continue;
+      expect(resolution.reply.length, slug).toBeLessThanOrEqual(560);
+      expect(resolution.reply, slug).toMatch(/(?<!Prof|Dr)[.!?)]$/);
+      expect(resolution.reply, slug).not.toMatch(/\b(?:Repo|Year|Stack):/);
+    }
+  });
+
   it('returns project-info for explanation requests', () => {
     check('tell me about cropio', { kind: 'project-info', projectSlug: 'cropio' });
     check('tell me about invoke', { kind: 'project-info', projectSlug: 'invoke' });
     check('tell me about port solace', { kind: 'project-info', projectSlug: 'port-solace' });
     check('what is course evaluator', { kind: 'project-info', projectSlug: 'course-evaluator' });
     check('explain the bloom filter research', { kind: 'project-info', projectSlug: 'bloom-filter-research' });
+    check('What is the Cropio project?', { kind: 'project-info', projectSlug: 'cropio' });
   });
 });
 

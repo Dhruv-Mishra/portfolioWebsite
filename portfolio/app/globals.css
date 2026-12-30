@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Consolas (Windows) is 8% narrower than Fira Code, so tags and code rewrapped when the web font arrived. */
+@font-face {
+  font-family: "Fira Code Fallback";
+  src: local("Consolas");
+  size-adjust: 109.1%;
+}
+
 /* next-themes toggles .dark on <html>; without this, dark: follows the OS setting instead of the site toggle. */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -9,7 +16,7 @@
   /* Paragraph face. Settings > Reading font swaps it to --font-clean via html[data-reading-font="clean"]. */
   --font-body: var(--font-hand);
   --font-clean: var(--font-atkinson), "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  --font-code: var(--font-fira-code), ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-code: var(--font-fira-code), "Fira Code Fallback", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --font-mono: var(--font-code);
 
   /* Push pins on the projects sheet. Mirrors PIN_COLORS in lib/designTokens.ts (parity-tested). */

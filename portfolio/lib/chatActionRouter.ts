@@ -276,21 +276,32 @@ function resolveProjectAction(input: string, projectSlug: ProjectSlug): ActionRe
   };
 }
 
+/** Nothing left to ask once the project's name is taken out: "tell me about Jarvis", not "how does Jarvis handle X". */
+function isProjectOverviewRequest(input: string, projectSlug: ProjectSlug): boolean {
+  if (!isExplanationRequest(input)) return false;
+  const subject = collapseToken(stripRoutingWords(input).replace(/\b(?:projects?|app|work|exactly|again|all about)\b/g, ' '));
+  return COLLAPSED_PROJECT_ALIASES.some((project) => project.slug === projectSlug
+    && project.aliases.some((alias) => getEditDistance(subject, alias) <= MAX_PROJECT_EDITS));
+}
+
+/** A chat-sized opening: whole sentences only, leaving out the stack and link listings that close each project fact. */
+function openingSentences(text: string, maxChars = 420): string {
+  const sentences = text.split(/(?<=[.!?])(?<!\b(?:Prof|Dr|vs|e\.g|i\.e)\.)\s+(?=[A-Z])/);
+  let opening = sentences[0];
+  for (const sentence of sentences.slice(1)) {
+    if (opening.length + sentence.length >= maxChars || /^(?:Architecture|Live demo|Repo|Stack|Year):/.test(sentence)) break;
+    opening += ` ${sentence}`;
+  }
+  return opening;
+}
+
 function resolveProjectInfo(input: string, projectSlug: ProjectSlug): ProjectInfoResolution | null {
-  if (!isExplanationRequest(input)) {
+  if (!isProjectOverviewRequest(input, projectSlug)) {
     return null;
   }
 
-  const reply = getFactBySlug(projectSlug)?.text;
-  if (!reply) {
-    return null;
-  }
-
-  return {
-    kind: 'project-info',
-    projectSlug,
-    reply,
-  };
+  const fact = getFactBySlug(projectSlug)?.text;
+  return fact ? { kind: 'project-info', projectSlug, reply: openingSentences(fact) } : null;
 }
 
 function resolveNavigation(input: string): ActionResolution | null {

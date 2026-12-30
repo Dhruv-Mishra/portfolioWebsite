@@ -517,7 +517,6 @@ export default function SettingsPanel({ title }: { title: ReactNode }) {
 
   return (
     <div className="relative mx-auto w-full max-w-3xl px-4 pb-8 pt-2 md:px-8">
-      <div className="pointer-events-none absolute left-5 top-10 hidden h-24 w-1 -rotate-2 bg-rose-400/55 md:block" aria-hidden />
       <header className="relative px-1 text-center">
         <h1>{title}</h1>
       </header>

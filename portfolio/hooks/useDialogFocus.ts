@@ -5,12 +5,15 @@ import { moveFocus } from '@/lib/quietFocus';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** Android's Back gesture; not in TypeScript's DOM types yet. */
+type CloseWatcherConstructor = new () => { onclose: (() => void) | null; destroy(): void };
+
 export interface UseDialogFocusOptions {
   /** Ref to the dialog element that traps focus */
   containerRef: RefObject<HTMLElement | null>;
   /** Whether the dialog is currently open */
   isOpen: boolean;
-  /** Called when the user presses Escape */
+  /** Called when the user presses Escape or goes Back on Android */
   onClose: () => void;
   /** Which element receives focus on open: first focusable control (default) or the dialog container itself */
   initialFocus?: 'first' | 'container';
@@ -22,7 +25,7 @@ export interface UseDialogFocusOptions {
  * - Locks `document.body.style.overflow` while open, restoring the prior value
  * - Focuses the first focusable control or the container on open
  * - Traps `Tab` / `Shift+Tab` within focusable elements inside the container
- * - Calls `onClose` on `Escape`
+ * - Calls `onClose` on `Escape` and on Android's Back gesture, which would otherwise leave the page
  */
 export function useDialogFocus({
   containerRef,
@@ -62,10 +65,16 @@ export function useDialogFocus({
     if (scroller) scroller.style.overflow = 'hidden';
     moveFocus(initialFocus === 'container' ? container : (getFocusable()[0] ?? container));
 
+    const { CloseWatcher } = globalThis as unknown as { CloseWatcher?: CloseWatcherConstructor };
+    const backGesture = CloseWatcher ? new CloseWatcher() : null;
+    if (backGesture) backGesture.onclose = () => requestClose();
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (container.closest?.('[inert]') || (event.target instanceof HTMLElement && event.target.closest?.('[data-voice-stage]'))) return;
       if (event.key === 'Escape') {
         event.stopPropagation?.();
+        // Keeps the same key press from closing the dialog a second time through CloseWatcher.
+        event.preventDefault?.();
         requestClose();
         return;
       }
@@ -92,6 +101,7 @@ export function useDialogFocus({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      backGesture?.destroy();
       document.body.style.overflow = originalOverflow;
       if (scroller) scroller.style.overflow = originalScrollerOverflow;
       moveFocus(opener);

@@ -149,7 +149,7 @@ export function buildNotesMarkdown(notesDir?: string): string {
       `- Date: ${note.date}`,
       `- Reading time: ${note.readingTime}`,
       `- Tags: ${note.tags.join(', ')}`,
-      ...(note.project ? [`- Related project: ${SITE.url}/projects?project=${note.project}`] : []),
+      ...(note.project ? [`- Related project: ${SITE.url}/projects/${note.project}`] : []),
       ``,
       `> ${note.summary}`,
       ``,

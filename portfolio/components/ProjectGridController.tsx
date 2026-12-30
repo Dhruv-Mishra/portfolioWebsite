@@ -32,9 +32,9 @@ function focusNote(slug: ProjectSlug) {
 }
 
 /**
- * `?project=` is the single source of truth for the open note. Notes are plain links (deep-linkable, new-tab
- * friendly); a plain click pushes the query through the History API, which Next syncs into useSearchParams
- * without a server round trip.
+ * `?project=` is the single source of truth for the open note. Notes are plain links to their case study (crawlable,
+ * new-tab friendly); a plain click pushes the query through the History API instead, which Next syncs into
+ * useSearchParams without a server round trip.
  */
 function ProjectRoute() {
   const raw = readProjectSlugFromSearch(useSearchParams().toString());

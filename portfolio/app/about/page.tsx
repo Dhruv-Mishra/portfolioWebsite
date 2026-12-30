@@ -9,7 +9,6 @@ import aboutTitle from '@/components/ui/titles/about.json';
 import { ABOUT_PHOTO } from '@/lib/assets';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { PERSONAL_LINKS, SITE } from '@/lib/links';
-import { RESUME_PDF_URL } from '@/lib/siteVersion';
 import '@/components/about/about.css';
 
 const PROFILE_PAGE_LD = JSON.stringify({
@@ -37,10 +36,10 @@ const NOTES: readonly BoardNote[] = [
     body: (
       <>
         <p>
-          I&apos;m Dhruv, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
+          I&apos;m Dhruv Mishra, a software engineer at Microsoft. I build AI agents and the Azure backend services they run on.
         </p>
         <p>
-          After hours I build voice agents like <Link className="board-link focus-ring" href="/projects?project=invoke" prefetch={false}>Invoke</Link> and <Link className="board-link focus-ring" href="/projects?project=jarvis-voice-agent" prefetch={false}>Jarvis</Link>. I studied CS and Applied Math (Honors) at IIIT Delhi, compete as a Codeforces Expert, and spend the rest of my time lifting, playing chess and overclocking PCs.
+          After hours I build voice agents like <Link className="board-link focus-ring" href="/projects/invoke" prefetch={false}>Invoke</Link> and <Link className="board-link focus-ring" href="/projects/jarvis-voice-agent" prefetch={false}>Jarvis</Link>. I studied CS and Applied Math (Honors) at IIIT Delhi, compete as a Codeforces Expert, and spend the rest of my time lifting, playing chess and overclocking PCs.
         </p>
       </>
     ),
@@ -78,8 +77,8 @@ const NOTES: readonly BoardNote[] = [
       <>
         <p>One page: Microsoft, IIIT Delhi, research and contests.</p>
         <div className="board-links">
-          <a className={RESUME_LINK} href={RESUME_PDF_URL} download="Dhruv_Mishra_Resume.pdf">Download PDF</a>
-          <a className={RESUME_LINK} href={RESUME_PDF_URL} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+          <a className={RESUME_LINK} href={PERSONAL_LINKS.resume} download="Dhruv_Mishra_Resume.pdf">Download PDF</a>
+          <a className={RESUME_LINK} href={PERSONAL_LINKS.resume} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
         </div>
       </>
     ),

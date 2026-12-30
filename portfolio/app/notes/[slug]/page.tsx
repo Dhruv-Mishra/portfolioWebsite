@@ -9,12 +9,15 @@ import { NoteTape } from '@/components/ui/NoteTape';
 import { TAPE_CLIP_PATH } from '@/lib/constants';
 import {
   formatLabNoteDate,
+  type LabNote,
   type LabNoteBlock,
   type LabNoteInlineSegment,
 } from '@/lib/labNotes';
 import { getLabNoteBySlug, getLabNoteSlugs, loadLabNotes } from '@/lib/labNotes.server';
+import { SITE } from '@/lib/links';
 import { pageMetadata } from '@/lib/pageMetadata';
 import { PROJECT_ACTIONS } from '@/lib/projectCatalog';
+import { AUTHOR_LD, breadcrumbLd, graphLd } from '@/lib/structuredData';
 import '../notes.css';
 
 export const dynamic = 'force-static';
@@ -45,6 +48,24 @@ export async function generateMetadata({ params }: NotePageProps): Promise<Metad
     title: note.title,
     description: note.summary,
     path: `/notes/${note.slug}`,
+    article: { publishedTime: note.date, tags: note.tags },
+    image: { url: `/notes/${note.slug}/opengraph-image`, width: 1200, height: 630, alt: note.title },
+  });
+}
+
+function buildNoteJsonLd(note: LabNote): string {
+  const url = `${SITE.url}/notes/${note.slug}`;
+  return graphLd(breadcrumbLd(['Engineering Notes', '/notes'], [note.title, `/notes/${note.slug}`]), {
+    '@type': 'BlogPosting',
+    headline: note.title,
+    description: note.summary,
+    url,
+    mainEntityOfPage: url,
+    image: `${url}/opengraph-image`,
+    datePublished: note.date,
+    author: AUTHOR_LD,
+    keywords: note.tags,
+    inLanguage: 'en',
   });
 }
 
@@ -147,6 +168,7 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
 
   return (
     <div className="notes-shell" style={PAGE_STYLE}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildNoteJsonLd(note) }} />
       <NoteReadingProgress />
       <Link href="/notes" className="note-back-link focus-ring">
         <ArrowLeft size={16} aria-hidden="true" className="note-back-arrow" />
@@ -205,11 +227,11 @@ export default async function NoteDetailPage({ params }: NotePageProps) {
                   <p className="font-hand text-lg text-[var(--c-heading)]">{relatedProject.summary}</p>
                 </div>
                 <Link
-                  href={`/projects?project=${relatedProject.slug}`}
+                  href={`/projects/${relatedProject.slug}`}
                   prefetch={false}
                   className="note-inline-link note-related-link focus-ring font-hand text-lg"
                 >
-                  <span>open project card</span>
+                  <span>read the case study</span>
                   <ArrowRight size={16} aria-hidden="true" className="note-related-arrow" />
                 </Link>
               </div>

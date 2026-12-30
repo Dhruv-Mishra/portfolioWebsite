@@ -7,6 +7,7 @@ export const metadata = pageMetadata({
   title: 'Settings | Dhruv Mishra',
   description: 'Appearance, accessibility, sound, sticker, and voice preferences for Dhruv Mishra\'s portfolio.',
   path: '/settings',
+  index: false,
 });
 
 export default function SettingsPage() {

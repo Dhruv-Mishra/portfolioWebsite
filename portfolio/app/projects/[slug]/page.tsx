@@ -13,6 +13,7 @@ import { TAPE_CLIP_PATH } from '@/lib/constants';
 import { loadLabNotes } from '@/lib/labNotes.server';
 import { SITE } from '@/lib/links';
 import { pageMetadata } from '@/lib/pageMetadata';
+import { AUTHOR_LD, breadcrumbLd, graphLd } from '@/lib/structuredData';
 import { isProjectSlug, PROJECT_SLUG_LIST, type ProjectSlug } from '@/lib/projectSlugs';
 import { getProjectBySlug, PROJECTS, type ProjectRecord } from '@/lib/projects';
 import '@/components/projects/projects.css';
@@ -27,6 +28,21 @@ interface ProjectCaseStudyPageProps {
 
 const PAGE_STYLE = { '--tape-clip': TAPE_CLIP_PATH } as CSSProperties;
 
+/** Search titles: the bare names ("Jarvis", "Invoke") say nothing to someone who has not met the project. */
+const SEARCH_TITLES: Record<ProjectSlug, string> = {
+  'jarvis-voice-agent': 'Jarvis: AI Voice Agent for Freight Dispatch',
+  'personal-portfolio': 'This Portfolio: Next.js Site with a Live Voice Agent',
+  invoke: 'Invoke: Voice-Controlled GitHub Copilot Agents',
+  cropio: 'Cropio: AI Headshot Cropper with YOLO11 Pose',
+  'port-solace': 'Port Solace: Co-op Voxel Game in the Browser',
+  'fluent-ui-android': 'Fluent UI Android: Jetpack Compose Components',
+  'bloom-filter-research': 'Relaxed Concurrent Bloom Filter Research in C++',
+  'ivc-vital-checkup': 'IVC: Contactless Vital Signs with OpenCV',
+  'hybrid-recommender': 'Hybrid Movie Recommender for Cold-Start Users',
+  'course-evaluator': 'Course Evaluator: Syllabus Similarity in Python',
+  atomvault: 'AtomVault: ACID Banking Database in Java and MySQL',
+};
+
 export function generateStaticParams(): Array<{ slug: ProjectSlug }> {
   return PROJECT_SLUG_LIST.map((slug) => ({ slug }));
 }
@@ -36,8 +52,9 @@ export async function generateMetadata({ params }: ProjectCaseStudyPageProps): P
   if (!isProjectSlug(slug)) return {};
   const project = getProjectBySlug(slug);
   return pageMetadata({
-    title: `${project.name} | Projects | Dhruv Mishra`,
-    description: project.summary,
+    title: `${SEARCH_TITLES[slug]} | ${SITE.name}`,
+    description: `${project.summary} Case study by ${SITE.name}: ${project.stack.slice(0, 4).join(', ')}.`,
+    socialDescription: project.summary,
     path: `/projects/${slug}`,
     image: {
       url: `/projects/${slug}/opengraph-image`,
@@ -50,21 +67,20 @@ export async function generateMetadata({ params }: ProjectCaseStudyPageProps): P
 
 function buildProjectJsonLd(project: ProjectRecord): string {
   const url = `${SITE.url}/projects/${project.slug}`;
+  const breadcrumb = breadcrumbLd(['Projects', '/projects'], [project.name, `/projects/${project.slug}`]);
   if (project.slug === 'bloom-filter-research') {
-    return JSON.stringify({
-      '@context': 'https://schema.org',
+    return graphLd(breadcrumb, {
       '@type': 'ScholarlyArticle',
       headline: project.name,
       description: project.summary,
       url,
       datePublished: project.year,
-      author: { '@id': `${SITE.url}/#person` },
+      author: AUTHOR_LD,
       sameAs: project.link,
       keywords: project.stack,
     });
   }
-  return JSON.stringify({
-    '@context': 'https://schema.org',
+  return graphLd(breadcrumb, {
     '@type': 'SoftwareSourceCode',
     name: project.name,
     description: project.summary,
@@ -72,7 +88,7 @@ function buildProjectJsonLd(project: ProjectRecord): string {
     codeRepository: project.link,
     programmingLanguage: project.lang,
     dateCreated: project.year,
-    author: { '@id': `${SITE.url}/#person` },
+    author: AUTHOR_LD,
     keywords: project.stack,
     ...(project.demo ? { mainEntityOfPage: project.demo } : {}),
   });

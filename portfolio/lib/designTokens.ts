@@ -198,6 +198,7 @@ export const TERMINAL_COLORS = {
 export const NAV_TAB_COLORS = {
   pink: { bg: PAPER_PALETTE.pink, text: 'text-red-900', border: 'border-red-300' },
   yellow: { bg: PAPER_PALETTE.yellow, text: 'text-yellow-900', border: 'border-yellow-300' },
+  blue: { bg: PAPER_PALETTE.blue, text: 'text-sky-900', border: 'border-sky-300' },
   green: { bg: PAPER_PALETTE.green, text: 'text-green-900', border: 'border-green-300' },
   coral: { bg: PAPER_PALETTE.coral, text: 'text-orange-900', border: 'border-orange-300' },
 } as const;

@@ -14,10 +14,11 @@ export const dynamic = 'force-static';
 const PAGE_STYLE = { '--tape-clip': TAPE_CLIP_PATH } as CSSProperties;
 
 export const metadata = pageMetadata({
-  title: 'Engineering Notes',
+  title: 'Engineering Notes: Voice AI, Next.js, Azure | Dhruv Mishra',
   description:
     'Lab notebook teardowns on interruptible Gemini Live voice agents, sub-400ms Next.js hosting on 1 GB VMs, and high-scale Azure backend engineering.',
   path: '/notes',
+  markdown: '/notes.md',
 });
 
 export default function NotesPage() {

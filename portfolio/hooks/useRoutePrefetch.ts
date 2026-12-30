@@ -6,8 +6,8 @@ import { canWarmRoutes } from '@/lib/networkHints';
 
 const IDLE_FALLBACK_MS = 150;
 
-/** Tabs warmed once the page is idle. Chat brings the largest bundle, so it waits until the rest has settled. */
-const IDLE_ROUTE_DELAY_MS: Readonly<Record<string, number>> = { '/': 0, '/projects': 0, '/about': 0, '/chat': 3500 };
+/** Tabs warmed once the page is idle. Notes and Chat (the largest bundle) wait until the rest has settled. */
+const IDLE_ROUTE_DELAY_MS: Readonly<Record<string, number>> = { '/': 0, '/projects': 0, '/notes': 3500, '/about': 0, '/chat': 3500 };
 
 /** Warm primary pages after load on fast networks. Other links wait for intent. */
 export function useRoutePrefetch(href: string, active = false) {

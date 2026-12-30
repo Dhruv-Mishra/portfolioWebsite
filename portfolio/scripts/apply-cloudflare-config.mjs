@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Declarative, idempotent Cloudflare Free-tier zone optimizer & Cache Rule manager.
 // Reads portfolio/scripts/cloudflare-zone.json and diffs/applies zone settings,
-// Smart Tiered Cache, and managed Edge HTML Cache Rules without external dependencies.
+// Smart Tiered Cache, cache rules and response header rules without external dependencies.
 //
 // Usage:
 //   node portfolio/scripts/apply-cloudflare-config.mjs --token-file ~/.cf-temp-token
@@ -143,46 +143,37 @@ async function main() {
     }
   }
 
-  // 3. Managed Edge HTML & Static Cache Rules (owns the zone cache ruleset in exact order so bypass stays last)
-  if (Array.isArray(spec.cacheRules) && spec.cacheRules.length > 0) {
-    console.log('\n[Cache Rules]');
+  // 3. Rule phases this spec owns outright, in exact order (cache bypass stays last)
+  for (const { title, phase, description, rules } of [
+    { title: 'Cache Rules', phase: 'http_request_cache_settings', description: 'Zone cache rules', rules: spec.cacheRules },
+    { title: 'Response Header Rules', phase: 'http_response_headers_transform', description: 'Zone response header rules', rules: spec.responseHeaderRules },
+  ]) {
+    if (!Array.isArray(rules) || rules.length === 0) continue;
+    console.log(`\n[${title}]`);
+    const endpoint = `/zones/${zoneId}/rulesets/phases/${phase}/entrypoint`;
     let existingRules = [];
     try {
-      const entrypoint = await cfRequest(
-        token,
-        'GET',
-        `/zones/${zoneId}/rulesets/phases/http_request_cache_settings/entrypoint`,
-      );
+      const entrypoint = await cfRequest(token, 'GET', endpoint);
       existingRules = Array.isArray(entrypoint.rules) ? entrypoint.rules : [];
     } catch (err) {
       if (err.status !== 404) throw err;
     }
 
-    const desiredManaged = spec.cacheRules.map(normalizeRule);
-    const currentNormalized = existingRules.map(normalizeRule);
-    const nextRules = spec.cacheRules.map((desired) => {
-      const prev = existingRules.find((r) => r.ref === desired.ref || r.description === desired.description);
-      return { ...(prev?.id ? { id: prev.id } : {}), ...normalizeRule(desired) };
-    });
-
-    if (stableJson(currentNormalized) === stableJson(desiredManaged)) {
+    const desiredManaged = rules.map(normalizeRule);
+    if (stableJson(existingRules.map(normalizeRule)) === stableJson(desiredManaged)) {
       for (const r of desiredManaged) console.log(`  = ${r.ref}: up to date`);
-    } else {
-      changes += 1;
-      for (const r of desiredManaged) {
-        console.log(`  ${apply ? '✓' : '~'} ${r.ref}: ${r.description}`);
-      }
-      if (apply) {
-        await cfRequest(
-          token,
-          'PUT',
-          `/zones/${zoneId}/rulesets/phases/http_request_cache_settings/entrypoint`,
-          {
-            description: 'Zone cache rules',
-            rules: nextRules,
-          },
-        );
-      }
+      continue;
+    }
+    changes += 1;
+    for (const r of desiredManaged) {
+      console.log(`  ${apply ? '✓' : '~'} ${r.ref}: ${r.description}`);
+    }
+    if (apply) {
+      const nextRules = desiredManaged.map((desired) => {
+        const prev = existingRules.find((r) => r.ref === desired.ref || r.description === desired.description);
+        return { ...(prev?.id ? { id: prev.id } : {}), ...desired };
+      });
+      await cfRequest(token, 'PUT', endpoint, { description, rules: nextRules });
     }
   }
 

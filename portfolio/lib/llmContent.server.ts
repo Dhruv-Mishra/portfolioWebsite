@@ -19,6 +19,8 @@ import type { Fact, FactCategory } from '@/lib/factTypes';
 import { experienceTimelineEntries } from '@/lib/experienceTimeline';
 import { SITE, PERSONAL_LINKS, PROJECT_LINKS } from '@/lib/links';
 import { stripMarks } from '@/lib/markedText';
+import { loadLabNotes } from '@/lib/labNotes.server';
+import { PROJECTS } from '@/lib/projects';
 
 const FACTS_DIR = path.resolve(process.cwd(), 'content', 'facts');
 
@@ -82,6 +84,14 @@ export function buildLlmsTxt(): string {
     `- [Projects](${url}/projects.md): Engineering and research projects with stack, scope, and outcomes.`,
     `- [Engineering Notes](${url}/notes.md): Technical teardowns on voice AI, low-RAM Next.js hosting, and Azure backend systems.`,
     `- [Site overview](${url}/index.md): One-page summary of who Dhruv is and what this site contains.`,
+    ``,
+    `## Project case studies`,
+    ``,
+    ...PROJECTS.map((project) => `- [${project.name}](${url}/projects/${project.slug}): ${project.summary}`),
+    ``,
+    `## Engineering notes`,
+    ``,
+    ...loadLabNotes().map((note) => `- [${note.title}](${url}/notes/${note.slug}): ${note.summary}`),
     ``,
     `## Full corpus`,
     ``,

@@ -3,7 +3,7 @@ import { VALID_NAVIGATION_PATHS } from '@/lib/navigationPaths';
 export type PageTurn = 'forward' | 'back';
 
 /** The tabs in the order they hang, then every page without one. */
-const TAB_PATHS = ['/', '/projects', '/about', '/chat'];
+const TAB_PATHS = ['/', '/projects', '/notes', '/about', '/chat'];
 const SITE_ORDER = [...new Set<string>([...TAB_PATHS, ...VALID_NAVIGATION_PATHS])];
 
 export function isRouteMatch(pathname: string, href: string): boolean {

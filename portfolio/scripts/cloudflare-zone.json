@@ -70,6 +70,20 @@
       }
     }
   ],
+  "responseHeaderRules": [
+    {
+      "ref": "staging_noindex",
+      "description": "Keep staging out of search results",
+      "enabled": true,
+      "expression": "(http.host eq \"staging.whoisdhruv.com\")",
+      "action": "rewrite",
+      "action_parameters": {
+        "headers": {
+          "X-Robots-Tag": { "operation": "set", "value": "noindex" }
+        }
+      }
+    }
+  ],
   "firewallCustomRules": [
     {
       "matchDescription": "API: challenge non-site requests",

@@ -15,9 +15,9 @@ Scope: the Next.js application under this directory.
 
 | Surface | Canonical source(s) | Downstream surfaces / sync notes |
 |---|---|---|
-| **Projects** | `lib/projectSlugs.ts`, `lib/projects.ts` | `/projects`, `/projects/[slug]`, `/projects/[slug]/opengraph-image`, `app/sitemap.ts`, `lib/projectCatalog.ts` |
+| **Projects** | `lib/projectSlugs.ts`, `lib/projects.ts` | `/projects`, `/projects/[slug]` (`SEARCH_TITLES`), `/projects/[slug]/opengraph-image`, `app/sitemap.ts`, `/llms.txt`, `lib/projectCatalog.ts` |
 | **Engineering Notes** | `content/notes/*.md`, `lib/labNotes.server.ts` | `/notes`, `/notes/[slug]`, `/notes.md`, `llms*.txt`, `loadFacts()` RAG embeddings, `app/sitemap.ts` (`portfolio/.gitignore` unignores `!content/notes/**/*.md`; `lib/notes.server.ts` is for Guestbook/Matrix Notes, not Lab Notes) |
-| **Routes** | `lib/navigationPaths.ts`, `lib/actions.ts`, `lib/voiceInvocation.ts`, `lib/voiceClientSnapshot.ts`, `app/sitemap.ts` | Nav tabs, chat/voice navigation allowlists, page snapshots, sitemap, and `content/facts/site/pages.md` |
+| **Routes** | `lib/navigationPaths.ts`, `lib/actions.ts`, `lib/voiceInvocation.ts`, `lib/voiceClientSnapshot.ts`, `app/sitemap.ts`, tab order in `components/Navigation.tsx` + `lib/pageTurn.ts` | Nav tabs, chat/voice navigation allowlists, page snapshots, sitemap, and `content/facts/site/pages.md` |
 | **Site Tools** | `lib/siteTools.ts`, `lib/siteToolDeclarations.ts`, `lib/siteToolExecutor.ts` | Shared Voice + Chat action schemas, validation (`lib/siteToolValidation.ts`), and browser execution |
 | **Terminal Commands** | `lib/terminalCommandNames.ts`, `lib/terminalCommands.tsx`, `lib/siteTools.ts`, `lib/chatContext.server.ts` | Terminal parser, voice `run_terminal_command` allowlist, chat grounding, and `content/facts/site/terminal.md` |
 | **Animations** | `app/motion.css`, `components/ui/Presence.tsx`, WAAPI `lib/flight.ts` + `lib/fasteners.ts`, page turns `lib/pageTurn.ts` | Reuse the `enter`/`leave` pair before adding keyframes; transforms and opacity only; no `framer-motion`; respect reduced motion. Style rules: `../docs/look-and-feel.md` |

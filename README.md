@@ -6,7 +6,7 @@ Built by **Dhruv Mishra** — software engineer at Microsoft working on AI agent
 
 **[Visit whoisdhruv.com](https://whoisdhruv.com)** · [Staging preview](https://staging.whoisdhruv.com) · [Resume (PDF)](https://whoisdhruv.com/resources/resume.pdf) · [LinkedIn](https://www.linkedin.com/in/dhruv-mishra-id/) · [App & operator guide](portfolio/README.md)
 
-[![Dhruv's Sketchbook home page in dark green chalkboard mode with terminal, voice trigger, featured project clipboard, and inline chat](docs/screenshots/home-dark-desktop.webp)](https://whoisdhruv.com)
+[![Dhruv's Sketchbook home page in dark green chalkboard mode with the terminal, Talk and Resume notes, and the featured project clipboard](docs/screenshots/home-dark-desktop.webp)](https://whoisdhruv.com)
 
 ---
 
@@ -27,7 +27,7 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 
 | Light Sketchbook Home | Projects Wall |
 |---|---|
-| ![Light canvas sketchbook home with the cartoon Who is Dhruv? title, terminal, and inline chat](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
+| ![Light canvas sketchbook home with the cartoon Who is Dhruv? title, terminal, and featured project clipboard](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
 | **About, Resume & Timeline** | **Engineering Lab Notes** |
 | ![Cork pin board with inked notes, a portrait, and Resume and contact cards](docs/screenshots/about-desktop.webp) | ![Engineering Notes on green chalkboard with taped lined cards](docs/screenshots/notes-desktop.webp) |
 | **Multimodal AI Chat** | **Public Guestbook** |

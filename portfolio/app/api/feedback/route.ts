@@ -1,10 +1,10 @@
-// app/api/feedback/route.ts — Server-side proxy for GitHub Issues feedback
+// app/api/feedback/route.ts — stores visitor feedback and emails it to Dhruv
 import { NextRequest } from 'next/server';
 import { readJsonObjectOrError } from '@/lib/boundedJson.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
-import { RATE_LIMIT_CONFIG, GITHUB_API_VERSION, GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
+import { RATE_LIMIT_CONFIG } from '@/lib/llmConfig';
 import { validateOrigin } from '@/lib/validateOrigin';
-import { sanitizeMarkdown } from '@/lib/markdownEscape';
+import { saveNote } from '@/lib/notes.server';
 import { LAYOUT_TOKENS } from '@/lib/designTokens';
 
 export const runtime = 'nodejs';
@@ -15,20 +15,6 @@ const MAX_FEEDBACK_BODY_BYTES = 8_000;
 // ─── Validation ─────────────────────────────────────────────────────────
 const VALID_CATEGORIES = ['bug', 'idea', 'kudos', 'other'] as const;
 type FeedbackCategory = typeof VALID_CATEGORIES[number];
-
-const LABEL_MAP: Record<FeedbackCategory, string> = {
-  bug: 'bug',
-  idea: 'enhancement',
-  kudos: 'kudos',
-  other: 'feedback',
-};
-
-const TITLE_PREFIX: Record<FeedbackCategory, string> = {
-  bug: '🐛 Bug',
-  idea: '💡 Idea',
-  kudos: '💜 Kudos',
-  other: '📝 Feedback',
-};
 
 interface FeedbackBody {
   category: FeedbackCategory;
@@ -56,14 +42,6 @@ export async function POST(request: NextRequest) {
     const body = await readJsonObjectOrError<FeedbackBody>(request, MAX_FEEDBACK_BODY_BYTES);
     if (body instanceof Response) return body;
 
-    const token = process.env.GITHUB_FEEDBACK_TOKEN;
-    const repo = process.env.GITHUB_FEEDBACK_REPO;
-
-    if (!token || !repo) {
-      console.error('Missing GITHUB_FEEDBACK_TOKEN or GITHUB_FEEDBACK_REPO env vars');
-      return Response.json({ error: 'Feedback service is not configured' }, { status: 500 });
-    }
-
     // Validate category
     if (!body.category || !VALID_CATEGORIES.includes(body.category)) {
       return Response.json({ error: 'Invalid category' }, { status: 400 });
@@ -87,75 +65,17 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: `Message must be at least ${LAYOUT_TOKENS.minMessageLength} characters` }, { status: 400 });
     }
 
-    // Build GitHub issue
-    const sanitizedMessage = sanitizeMarkdown(message);
-    const title = `[${TITLE_PREFIX[body.category]}] ${sanitizedMessage.slice(0, 60)}${sanitizedMessage.length > 60 ? '...' : ''}`;
-
-    const contact = sanitizeMarkdown(body.contact?.trim() ?? '');
+    const contact = body.contact?.trim() || undefined;
     const rawPage = String(body.page || 'Unknown').trim().slice(0, 200);
-    const page = sanitizeMarkdown(rawPage.startsWith('/') ? rawPage : 'Unknown');
+    const page = rawPage.startsWith('/') ? rawPage : 'Unknown';
 
-    const metadataLines = [
-      ...(contact ? [`**Contact:** ${contact}`] : []),
-      `**Page:** ${page}`,
-    ];
-
-    const issueBody = [
-      '## Description',
-      '',
-      sanitizedMessage,
-      '',
-      '---',
-      '',
-      '<details><summary>Metadata</summary>',
-      '',
-      ...metadataLines,
-      '',
-      '</details>',
-      '',
-      '_Submitted via portfolio website feedback form_',
-    ].join('\n');
-
-    // Create GitHub issue (with timeout to prevent hanging if GitHub API is slow)
     try {
-      const ghResponse = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
-          'X-GitHub-Api-Version': GITHUB_API_VERSION,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title,
-          body: issueBody,
-          labels: [LABEL_MAP[body.category], 'website-feedback'],
-        }),
-        signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
-      });
-
-      if (!ghResponse.ok) {
-        const errText = await ghResponse.text();
-        console.error(`GitHub API error (${ghResponse.status}):`, errText);
-        return Response.json(
-          { error: 'Failed to submit feedback. Please try again later.' },
-          { status: 502 },
-        );
-      }
-
-      const issue = await ghResponse.json();
-      return Response.json({
-        success: true,
-        issueNumber: issue.number,
-        message: 'Feedback submitted successfully!',
-      });
+      await saveNote({ kind: 'feedback', category: body.category, message, contact, page });
     } catch (err) {
-      console.error('GitHub API timeout/network error:', err);
-      return Response.json(
-        { error: 'Feedback service timed out. Please try again later.' },
-        { status: 504 },
-      );
+      console.error('[feedback] saveNote failed:', err);
+      return Response.json({ error: 'Failed to submit feedback. Please try again later.' }, { status: 502 });
     }
+    return Response.json({ success: true, message: 'Feedback submitted successfully!' });
   } catch (err) {
     console.error('Feedback API error:', err);
     return Response.json({ error: 'Internal server error' }, { status: 500 });

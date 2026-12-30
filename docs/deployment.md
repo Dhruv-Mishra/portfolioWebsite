@@ -32,6 +32,15 @@ Model-health publishing is operational telemetry, not a release gate. `.github/w
 
 Configure `MODEL_HEALTH_TOKEN` as a GitHub Actions secret with contents access to that private repository. Configure each runtime environment with `GITHUB_MODEL_HEALTH_REPO=Dhruv-Mishra/portfolio-model-health`, a server-only `GITHUB_MODEL_HEALTH_TOKEN`, and the matching `MODEL_HEALTH_ENVIRONMENT` value. The runtime token is read-only in normal operation; do not put either token in image build arguments or tracked environment files.
 
+## Visitor Notes
+
+Guestbook notes, Matrix notes and feedback live in one table in Cloudflare D1: `portfolio-notes` for production and `portfolio-notes-staging` for staging. `portfolio/scripts/notes-schema.sql` is the schema. The app reaches it over Cloudflare's HTTP API, so no Worker is involved.
+
+- **Approving:** each new note is emailed to the address in `lib/links.ts`. Its link opens `/guestbook/review/<key>`, where Approve and Decline can be pressed again later to change the decision. Feedback is only emailed.
+- **Secrets:** `NOTES_API_TOKEN` (D1: Edit and Email Sending: Edit, nothing else), `CLOUDFLARE_ACCOUNT_ID`, `STAGING_NOTES_DATABASE_ID` and `PRODUCTION_NOTES_DATABASE_ID`. Deploys write them to each host as `NOTES_*`.
+- **Undoing a mistake:** D1 keeps seven days of history on the free plan: `npx wrangler d1 time-travel restore portfolio-notes --timestamp=<time>`.
+- **A missed email** loses nothing. List what is waiting in the D1 console with `SELECT * FROM notes WHERE status = 'pending'`.
+
 ## Host Contract
 
 Each site has a protected `/etc/deploy/sites/<site>.conf` configuration. It provides the domain, service name, port, branch identity, container policy, TTS role, and paths. Runtime environment files hold secrets and per-environment values; do not add them to the repository. Staging and production deploys both write `LOCAL_AGENT_BASE_URL=https://llm.whoisdhruv.com/v1` and `LOCAL_AGENT_API_KEY` from `STAGING_LOCAL_AGENT_API_KEY` / `PRODUCTION_LOCAL_AGENT_API_KEY`. They also inject `VOICE_AGENT_API_KEY` from `STAGING_VOICE_AGENT_API_KEY` / `PRODUCTION_VOICE_AGENT_API_KEY`.

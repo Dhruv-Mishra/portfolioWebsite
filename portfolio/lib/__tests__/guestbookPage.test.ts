@@ -9,7 +9,7 @@ import type { GuestbookEntry } from '@/lib/guestbook';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 
 const { load } = vi.hoisted(() => ({ load: vi.fn<() => Promise<GuestbookEntry[]>>() }));
-vi.mock('@/lib/guestbook.server', () => ({ getApprovedEntries: load }));
+vi.mock('@/lib/notes.server', () => ({ getApprovedNotes: load }));
 vi.mock('next/link', () => ({ default: 'a', useLinkStatus: () => ({ pending: false }) }));
 vi.mock('@/components/ui/WavyUnderline', () => ({ WavyUnderline: () => null }));
 vi.mock('@/components/GuestbookForm', () => ({ default: () => null }));
@@ -27,7 +27,7 @@ async function renderWall(currentPage = 1) {
 }
 
 describe('guestbook wall states and reconciliation', () => {
-  it('streams the shell immediately without awaiting the GitHub fetch', async () => {
+  it('streams the shell immediately without awaiting the notes', async () => {
     const element = await GuestbookPage({ searchParams: Promise.resolve({ page: '1' }) });
     expect(element).toBeTruthy();
     expect(load).not.toHaveBeenCalled();
@@ -39,7 +39,7 @@ describe('guestbook wall states and reconciliation', () => {
     expect(view.root.findAllByProps({ role: 'status' })).toHaveLength(0);
   });
   it('shows a retry note rather than the empty invitation on failure', async () => {
-    load.mockRejectedValue(new Error('GitHub unavailable'));
+    load.mockRejectedValue(new Error('storage unavailable'));
     const view = await renderWall();
     expect(view.root.findAllByType(GuestbookEmptyState)).toHaveLength(0);
     expect(view.root.findByProps({ role: 'status' }).children.join('')).toMatch(/couldn't load the wall.*refresh/i);

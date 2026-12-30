@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   MAX_POINTS_PER_STROKE,
   MAX_SKETCH_LENGTH,
@@ -11,8 +11,6 @@ import {
   simplifyPoints,
   type GuestbookSketchStroke,
 } from '@/lib/guestbookSketch';
-import { parseIssueBody } from '@/lib/guestbook';
-import { createPendingNoteIssue } from '@/lib/notes.server';
 
 describe('simplifyPoints', () => {
   it('collapses collinear intermediate points while preserving sharp corners', () => {
@@ -114,71 +112,5 @@ describe('encodeGuestbookSketch & parseGuestbookSketch', () => {
     const giant = Array.from({ length: MAX_SKETCH_STROKES }, () => longStroke).join(';');
     expect(giant.length).toBeGreaterThan(MAX_SKETCH_LENGTH);
     expect(parseGuestbookSketch(giant)).toBeNull();
-  });
-});
-
-describe('parseIssueBody with optional ## Sketch section', () => {
-  const fetchMock = vi.fn<typeof fetch>();
-
-  beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('GITHUB_GUESTBOOK_REPO', 'owner/notes');
-    vi.stubEnv('GITHUB_GUESTBOOK_TOKEN', 'test-token');
-    fetchMock.mockReset().mockResolvedValue(Response.json({}));
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  it('round-trips a guestbook issue containing a valid sketch', async () => {
-    const sketch = '0:12,40 18,32 29,30;1:60,20 65,45 72,22';
-    await createPendingNoteIssue({
-      kind: 'guestbook',
-      message: 'Love the sketchbook vibe!',
-      name: 'Ada',
-      ip: '192.0.2.1',
-      sketch,
-    });
-    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { body: string };
-    expect(payload.body).toContain('## Sketch');
-    expect(payload.body).toContain('```sketch\n' + sketch + '\n```');
-    expect(parseIssueBody(payload.body)).toEqual({
-      message: 'Love the sketchbook vibe!',
-      name: 'Ada',
-      sketch,
-    });
-  });
-
-  it('remains backward-compatible when ## Sketch is absent', () => {
-    const legacy = '## Message\n\nHello wall\n\n## Name\n\nVisitor\n\n_Submitted via portfolio website guestbook_';
-    const parsed = parseIssueBody(legacy);
-    expect(parsed).toEqual({ message: 'Hello wall', name: 'Visitor' });
-    expect('sketch' in parsed).toBe(false);
-  });
-
-  it('ignores malformed or malicious ## Sketch blocks without breaking message or name', () => {
-    const poisoned = [
-      '## Message',
-      '',
-      'Nice site!',
-      '',
-      '## Name',
-      '',
-      'Mallory',
-      '',
-      '## Sketch',
-      '',
-      '```sketch',
-      '0:10,10 999,999"><script>alert(1)</script>',
-      '```',
-      '',
-      '_Submitted via portfolio website guestbook_',
-    ].join('\n');
-    const parsed = parseIssueBody(poisoned);
-    expect(parsed).toEqual({ message: 'Nice site!', name: 'Mallory' });
-    expect('sketch' in parsed).toBe(false);
   });
 });

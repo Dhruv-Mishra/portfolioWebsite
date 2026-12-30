@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/feedback/route';
-import { GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
 import { LAYOUT_TOKENS } from '@/lib/designTokens';
+import { stubNotesCloudflare } from './helpers/notesCloudflare';
 
 vi.mock('@/lib/serverRateLimit', () => ({
   createServerRateLimiter: () => ({ check: () => ({ limited: false }) }),
   getClientIP: () => '192.0.2.10',
 }));
 
-const fetchMock = vi.fn<typeof fetch>();
+let cloudflare: ReturnType<typeof stubNotesCloudflare>;
 function request(body: Record<string, unknown>) {
   const json = JSON.stringify({ category: 'idea', message: 'A helpful idea', ...body });
   return new NextRequest('https://whoisdhruv.com/api/feedback', {
@@ -18,26 +18,20 @@ function request(body: Record<string, unknown>) {
       origin: 'https://whoisdhruv.com',
       'content-type': 'application/json',
       'content-length': String(Buffer.byteLength(json)),
+      'x-real-ip': '203.0.113.99',
     },
     body: json,
   });
 }
 
-beforeEach(() => {
-  vi.stubEnv('GITHUB_FEEDBACK_TOKEN', 'test-token');
-  vi.stubEnv('GITHUB_FEEDBACK_REPO', 'owner/feedback');
-  vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  fetchMock.mockReset().mockResolvedValue(Response.json({ number: 12 }));
-});
+beforeEach(() => { cloudflare = stubNotesCloudflare(); });
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe('feedback validation', () => {
+describe('feedback', () => {
   it.each([
     { message: {} }, { message: ['hello'] }, { message: 12345 }, { message: null },
     { contact: {} }, { contact: ['handle'] }, { contact: 12345 }, { contact: null },
@@ -47,56 +41,29 @@ describe('feedback validation', () => {
     const response = await POST(request(body));
     expect(response.status).toBe(400);
     expect(await response.json()).toHaveProperty('error');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(cloudflare.fetchMock).not.toHaveBeenCalled();
   });
 
-  it('accepts strings at their limits without truncating them', async () => {
+  it('stores fields at their limits in full, and emails them', async () => {
     const message = 'x'.repeat(LAYOUT_TOKENS.maxMessageLength);
     const contact = 'y'.repeat(LAYOUT_TOKENS.contactMaxLength);
-    expect((await POST(request({ message, contact }))).status).toBe(200);
-    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { body: string };
-    expect(payload.body).toContain(message);
-    expect(payload.body).toContain(`**Contact:** ${contact}`);
+    expect((await POST(request({ message, contact, page: '/projects' }))).status).toBe(200);
+    expect(cloudflare.rows()).toMatchObject([{ kind: 'feedback', status: 'pending', category: 'idea', message, contact, page: '/projects' }]);
+    expect(cloudflare.emails[0].text).toContain(message);
+    expect(cloudflare.emails[0].text).toContain(contact);
+    expect(cloudflare.emails[0].text).not.toContain('/review/');
   });
 
-  it('accepts omitted optional contact', async () => {
-    expect((await POST(request({}))).status).toBe(200);
-    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { body: string };
-    expect(payload.body).not.toContain('**Contact:**');
-  });
-});
-
-describe('feedback deadline covers response bodies', () => {
-  it.each([true, false])('keeps the abort timer through the %s-success response body', async (ok) => {
-    vi.useFakeTimers();
-    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-      const controller = new AbortController();
-      setTimeout(() => controller.abort(new DOMException('Aborted', 'TimeoutError')), ms);
-      return controller.signal;
-    });
-    let bodyStarted!: () => void;
-    const started = new Promise<void>((resolve) => { bodyStarted = resolve; });
-    fetchMock.mockImplementation(async (_url, init) => {
-      const readBody = () => new Promise<never>((_resolve, reject) => {
-        bodyStarted();
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-      });
-      return { ok, status: ok ? 201 : 500, json: readBody, text: readBody } as unknown as Response;
-    });
-    const pending = POST(request({}));
-    await started;
-    await vi.advanceTimersByTimeAsync(GITHUB_API_TIMEOUT_MS);
-    const response = await pending;
-    expect(response.status).toBe(504);
-    expect(await response.json()).toEqual({ error: expect.stringMatching(/try again/i) });
-    expect(vi.getTimerCount()).toBe(0);
+  it('keeps nothing about the visitor beyond what they chose to send', async () => {
+    await POST(request({ theme: 'dark', viewport: '1920x1080', userAgent: 'Sensitive Browser Fingerprint' }));
+    expect(cloudflare.rows()).toMatchObject([{ name: '', contact: null, page: 'Unknown' }]);
+    expect(JSON.stringify([cloudflare.rows(), cloudflare.emails])).not.toMatch(/Fingerprint|1920x1080|203\.0\.113\.99/);
   });
 
-  it('clears the deadline after a successful body read', async () => {
-    vi.useFakeTimers();
+  it('asks the visitor to try again when storage is down', async () => {
+    cloudflare.fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
     const response = await POST(request({}));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ success: true, issueNumber: 12 });
-    expect(vi.getTimerCount()).toBe(0);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(/try again/i) });
   });
 });

@@ -405,16 +405,16 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                   {/* Optional contact field */}
                   <div className="mt-2">
                     <label htmlFor="feedback-contact" className="block font-hand text-xs text-[var(--c-ink)]/60">
-                      Contact (optional, public)
+                      Contact (optional)
                     </label>
                     <input
                       id="feedback-contact"
                       type="text"
                       value={contact}
                       onChange={(e) => setContact(e.target.value.slice(0, LAYOUT_TOKENS.contactMaxLength))}
-                      placeholder="@your-handle"
+                      placeholder="you@example.com"
                       disabled={state === 'submitting'}
-                      aria-describedby="feedback-public-hint"
+                      aria-describedby="feedback-contact-hint"
                       data-voice-field="feedback-contact"
                       className={cn(
                         "w-full bg-[var(--c-paper)] border-2 border-[var(--c-grid)]/30 rounded-md",
@@ -425,8 +425,8 @@ export default function FeedbackNote({ isOpen, onClose }: FeedbackNoteProps) {
                         "disabled:opacity-50",
                       )}
                     />
-                    <p id="feedback-public-hint" className="mt-1 font-hand text-xs text-[var(--c-ink)]/60">
-                      Feedback is posted publicly on GitHub ~ a handle works best.
+                    <p id="feedback-contact-hint" className="mt-1 font-hand text-xs text-[var(--c-ink)]/60">
+                      Only Dhruv sees this. Leave an email if you&apos;d like a reply.
                     </p>
                   </div>
 

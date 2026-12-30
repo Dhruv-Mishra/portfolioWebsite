@@ -1,10 +1,6 @@
 // app/api/matrix-notes/route.ts — Matrix-notes submission + listing API.
 //
-// Mirrors the guestbook route but stores entries under the `matrix-notes-*`
-// labels so Dhruv can moderate the two walls independently. The backend
-// (GitHub issues, markdown sanitization, pending → approved
-// label flip) is SHARED with the guestbook via `lib/notes.server.ts` — we
-// only parameterize the `kind` discriminator.
+// Mirrors the guestbook route on the same notes table (`lib/notes.server.ts`), under its own `matrix` kind.
 //
 // Auth gate:
 //   Both methods verify the signed HttpOnly access cookie before doing any
@@ -16,12 +12,7 @@ import { NextRequest } from 'next/server';
 import { readJsonObjectOrError } from '@/lib/boundedJson.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
 import { validateOrigin } from '@/lib/validateOrigin';
-import {
-  createPendingNoteIssue,
-  getApprovedNotes,
-  resolveNotesRepo,
-  resolveNotesToken,
-} from '@/lib/notes.server';
+import { getApprovedNotes, saveNote } from '@/lib/notes.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 import type { GuestbookEntry } from '@/lib/guestbook';
 import { MATRIX_FILLER_NOTES } from '@/lib/matrixFillerNotes';
@@ -134,18 +125,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Ensure env is configured before hitting GitHub.
-    if (!resolveNotesRepo('matrix') || !resolveNotesToken('matrix')) {
-      console.error(
-        '[matrix-notes] Missing GITHUB_MATRIX_NOTES_TOKEN/REPO (or fallback GUESTBOOK/FEEDBACK_*) env vars',
-      );
-      return Response.json({ error: 'Matrix notes not configured' }, { status: 500 });
-    }
-
     try {
-      await createPendingNoteIssue({ kind: 'matrix', message, name, ip });
+      await saveNote({ kind: 'matrix', message, name });
     } catch (err) {
-      console.error('[matrix-notes] createPendingNoteIssue failed:', err);
+      console.error('[matrix-notes] saveNote failed:', err);
       return Response.json(
         { error: 'The transmission glitched. Try again.' },
         { status: 502 },
@@ -172,21 +155,10 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   if (!hasMatrixNotesAccess(request)) return notFoundResponse();
 
-  const repo = resolveNotesRepo('matrix');
-  const token = resolveNotesToken('matrix');
-  // Env misconfig → return filler only. Better than a 500 that leaks the
-  // route's existence.
-  if (!repo || !token) {
-    return Response.json(
-      { entries: [...MATRIX_FILLER_NOTES] } satisfies { entries: GuestbookEntry[] },
-      { headers: { 'Cache-Control': 'private, no-store' } },
-    );
-  }
-
-  // The seeded filler notes still make a wall when GitHub is unavailable.
-  const approved = await getApprovedNotes('matrix', { cacheMode: 'no-store' }).catch(() => []);
+  // The seeded filler notes still make a wall when storage is unavailable, and an error would leak that the route exists.
+  const approved = await getApprovedNotes('matrix', { cache: 'no-store' }).catch(() => []);
   // Merge + sort newest first. Filler IDs are negative so they never
-  // collide with GitHub issue numbers.
+  // collide with stored note IDs.
   const entries = [...approved, ...MATRIX_FILLER_NOTES].sort((a, b) => {
     const ta = new Date(a.createdAt).getTime();
     const tb = new Date(b.createdAt).getTime();

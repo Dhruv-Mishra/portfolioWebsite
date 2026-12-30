@@ -124,7 +124,7 @@ describe('ArchOutput', () => {
       expect(text).toContain('Nginx (RSC-safe proxy_cache + /resources immutable)');
       expect(text).toContain('3× Oracle Linux VMs · Docker Next.js 16 Standalone');
       expect(text).toContain(
-        `${PROJECTS.length} projects · ${SITE_TOOL_NAMES.length} voice/chat tools · ${CHAT_MODELS.length} chat LLMs · prebuilt RAG embeddings · GitHub Issues guestbook`,
+        `${PROJECTS.length} projects · ${SITE_TOOL_NAMES.length} voice/chat tools · ${CHAT_MODELS.length} chat LLMs · prebuilt RAG embeddings · Cloudflare D1 guestbook`,
       );
 
       const voiceBadge = extractText(view.root.findByProps({ 'data-testid': 'arch-voice-badge' }));

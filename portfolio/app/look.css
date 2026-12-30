@@ -209,8 +209,73 @@ html.dark .stain { display: block; }
   --c-ink-muted: color-mix(in srgb, var(--c-ink) 88%, var(--material-tint));
 }
 
-/* Small paper things that keep their own colour (taped buttons, chips) get the same hard shade. */
-.paper-texture { background-image: linear-gradient(transparent calc(100% - .4rem), var(--cel-band) 0); }
+/* Small things you press (taped buttons, chips) keep their own colour and get the same hard shade. */
+.patch { background-image: linear-gradient(transparent calc(100% - .4rem), var(--cel-band) 0); }
+
+/* ── Sewn on ───────────────────────────────────────────────────────────────── */
+
+/* On canvas, what you press is wool felt sewn to the page and what you read stays paper, so the material says which is
+   which. The condition is the weave's own: no cloth on screen, no felt. */
+html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-disco="on"]):not([data-lite]) {
+  --felt-edge: inset 0 1px 0 rgb(255 255 255 / .4), 0 0 0 var(--felt-line, 0px) var(--cel-line), 0 1.5px 0 rgb(92 64 38 / .55), 0 5px 8px -2px rgb(40 34 20 / .42);
+  --thread: #fff8ea;
+
+  & .patch {
+    --color-paper-yellow: #f3dc8d;
+    --color-paper-coral: #f3b49c;
+    --c-note-blue: #a9c4ea;
+    --c-polaroid: #f4efe2;
+    --note-paper: #f3dc8d;
+    --sheet-physical: #f4efe2;
+    --c-heading: #35608f;
+    --cel-band: transparent;
+    isolation: isolate;
+    border-color: transparent;
+    border-radius: .7rem;
+    box-shadow: var(--felt-edge);
+  }
+  & .patch::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    border: 1.5px dashed color-mix(in srgb, currentColor 42%, transparent);
+    border-radius: .45rem;
+    pointer-events: none;
+  }
+  & .patch > [data-tape-strip] { display: none; }
+  & .chat-chip { padding-block: .5rem .5625rem; }
+  & .site-dock { border-radius: 999px; }
+  & .site-dock::after { inset: 1px; border-radius: inherit; }
+
+  & .nav-tab {
+    clip-path: none;
+    border-radius: 0 0 .75rem .75rem;
+    background: var(--felt);
+    box-shadow: var(--felt-edge);
+  }
+  & .nav-tab::before {
+    inset: -4px var(--seam, 3px) var(--seam, 3px);
+    border: var(--thread-w, 1.5px) dashed var(--thread);
+    border-radius: .5rem;
+    background: none;
+    clip-path: none;
+  }
+  & .nav-tab[data-color="pink"] { --felt: #f4a097; }
+  & .nav-tab[data-color="yellow"] { --felt: #f3dc8d; }
+  & .nav-tab[data-color="blue"] { --felt: #98c7e6; }
+  & .nav-tab[data-color="green"] { --felt: #abcb8c; }
+  & .nav-tab[data-color="coral"] { --felt: #f3b49c; }
+
+  /* Doodles are backstitched in thread. */
+  & .decor svg, & .page-end svg { stroke-dasharray: 6 4; opacity: 1; }
+  & :is(.decor, .page-end) svg * { vector-effect: non-scaling-stroke; }
+  & .decor { --d-stroke-width: 1.75px; --d-amber: #b58a55; --d-slate: #7d8897; --d-red: #bd7a6c; --d-blue: #6d8fb8; --d-purple: #9a83b3; }
+}
+html[data-ink="bold"] { --felt-line: 1.5px; }
+@media (min-width: 768px) {
+  .nav-tab { --seam: 5px; --thread-w: 2px; }
+}
 
 /* ── Doodles and props (components/SketchbookDecorClient.tsx) ─────────────── */
 
@@ -296,6 +361,7 @@ html:not(.dark):not([data-reduced-motion]) .decor {
 /* Nav tabs: an index tab, its paper cut a line's width inside the ink. */
 .nav-tab {
   isolation: isolate;
+  clip-path: polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%);
   background: var(--cel-line);
 }
 .nav-tab::before {

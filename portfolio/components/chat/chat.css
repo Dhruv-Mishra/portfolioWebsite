@@ -9,8 +9,8 @@
 .chat-title { display: inline-block; transform: rotate(-1.5deg); }
 .chat-title .lettering { --max: 2.25rem; }
 .chat-sub { display: none; color: var(--c-ink-muted); font-size: var(--t-lead-md); }
-/* A centred title would run under the five tabs until the window is 100rem wide. */
-@media (min-width: 75rem) and (max-width: 100rem) {
+/* A centred title would run under the five tabs until the window is 103rem wide. */
+@media (min-width: 79rem) and (max-width: 103rem) {
   .chat-head { padding-inline: 1.5rem; text-align: left; }
   .chat-head > div { justify-content: flex-start; }
 }
@@ -458,7 +458,7 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
   align-items: center;
   gap: .25rem;
   margin-bottom: .125rem;
-  color: color-mix(in srgb, currentColor 55%, transparent);
+  color: color-mix(in srgb, currentColor 74%, transparent);
   font-size: .625rem;
   font-weight: 700;
   letter-spacing: .08em;

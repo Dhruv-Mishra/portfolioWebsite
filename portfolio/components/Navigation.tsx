@@ -36,7 +36,7 @@ export default function Navigation() {
 
     return (
         <nav
-            className="fixed top-0 left-0 w-full md:w-auto md:left-auto md:right-12 flex flex-nowrap justify-center md:justify-end gap-1 sm:gap-2 md:gap-4 perspective-[500px]"
+            className="fixed top-0 left-0 w-full md:w-auto md:left-auto md:right-[var(--c-rail-gutter)] flex flex-nowrap justify-center md:justify-end gap-1 sm:gap-2 md:gap-4 perspective-[500px]"
             aria-label="Main navigation"
             style={NAV_STYLE}
         >
@@ -68,7 +68,6 @@ function NavTab({
     const color = NAV_TAB_COLORS[colorKey];
     const prefetchProps = useRoutePrefetch(item.href, active);
     const tabStyle = {
-        clipPath: 'polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%)',
         '--tab-paper': color.bg,
         '--i': index,
         '--tab-y': `${active ? NAV_POSITIONS.active : NAV_POSITIONS.default}px`,

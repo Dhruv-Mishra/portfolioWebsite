@@ -17,9 +17,9 @@ const HEIGHT = 100;
 const HATCH = Array.from({ length: 22 }, (_, i) => `M${i * 9 - 58 + (i * 7) % 4} ${112 + (i * 5) % 4}l${61 + (i * 3) % 6}-${122 + (i * 11) % 6}`).join('');
 
 /**
- * A page title lettered by hand: chalk outlines hatched in on the board, pen and marker on paper. The letters drop in one
- * after another, squash, and settle. It is all server-rendered SVG and CSS, coloured per theme in lettering.css.
- * `onPaper` keeps the pen and marker in the dark theme, for titles on a note.
+ * A page title lettered by hand in whatever the page is made of: chalk on the board, wool on canvas, pen and marker on
+ * paper. The letters drop in one after another, squash, and settle. It is all server-rendered SVG and CSS, coloured per
+ * surface in lettering.css. `onPaper` keeps the pen and marker everywhere, for titles on a note.
  */
 export default function Lettering({ title, onPaper = false, className }: { title: Title; onPaper?: boolean; className?: string }) {
   let index = 0;
@@ -51,6 +51,7 @@ export default function Lettering({ title, onPaper = false, className }: { title
                       <g clipPath={`url(#${id}-clip)`}>
                         <use href={`#${id}`} className="letter-colour" transform="translate(-3 -5)" />
                         <use href="#letter-hatch" className="letter-hatch" />
+                        <use href="#letter-hatch" className="letter-hatch letter-ply" />
                       </g>
                       <use href={`#${id}`} className="letter-outline" />
                       <use href={`#${id}`} className="letter-outline letter-second-pass" transform="translate(1.5 -1) rotate(.7)" />

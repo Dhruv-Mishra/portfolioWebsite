@@ -1,5 +1,6 @@
 /* Hand-drawn page titles (Lettering.tsx). Paper: marker colour a little off its pen outline, with a few darker strokes.
-   Board: the letters are outlined in chalk and hatched in, and the board shows between the strokes. */
+   Board: the letters are outlined in chalk and hatched in, and the board shows between the strokes.
+   Canvas: they are worked in wool, slanted strands inside a rope-stitched edge. */
 .lettering {
   --max: 4rem;
   --size: min(var(--max), (100vw - 3.75rem) / var(--widest));
@@ -40,6 +41,7 @@
 .letter-ground { fill: var(--ground); }
 .letter-colour { fill: var(--colour); }
 .letter-hatch { fill: none; stroke: var(--stroke); stroke-width: 2.6; stroke-opacity: .5; }
+.letter-ply { display: none; }
 .letter-outline { fill: none; stroke: var(--outline); stroke-width: 4.5; }
 .letter-second-pass { stroke-width: 1.4; stroke-opacity: .75; }
 [data-ink="bold"] .letter-outline:not(.letter-second-pass) { stroke-width: 7; }
@@ -55,6 +57,20 @@
   & .letter-hatch { stroke: var(--colour); stroke-width: 4.5; stroke-opacity: .72; }
   & .letter-outline { stroke: color-mix(in srgb, var(--colour) 45%, #fff); }
   & .letter-second-pass { stroke: #fff; stroke-width: 2; stroke-opacity: .35; }
+}
+
+/* Same condition as the weave itself (app/look.css), so wool only ever sits on cloth. */
+html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-disco="on"]):not([data-lite]) .lettering:not([data-on="paper"], .missing-title) {
+  & [data-tone="coral"] { --colour: #e2765d; --shade: #b14a35; --light: #f7a48d; --edge: #6f2416; }
+  & [data-tone="blue"] { --colour: #6a9ad6; --shade: #3c6aa8; --light: #a5c7f0; --edge: #1f3f6d; }
+  & [data-tone="yellow"] { --colour: #ebb544; --shade: #b67c1c; --light: #fbd98a; --edge: #6d4305; }
+  & .letter-cast { fill: rgb(40 34 20 / .28); stroke: rgb(40 34 20 / .28); stroke-width: 6; transform: translate(2.5px, 5px); }
+  & .letter-ground { fill: var(--colour); stroke: var(--edge); stroke-width: 6.4; }
+  & .letter-colour { display: none; }
+  & .letter-hatch { display: inline; stroke: var(--shade); stroke-width: 2; stroke-opacity: .75; }
+  & .letter-ply { stroke: var(--light); stroke-width: 4; stroke-opacity: .5; stroke-dasharray: 4.5 1.6; stroke-linecap: butt; transform: translateX(4.5px); }
+  & .letter-outline { stroke: var(--colour); stroke-width: 3.8; }
+  & .letter-second-pass { stroke: var(--light); stroke-width: 3; stroke-opacity: 1; stroke-dasharray: 5 2; stroke-linecap: butt; transform: none; }
 }
 
 /* Dropped from above the page: it falls, lands flat, springs back up and settles. */

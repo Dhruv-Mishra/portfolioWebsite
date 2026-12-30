@@ -1,25 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPendingNoteIssue, getApprovedNotes, resolveNotesRepo, resolveNotesToken } from '@/lib/notes.server';
-import { parseIssueBody } from '@/lib/guestbook';
-import { removeApprovedPendingGuestbookEntries } from '@/lib/guestbookPending';
-import { GET } from '@/app/api/guestbook/route';
 import type { NextRequest } from 'next/server';
-import { GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
+import { GET } from '@/app/api/guestbook/route';
+import { findNoteForReview, getApprovedNotes, NOTES_TIMEOUT_MS, saveNote, setNoteStatus } from '@/lib/notes.server';
+import { stubNotesCloudflare } from './helpers/notesCloudflare';
 
-const fetchMock = vi.fn<typeof fetch>();
+let cloudflare: ReturnType<typeof stubNotesCloudflare>;
+const keyFromEmail = (index = 0) => /\/guestbook\/review\/([\w-]+)/.exec(cloudflare.emails[index].text)![1];
 
-beforeEach(() => {
-  vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  for (const prefix of ['GITHUB_GUESTBOOK', 'GITHUB_MATRIX_NOTES', 'GITHUB_FEEDBACK']) {
-    vi.stubEnv(`${prefix}_REPO`, '');
-    vi.stubEnv(`${prefix}_TOKEN`, '');
-  }
-  vi.stubEnv('GITHUB_FEEDBACK_REPO', ' owner/notes ');
-  vi.stubEnv('GITHUB_FEEDBACK_TOKEN', ' fallback-token ');
-  fetchMock.mockReset().mockResolvedValue(Response.json([]));
-});
-
+beforeEach(() => { cloudflare = stubNotesCloudflare(); });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -27,134 +15,88 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('note configuration', () => {
-  it.each(['guestbook', 'matrix'] as const)('uses the feedback pair when %s overrides are blank', (kind) => {
-    vi.stubEnv('GITHUB_GUESTBOOK_REPO', '  ');
-    vi.stubEnv('GITHUB_GUESTBOOK_TOKEN', '  ');
-    vi.stubEnv('GITHUB_MATRIX_NOTES_REPO', '  ');
-    vi.stubEnv('GITHUB_MATRIX_NOTES_TOKEN', '  ');
-    expect(resolveNotesRepo(kind)).toBe('owner/notes');
-    expect(resolveNotesToken(kind)).toBe('fallback-token');
+describe('a note from visitor to wall', () => {
+  it.each(['guestbook', 'matrix'] as const)('keeps a %s note off the wall until its emailed link approves it', async (kind) => {
+    const note = { kind, name: "A_*[visitor]'; --", message: 'A lovely wall!\nKeep [making] things @home.', sketch: '0:12,40 18,32' };
+    await saveNote(note);
+    expect(await getApprovedNotes(kind)).toEqual([]);
+
+    const key = keyFromEmail();
+    expect(await findNoteForReview(key)).toMatchObject({ kind, status: 'pending', entry: { name: note.name, message: note.message } });
+    await setNoteStatus(key, 'approved');
+    expect(await getApprovedNotes(kind)).toEqual([
+      { id: 1, name: note.name, message: note.message, sketch: note.sketch, createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:]{8}Z$/) },
+    ]);
+    expect(await getApprovedNotes(kind === 'matrix' ? 'guestbook' : 'matrix')).toEqual([]);
+
+    await setNoteStatus(key, 'declined');
+    expect(await getApprovedNotes(kind)).toEqual([]);
   });
 
-  it('prefers trimmed kind-specific values over fallbacks', () => {
-    vi.stubEnv('GITHUB_MATRIX_NOTES_REPO', ' owner/matrix ');
-    vi.stubEnv('GITHUB_MATRIX_NOTES_TOKEN', ' matrix-token ');
-    expect(resolveNotesRepo('matrix')).toBe('owner/matrix');
-    expect(resolveNotesToken('matrix')).toBe('matrix-token');
-  });
-});
-
-describe('note issue round trips', () => {
-  it.each([
-    ['guestbook', 'A_*[visitor]'], ['guestbook', ''],
-    ['matrix', 'A_*[visitor]'], ['matrix', ''],
-  ] as const)('round-trips %s notes signed %j and reconciles them', async (kind, name) => {
-    const message = 'A lovely wall!\nKeep [making] things @home.';
-    await createPendingNoteIssue({ kind, message, name, ip: '192.0.2.1' });
-    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { body: string };
-    const parsed = parseIssueBody(payload.body);
-    expect(parsed).toEqual({ message, name });
-    expect(removeApprovedPendingGuestbookEntries([
-      { id: 'pending', name, message, createdAt: new Date().toISOString() },
-    ], [parsed])).toEqual([]);
+  it('decides only the note its key belongs to, and nothing for a made-up key', async () => {
+    await saveNote({ kind: 'guestbook', message: 'first note' });
+    await saveNote({ kind: 'guestbook', message: 'second note' });
+    await setNoteStatus(keyFromEmail(1), 'approved');
+    for (const key of ['', '%', 'x'.repeat(43), "' OR 1=1 --"]) {
+      expect(await findNoteForReview(key)).toBeNull();
+      await setNoteStatus(key, 'approved');
+    }
+    expect((await getApprovedNotes('guestbook')).map((entry) => entry.message)).toEqual(['second note']);
   });
 
-  it.each([
-    '<details><summary>Metadata</summary>old metadata</details>',
-    '---\nold metadata',
-    '',
-  ])('continues reading legacy bodies ending in %j', (suffix) => {
-    expect(parseIssueBody(`## Message\n\nHello wall\n\n## Name\n\nVisitor\n\n${suffix}`))
-      .toEqual({ message: 'Hello wall', name: 'Visitor' });
-  });
-
-  it('does not mistake an escaped signer name for the generated footer', async () => {
-    const name = '_Submitted via portfolio website guestbook_';
-    await createPendingNoteIssue({ kind: 'guestbook', message: 'Hello wall', name, ip: '' });
-    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { body: string };
-    expect(parseIssueBody(payload.body).name).toBe(name);
+  it('still saves the note when the email fails', async () => {
+    const answer = cloudflare.fetchMock.getMockImplementation()!;
+    cloudflare.fetchMock.mockImplementation(async (url, init) => String(url).includes('/email/') ? new Response(null, { status: 500 }) : answer(url, init));
+    await saveNote({ kind: 'guestbook', message: 'Hello wall' });
+    expect(cloudflare.rows()).toHaveLength(1);
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
   });
 });
 
 describe('approved notes loading', () => {
-  it.each(['guestbook', 'matrix'] as const)('loads up to 100 approved %s notes', async (kind) => {
-    fetchMock.mockResolvedValue(Response.json([
-      { number: 7, body: '## Message\nHello wall\n## Name\nAnonymous', created_at: '2026-11-20T00:00:00Z' },
-    ]));
-    expect(await getApprovedNotes(kind)).toEqual([
-      { id: 7, message: 'Hello wall', name: '', createdAt: '2026-11-20T00:00:00Z' },
-    ]);
-    const url = new URL(String(fetchMock.mock.calls[0][0]));
-    expect(url.searchParams.get('per_page')).toBe('100');
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer fallback-token' });
+  it('lists the newest 100 first', async () => {
+    const insert = cloudflare.db.prepare("INSERT INTO notes (kind, status, message, created_at, review_key) VALUES ('guestbook', 'approved', ?, ?, ?)");
+    for (let i = 0; i < 101; i++) insert.run(`note ${i}`, new Date(Date.UTC(2026, 0, 1 + i)).toISOString(), String(i));
+    const entries = await getApprovedNotes('guestbook');
+    expect(entries).toHaveLength(100);
+    expect(entries[0].message).toBe('note 100');
   });
 
-  it('distinguishes an empty success from a failed upstream', async () => {
-    expect(await getApprovedNotes('guestbook')).toEqual([]);
-    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
-    await expect(getApprovedNotes('guestbook')).rejects.toThrow();
-  });
-
-  it('does not represent missing configuration as an empty wall', async () => {
-    vi.stubEnv('GITHUB_FEEDBACK_TOKEN', '');
-    await expect(getApprovedNotes('guestbook')).rejects.toThrow('not configured');
+  it('fails loudly when storage is missing or down, so it never looks like an empty wall', async () => {
+    cloudflare.fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await expect(getApprovedNotes('guestbook')).rejects.toThrow('503');
     expect((await GET()).status).toBe(503);
-    expect(fetchMock).not.toHaveBeenCalled();
+    vi.stubEnv('NOTES_API_TOKEN', '');
+    await expect(getApprovedNotes('guestbook')).rejects.toThrow('not configured');
   });
 
-  it('rate limits public GET to 60 requests per minute per trusted IP', async () => {
-    vi.useFakeTimers();
-    fetchMock.mockImplementation(async () => Response.json([]));
-    const request = (ip: string) => new Request('http://localhost/api/guestbook', {
-      headers: { 'x-real-ip': ip },
-    }) as NextRequest;
-    for (let index = 0; index < 60; index++) {
-      expect((await GET(request('192.0.2.60'))).status).toBe(200);
-    }
-    const limited = await GET(request('::ffff:192.0.2.60'));
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get('Retry-After')).toBe('60');
-    expect(fetchMock).toHaveBeenCalledTimes(60);
-    expect((await GET(request('192.0.2.61'))).status).toBe(200);
-    vi.advanceTimersByTime(60_000);
-    const recovered = await GET(request('192.0.2.60'));
-    expect(recovered.status).toBe(200);
-    expect(recovered.headers.get('Cache-Control')).toContain('s-maxage=600');
-    expect(fetchMock).toHaveBeenCalledTimes(62);
-  });
-
-  it('keeps the public GET empty-success response and larger page size', async () => {
-    const response = await GET();
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ entries: [] });
-    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('per_page')).toBe('100');
-  });
-
-  it.each([401, 403, 500])('returns a recoverable public GET failure for GitHub %s', async (status) => {
-    fetchMock.mockResolvedValue(new Response(null, { status }));
-    const response = await GET();
-    expect(response.status).toBe(503);
-    expect(await response.json()).toHaveProperty('error');
-  });
-
-  it('aborts timed-out loads rather than reporting an empty success', async () => {
+  it('gives up on a hung request', async () => {
     vi.useFakeTimers();
     vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
       const controller = new AbortController();
       setTimeout(() => controller.abort(new DOMException('Aborted', 'TimeoutError')), ms);
       return controller.signal;
     });
-    fetchMock.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+    cloudflare.fetchMock.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
     }));
-    const load = getApprovedNotes('guestbook');
-    const assertion = expect(load).rejects.toThrow('Aborted');
-    await vi.advanceTimersByTimeAsync(GITHUB_API_TIMEOUT_MS);
+    const assertion = expect(getApprovedNotes('guestbook')).rejects.toThrow('Aborted');
+    await vi.advanceTimersByTimeAsync(NOTES_TIMEOUT_MS);
     await assertion;
-    const response = GET();
-    await vi.advanceTimersByTimeAsync(GITHUB_API_TIMEOUT_MS);
-    expect((await response).status).toBe(503);
-    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rate limits public GET to 60 requests per minute per trusted IP', async () => {
+    vi.useFakeTimers();
+    const request = (ip: string) => new Request('http://localhost/api/guestbook', { headers: { 'x-real-ip': ip } }) as NextRequest;
+    for (let index = 0; index < 60; index++) expect((await GET(request('192.0.2.60'))).status).toBe(200);
+    const limited = await GET(request('::ffff:192.0.2.60'));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBe('60');
+    expect(cloudflare.fetchMock).toHaveBeenCalledTimes(60);
+    expect((await GET(request('192.0.2.61'))).status).toBe(200);
+    vi.advanceTimersByTime(60_000);
+    const recovered = await GET(request('192.0.2.60'));
+    expect(recovered.status).toBe(200);
+    expect(recovered.headers.get('Cache-Control')).toContain('s-maxage=600');
   });
 });

@@ -5,7 +5,7 @@ import GuestbookPendingEmptyGate from '@/components/GuestbookPendingEmptyGate';
 import GuestbookPendingNotes from '@/components/GuestbookPendingNotes';
 import GuestbookWall from '@/components/GuestbookWall';
 import { GuestbookEmptyState } from '@/components/GuestbookEmptyState';
-import { getApprovedEntries } from '@/lib/guestbook.server';
+import { getApprovedNotes } from '@/lib/notes.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 import Lettering from '@/components/ui/Lettering';
 import title from '@/components/ui/titles/guestbook.json';
@@ -13,9 +13,8 @@ import title from '@/components/ui/titles/guestbook.json';
 /**
  * Guestbook wall page.
  *
- * The header and submission form paint immediately while the GitHub-backed wall
- * streams inside `<Suspense>`, preventing 1-10s route freezes when the 60s Data
- * Cache (`next: { revalidate: 60 }`) misses on slow mobile networks.
+ * The header and submission form paint immediately while the wall streams inside `<Suspense>`, so a miss in the 60s
+ * data cache never holds up the page.
  */
 
 interface GuestbookPageProps {
@@ -43,7 +42,7 @@ function GuestbookWallSkeleton() {
 }
 
 export async function GuestbookWallSection({ currentPage }: { currentPage: number }) {
-  const result = await getApprovedEntries().catch(() => null);
+  const result = await getApprovedNotes('guestbook').catch(() => null);
   const allEntries = result ?? [];
   const unavailable = result === null;
 

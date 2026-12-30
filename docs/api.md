@@ -12,9 +12,9 @@ These endpoints serve the portfolio UI. They are not a versioned third-party API
 | `POST /api/voice/facts` | Retrieve live voice context | Accepts a site-fact query up to 240 characters and returns a compact fact snippet for a Live tool response. |
 | `GET /api/tts` | Read local TTS status | Returns queue, public settings, and voice revision when the active TTS role is local. |
 | `POST /api/tts` | Synthesize speech | Requires `text`. Normal responses are WAV; set `stream: true`, `?stream=1`, or `Accept: application/x-ndjson` for chunked PCM frames. |
-| `GET /api/guestbook` | Read approved guestbook entries | Returns approved entries (including optional mini-sketch SVG data) from the configured GitHub repository. |
-| `POST /api/guestbook` | Submit a guestbook entry | Accepts a name, message, and optional quantized vector polyline `sketch`; submission creates a pending GitHub Issue when configured. |
-| `POST /api/feedback` | Submit website feedback | Accepts `bug`, `idea`, `kudos`, or `other`, plus a message and optional contact/page metadata. |
+| `GET /api/guestbook` | Read approved guestbook entries | Returns approved entries (including optional mini-sketch SVG data) from the notes database. |
+| `POST /api/guestbook` | Submit a guestbook entry | Accepts a name, message, and optional quantized vector polyline `sketch`; the note is stored as pending and emailed to Dhruv with a private `/guestbook/review/<key>` link that approves or declines it. |
+| `POST /api/feedback` | Submit website feedback | Accepts `bug`, `idea`, `kudos`, or `other`, plus a message and optional contact/page metadata. Stored privately and emailed to Dhruv. |
 
 `POST /api/chat` accepts an omitted model as the default selection. Unsupported model identifiers, oversized request bodies, invalid image types, and images sent to text-only models are rejected. See [AI and RAG](ai-and-rag.md) for the current allowlist.
 

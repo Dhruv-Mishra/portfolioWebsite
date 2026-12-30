@@ -58,10 +58,6 @@ export const LLM_SUGGESTIONS_PARAMS = {
   maxTokens: 48,
 } as const;
 
-// ── External API config ──────────────────────────────────────────────
-export const GITHUB_API_VERSION = '2022-11-28';
-export const GITHUB_API_TIMEOUT_MS = 10_000;
-
 /**
  * Whether to log raw LLM responses to the server console.
  * Reads LOG_RAW env var. Always disabled in production.

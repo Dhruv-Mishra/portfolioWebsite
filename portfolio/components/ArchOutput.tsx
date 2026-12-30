@@ -58,7 +58,7 @@ const TOPOLOGY_NODES: readonly TopologyNode[] = [
   {
     id: 'data-ai',
     layer: 'Data & AI',
-    summary: `${PROJECTS.length} projects · ${SITE_TOOL_NAMES.length} voice/chat tools · ${CHAT_MODELS.length} chat LLMs · prebuilt RAG embeddings · GitHub Issues guestbook`,
+    summary: `${PROJECTS.length} projects · ${SITE_TOOL_NAMES.length} voice/chat tools · ${CHAT_MODELS.length} chat LLMs · prebuilt RAG embeddings · Cloudflare D1 guestbook`,
   },
 ];
 

@@ -1,222 +1,129 @@
 import 'server-only';
 
-/**
- * Shared GitHub-issue-backed note store.
- *
- * Used by TWO surfaces:
- *   - `/guestbook` (kind: "guestbook") — the longstanding visitor wall.
- *   - `/matrix-notes` (kind: "matrix") — the secret post-escape notes wall,
- *     unlocked only by clicking ESCAPE THE MATRIX inside the matrix overlay.
- *
- * Why share instead of forking? Both surfaces have the same storage needs:
- *   - A pending-review queue + human approval step via a GitHub label flip.
- *   - Input validation (length, URL-ban, honeypot) at the route level.
- *   - Markdown-escaping to neuter injection on the issue body we render.
- *   - Minimal issue bodies that omit visitor network/browser metadata.
- *
- * Parameterizing the labels + env var names is the ONLY difference between
- * the two surfaces. Extracting this module keeps sanitization and persistence
- * behavior consistent while route-level rate limiting remains independent.
- *
- * Contract:
- *   - `kind` is the discriminator — "guestbook" or "matrix".
- *   - Each kind reads its own `GITHUB_{KIND}_REPO` / `GITHUB_{KIND}_TOKEN` env
- *     pair, with the existing guestbook env vars as the legacy fallback so
- *     live deployments keep working without re-provisioning. Matrix notes
- *     re-use the guestbook repo by default (falling back through the same
- *     chain guestbook uses today).
- *   - Pending label is `{kind}-pending`; approved label is `{kind}-approved`.
- *     Dhruv relabels `pending → approved` from the GitHub UI to publish.
- *   - Issue body shape is the SAME across kinds so `parseIssueBody` in
- *     `lib/guestbook.ts` handles both.
- */
-
-import { GITHUB_API_VERSION, GITHUB_API_TIMEOUT_MS } from '@/lib/llmConfig';
-import { parseIssueBody, type GuestbookEntry } from '@/lib/guestbook';
-import { parseGuestbookSketch } from '@/lib/guestbookSketch';
-import { sanitizeMarkdown } from '@/lib/markdownEscape';
-
-/** Note kind discriminator. Controls label names + env var lookup. */
-export type NoteKind = 'guestbook' | 'matrix';
+import { randomBytes } from 'node:crypto';
+import type { GuestbookEntry } from '@/lib/guestbook';
+import { PERSONAL_LINKS, SITE } from '@/lib/links';
 
 /**
- * Resolve the GitHub repo for the given note kind. Falls back to the
- * guestbook/feedback env chain so matrix notes deploy zero-config on top
- * of an existing guestbook install. Returns undefined if nothing is set —
- * callers should 500 with a "not configured" message in that case.
+ * Visitor notes (guestbook, matrix wall, feedback) in a private Cloudflare D1 database, reached over its HTTP API.
+ * A new note is stored as pending and emailed to Dhruv; wall notes carry a private link to approve or decline them.
+ * The table is scripts/notes-schema.sql.
  */
-export function resolveNotesRepo(kind: NoteKind): string | undefined {
-  if (kind === 'matrix') {
-    return (
-      process.env.GITHUB_MATRIX_NOTES_REPO?.trim() ||
-      process.env.GITHUB_GUESTBOOK_REPO?.trim() ||
-      process.env.GITHUB_FEEDBACK_REPO?.trim() || undefined
-    );
-  }
-  // guestbook
-  return process.env.GITHUB_GUESTBOOK_REPO?.trim() || process.env.GITHUB_FEEDBACK_REPO?.trim() || undefined;
-}
 
-/** Resolve the GitHub token for the given note kind — same fallback chain. */
-export function resolveNotesToken(kind: NoteKind): string | undefined {
-  if (kind === 'matrix') {
-    return (
-      process.env.GITHUB_MATRIX_NOTES_TOKEN?.trim() ||
-      process.env.GITHUB_GUESTBOOK_TOKEN?.trim() ||
-      process.env.GITHUB_FEEDBACK_TOKEN?.trim() || undefined
-    );
-  }
-  return process.env.GITHUB_GUESTBOOK_TOKEN?.trim() || process.env.GITHUB_FEEDBACK_TOKEN?.trim() || undefined;
-}
+export type NoteKind = 'guestbook' | 'matrix' | 'feedback';
+export type NoteStatus = 'pending' | 'approved' | 'declined';
 
-function pendingLabel(kind: NoteKind): string {
-  return kind === 'matrix' ? 'matrix-notes-pending' : 'guestbook-pending';
-}
-
-function approvedLabel(kind: NoteKind): string {
-  return kind === 'matrix' ? 'matrix-notes-approved' : 'guestbook-approved';
-}
-
-function issuePrefix(kind: NoteKind): string {
-  return kind === 'matrix' ? '[matrix-notes]' : '[guestbook]';
-}
-
-interface CreatePendingIssueArgs {
+export interface NewNote {
   kind: NoteKind;
   message: string;
-  name: string;
-  ip: string;
+  name?: string;
   sketch?: string;
+  category?: string;
+  contact?: string;
+  page?: string;
 }
 
-/**
- * Create a `{kind}-pending` GitHub issue. Dhruv relabels to `{kind}-approved`
- * from the GitHub UI to surface the entry on the wall.
- *
- * Throws on network failure / non-2xx response. 10s upstream timeout via
- * AbortController. Sanitizes markdown-injection vectors on both the message
- * and the signer name before embedding them into the issue body.
- */
-export async function createPendingNoteIssue({
-  kind,
-  message,
-  name,
-  sketch,
-}: CreatePendingIssueArgs): Promise<void> {
-  const repo = resolveNotesRepo(kind);
-  const token = resolveNotesToken(kind);
-  if (!repo || !token) {
-    throw new Error(`${kind} notes not configured`);
-  }
+export const NOTES_TIMEOUT_MS = 10_000;
 
-  const sanitizedMessage = sanitizeMarkdown(message);
-  const sanitizedName = sanitizeMarkdown(name || 'Anonymous');
-  const validatedSketch = sketch && parseGuestbookSketch(sketch) ? sketch.trim() : undefined;
+const REVIEW_KEY = /^[\w-]{43}$/;
+const WALL_LIMIT = 100;
+const ENTRY_COLUMNS = 'id, name, message, sketch, created_at';
 
-  const title =
-    `${issuePrefix(kind)} ${sanitizedMessage.slice(0, 50)}${sanitizedMessage.length > 50 ? '...' : ''}`;
-
-  const bodyLines = [
-    '## Message',
-    '',
-    sanitizedMessage,
-    '',
-    '## Name',
-    '',
-    sanitizedName,
-  ];
-
-  if (validatedSketch) {
-    bodyLines.push('', '## Sketch', '', '```sketch', validatedSketch, '```');
-  }
-
-  bodyLines.push('', `_Submitted via portfolio website ${kind === 'matrix' ? 'matrix-notes' : 'guestbook'}_`);
-
-  const issueBody = bodyLines.join('\n');
-
-  const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github+json',
-      'X-GitHub-Api-Version': GITHUB_API_VERSION,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      title,
-      body: issueBody,
-      labels: [pendingLabel(kind)],
-    }),
-    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => 'Unknown error');
-    throw new Error(`GitHub API error (${res.status}): ${errText}`);
-  }
-}
-
-interface GitHubIssueSummary {
-  number: number;
-  body: string | null;
+interface EntryRow {
+  id: number;
+  name: string;
+  message: string;
+  sketch: string | null;
   created_at: string;
 }
 
-export interface GetApprovedNotesOptions {
-  cacheMode?: 'no-store' | 'revalidate';
+async function callCloudflare<T>(path: string, body: unknown, init?: RequestInit): Promise<T> {
+  const account = process.env.NOTES_ACCOUNT_ID?.trim();
+  const token = process.env.NOTES_API_TOKEN?.trim();
+  if (!account || !token) throw new Error('Notes storage is not configured');
+
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(NOTES_TIMEOUT_MS),
+    ...init,
+  });
+  if (!response.ok) throw new Error(`Cloudflare ${path.split('/')[0]} request failed (${response.status})`);
+  return ((await response.json()) as { result: T }).result;
 }
 
-/**
- * Fetch all `{kind}-approved` GitHub issues, parse bodies, and return a clean
- * entry list. Used by the wall SSR render — invokes GitHub directly (not our
- * own GET route) to save a hop during `revalidate` regeneration.
- *
- * Throws on missing configuration or upstream failure so callers can distinguish
- * an unavailable wall from a successfully loaded empty one.
- */
+async function query<Row>(sql: string, params: (string | null)[], init?: RequestInit): Promise<Row[]> {
+  const database = process.env.NOTES_DATABASE_ID?.trim();
+  if (!database) throw new Error('Notes storage is not configured');
+  const [statement] = await callCloudflare<{ results: Row[] }[]>(`d1/database/${database}/query`, { sql, params }, init);
+  return statement.results;
+}
+
+function toEntry({ id, name, message, sketch, created_at }: EntryRow): GuestbookEntry {
+  return { id, name, message, createdAt: created_at, ...(sketch ? { sketch } : {}) };
+}
+
+/** Stores a note, then emails it. The email is never awaited: a note that is saved has succeeded. */
+export async function saveNote(note: NewNote): Promise<void> {
+  const reviewKey = randomBytes(32).toString('base64url');
+  await query(
+    'INSERT INTO notes (kind, name, message, sketch, category, contact, page, review_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [note.kind, note.name ?? '', note.message, note.sketch ?? null, note.category ?? null, note.contact ?? null, note.page ?? null, reviewKey],
+  );
+  void emailNote(note, reviewKey).catch((error) => console.error(`[notes] email for a new ${note.kind} note failed:`, error));
+}
+
+async function emailNote(note: NewNote, reviewKey: string): Promise<void> {
+  const { host } = new URL(SITE.url);
+  const from = note.name || 'someone anonymous';
+  const details = note.kind === 'feedback'
+    ? [`Category: ${note.category}`, `Page: ${note.page}`, `Contact: ${note.contact || 'not given'}`]
+    : [
+        `Signed: ${from}`,
+        ...(note.sketch ? ['It comes with a doodle.'] : []),
+        '',
+        `Approve or decline it: ${(process.env.SITE_URL?.trim() || SITE.url).replace(/\/+$/, '')}/guestbook/review/${reviewKey}`,
+      ];
+  await callCloudflare('email/sending/send', {
+    to: PERSONAL_LINKS.email.replace('mailto:', ''),
+    from: { address: `notes@${host}`, name: host },
+    subject: note.kind === 'feedback' ? `New feedback: ${note.category}` : `New ${note.kind} note from ${from}`,
+    text: [note.message, '', ...details].join('\n'),
+  });
+}
+
+/** Approved notes for a wall, newest first. Throws when storage is unavailable, so a failure never looks like an empty wall. */
 export async function getApprovedNotes(
-  kind: NoteKind,
-  options: GetApprovedNotesOptions = {},
+  kind: Exclude<NoteKind, 'feedback'>,
+  cache: Pick<RequestInit, 'cache' | 'next'> = { next: { revalidate: 60 } },
 ): Promise<GuestbookEntry[]> {
-  const repo = resolveNotesRepo(kind);
-  const token = resolveNotesToken(kind);
-  if (!repo || !token) throw new Error(`${kind} notes not configured`);
+  const rows = await query<EntryRow>(
+    `SELECT ${ENTRY_COLUMNS} FROM notes WHERE kind = ? AND status = 'approved' ORDER BY created_at DESC LIMIT ${WALL_LIMIT}`,
+    [kind],
+    cache,
+  );
+  return rows.map(toEntry);
+}
 
-  const cacheInit: RequestInit = options.cacheMode === 'no-store'
-    ? { cache: 'no-store' }
-    : { next: { revalidate: 60 } };
+export interface ReviewedNote {
+  entry: GuestbookEntry;
+  kind: NoteKind;
+  status: NoteStatus;
+}
 
-  try {
-    // One GitHub page (100 notes) is plenty for this small wall; upstream pagination can wait.
-    const res = await fetch(
-      `https://api.github.com/repos/${repo}/issues?labels=${approvedLabel(
-        kind,
-      )}&state=open&per_page=100&sort=created&direction=desc`,
-      {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
-          'X-GitHub-Api-Version': GITHUB_API_VERSION,
-        },
-        signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
-        ...cacheInit,
-      },
-    );
+/** The note a review link points at, or null when the key matches nothing. */
+export async function findNoteForReview(reviewKey: string): Promise<ReviewedNote | null> {
+  if (!REVIEW_KEY.test(reviewKey)) return null;
+  const [row] = await query<EntryRow & { kind: NoteKind; status: NoteStatus }>(
+    `SELECT ${ENTRY_COLUMNS}, kind, status FROM notes WHERE review_key = ? AND kind != 'feedback'`,
+    [reviewKey],
+    { cache: 'no-store' },
+  );
+  return row ? { entry: toEntry(row), kind: row.kind, status: row.status } : null;
+}
 
-    if (!res.ok) {
-      throw new Error(`GitHub list issues failed (${res.status})`);
-    }
-
-    const issues = (await res.json()) as GitHubIssueSummary[];
-    return issues.map((issue) => {
-      const { message, name, sketch } = parseIssueBody(issue.body ?? '');
-      return sketch
-        ? { id: issue.number, message, name, createdAt: issue.created_at, sketch }
-        : { id: issue.number, message, name, createdAt: issue.created_at };
-    });
-  } catch (err) {
-    console.error(`[${kind}] getApprovedNotes failed:`, err);
-    throw err;
-  }
+export async function setNoteStatus(reviewKey: string, status: Exclude<NoteStatus, 'pending'>): Promise<void> {
+  if (!REVIEW_KEY.test(reviewKey)) return;
+  await query("UPDATE notes SET status = ? WHERE review_key = ? AND kind != 'feedback'", [status, reviewKey]);
 }

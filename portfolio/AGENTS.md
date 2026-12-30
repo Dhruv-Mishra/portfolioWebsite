@@ -21,7 +21,7 @@ Scope: the Next.js application under this directory.
 | **Site Tools** | `lib/siteTools.ts`, `lib/siteToolDeclarations.ts`, `lib/siteToolExecutor.ts` | Shared Voice + Chat action schemas, validation (`lib/siteToolValidation.ts`), and browser execution |
 | **Terminal Commands** | `lib/terminalCommandNames.ts`, `lib/terminalCommands.tsx`, `lib/siteTools.ts`, `lib/chatContext.server.ts` | Terminal parser, voice `run_terminal_command` allowlist, chat grounding, and `content/facts/site/terminal.md` |
 | **Animations** | `app/motion.css`, `components/ui/Presence.tsx`, WAAPI `lib/flight.ts` + `lib/fasteners.ts`, page turns `lib/pageTurn.ts` | Reuse the `enter`/`leave` pair before adding keyframes; transforms and opacity only; no `framer-motion`; respect reduced motion. Style rules: `../docs/look-and-feel.md` |
-| **Guestbook & Sketches** | `lib/guestbookSketch.ts`, `lib/guestbook.ts`, `lib/notes.server.ts` | `/guestbook` form & wall, `/api/guestbook`, quantized vector polyline mini-sketches |
+| **Guestbook & Sketches** | `lib/guestbookSketch.ts`, `lib/guestbook.ts`, `lib/notes.server.ts` | `/guestbook` form & wall, `/guestbook/review/[key]`, `/api/guestbook`, `scripts/notes-schema.sql`, quantized vector polyline mini-sketches |
 | **Textures, Title & Preloads** | `lib/lookBoot.ts`, `app/look.css`, `scripts/build-textures.py`, `scripts/build-lettering.py` | Pre-paint surface/chalkboard AVIF+WebP preloads, `lib/lookPrefs.ts` defaults, `public/resources/textures/` |
 
 ## Commands

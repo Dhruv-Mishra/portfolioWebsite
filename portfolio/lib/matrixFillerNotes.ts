@@ -10,8 +10,8 @@
  * Trinity / Morpheus as signers, "wake up" / "the red pill" cadence) without
  * reciting the film. Lean toward thoughtful one-liners rather than quotes.
  *
- * IDs are intentionally NEGATIVE so they cannot collide with GitHub issue
- * numbers (always positive). `createdAt` is a hand-picked set of fixed ISO
+ * IDs are intentionally NEGATIVE so they cannot collide with stored note
+ * IDs (always positive). `createdAt` is a hand-picked set of fixed ISO
  * timestamps spread across a few weeks so the existing `formatRelativeOrShort`
  * helper renders them as short absolute dates ("Mar 28") rather than
  * fluctuating relative labels that would change per page load.

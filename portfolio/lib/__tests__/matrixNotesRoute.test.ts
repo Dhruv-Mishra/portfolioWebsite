@@ -1,16 +1,14 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { createPendingNoteIssueMock, getApprovedNotesMock } = vi.hoisted(() => ({
-  createPendingNoteIssueMock: vi.fn(async () => undefined),
+const { saveNoteMock, getApprovedNotesMock } = vi.hoisted(() => ({
+  saveNoteMock: vi.fn(async () => undefined),
   getApprovedNotesMock: vi.fn(async () => []),
 }));
 
 vi.mock('@/lib/notes.server', () => ({
-  createPendingNoteIssue: createPendingNoteIssueMock,
+  saveNote: saveNoteMock,
   getApprovedNotes: getApprovedNotesMock,
-  resolveNotesRepo: vi.fn(() => 'owner/repo'),
-  resolveNotesToken: vi.fn(() => 'test-token'),
 }));
 
 import { GET, POST } from '@/app/api/matrix-notes/route';
@@ -59,7 +57,7 @@ describe('matrix notes API access control', () => {
 
     expect(getResponse.status).toBe(404);
     expect(postResponse.status).toBe(404);
-    expect(createPendingNoteIssueMock).not.toHaveBeenCalled();
+    expect(saveNoteMock).not.toHaveBeenCalled();
   });
 
   it('does not treat the escape query parameter as authority', async () => {
@@ -73,12 +71,12 @@ describe('matrix notes API access control', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(getApprovedNotesMock).toHaveBeenCalledWith('matrix', { cacheMode: 'no-store' });
+    expect(getApprovedNotesMock).toHaveBeenCalledWith('matrix', { cache: 'no-store' });
     expect(await response.json()).toHaveProperty('entries');
   });
 
   it('falls back to the filler wall when approved notes cannot load', async () => {
-    getApprovedNotesMock.mockRejectedValueOnce(new Error('GitHub unavailable'));
+    getApprovedNotesMock.mockRejectedValueOnce(new Error('storage unavailable'));
     const response = await GET(createRequest('GET', { cookie: issueMatrixNotesAccessToken() }));
     expect(response.status).toBe(200);
     expect((await response.json()).entries.length).toBeGreaterThan(0);
@@ -91,7 +89,7 @@ describe('matrix notes API access control', () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(createPendingNoteIssueMock).toHaveBeenCalledWith(expect.objectContaining({
+    expect(saveNoteMock).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'matrix',
       message: 'A valid transmission',
       name: 'Neo',
@@ -106,7 +104,7 @@ describe('matrix notes API access control', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'Message too long.' });
-    expect(createPendingNoteIssueMock).not.toHaveBeenCalled();
+    expect(saveNoteMock).not.toHaveBeenCalled();
   });
 
   it('enforces minimum name length consistently with the guestbook', async () => {
@@ -116,6 +114,6 @@ describe('matrix notes API access control', () => {
     }));
 
     expect(response.status).toBe(400);
-    expect(createPendingNoteIssueMock).not.toHaveBeenCalled();
+    expect(saveNoteMock).not.toHaveBeenCalled();
   });
 });

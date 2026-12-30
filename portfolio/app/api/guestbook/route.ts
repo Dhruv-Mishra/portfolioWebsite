@@ -1,19 +1,12 @@
 // app/api/guestbook/route.ts — Guestbook submission + listing API.
 //
-// POST creates a `guestbook-pending` GitHub issue for Dhruv to review.
-// GET lists `guestbook-approved` entries for client-side fetch (the wall page SSRs via
-// `getApprovedEntries()` directly, but this endpoint exists for future use / revalidation).
+// POST stores a pending note for Dhruv to review. GET lists approved ones; the wall page reads them directly.
 
 import { NextRequest } from 'next/server';
 import { readJsonObjectOrError } from '@/lib/boundedJson.server';
 import { createServerRateLimiter, getClientIP } from '@/lib/serverRateLimit';
 import { validateOrigin } from '@/lib/validateOrigin';
-import {
-  createPendingIssue,
-  resolveGuestbookRepo,
-  resolveGuestbookToken,
-} from '@/lib/guestbook.server';
-import { getApprovedNotes } from '@/lib/notes.server';
+import { getApprovedNotes, saveNote } from '@/lib/notes.server';
 import { GUESTBOOK_LIMITS } from '@/lib/designTokens';
 import { encodeGuestbookSketch, parseGuestbookSketch } from '@/lib/guestbookSketch';
 
@@ -107,16 +100,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Ensure env is configured before hitting GitHub.
-    if (!resolveGuestbookRepo() || !resolveGuestbookToken()) {
-      console.error('[guestbook] Missing GITHUB_GUESTBOOK_TOKEN/REPO (or fallback FEEDBACK_*) env vars');
-      return Response.json({ error: 'Guestbook not configured' }, { status: 500 });
-    }
-
     try {
-      await createPendingIssue({ message, name, ip, sketch });
+      await saveNote({ kind: 'guestbook', message, name, sketch });
     } catch (err) {
-      console.error('[guestbook] createPendingIssue failed:', err);
+      console.error('[guestbook] saveNote failed:', err);
       return Response.json(
         { error: 'The pin fell out. Try again.' },
         { status: 502 },
@@ -146,17 +133,8 @@ export async function GET(request?: NextRequest) {
       { status: 429, headers: { 'Retry-After': String(retryAfter) } },
     );
   }
-  const repo = resolveGuestbookRepo();
-  const token = resolveGuestbookToken();
-  if (!repo || !token) {
-    return Response.json(
-      { error: 'Guestbook not configured' },
-      { status: 503 },
-    );
-  }
-
   try {
-    const entries = await getApprovedNotes('guestbook', { cacheMode: 'no-store' });
+    const entries = await getApprovedNotes('guestbook', { cache: 'no-store' });
     return Response.json({ entries }, { headers: LIST_CACHE_HEADERS });
   } catch (err) {
     console.error('[guestbook] GET error:', err);

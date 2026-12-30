@@ -13,14 +13,14 @@ flowchart LR
   TtsGateway[Next.js TTS gateway role]
   TtsWorker[Persistent Pocket TTS Python worker]
   Models[Groq, NVIDIA, or configured local model endpoint]
-  GitHub[GitHub Issues API]
+  Notes[Cloudflare D1 and Email Sending]
 
   Browser --> Cloudflare --> Nginx
   Nginx -->|application routes| App
   Nginx -->|/api/tts: local role or private gateway| TtsGateway
   TtsGateway --> TtsWorker
   App --> Models
-  App --> GitHub
+  App --> Notes
 ```
 
 Cloudflare is the public edge for CDN caching and TLS. The application does not currently place a Cloudflare Worker or other edge-compute service in the request path. Nginx accepts the Cloudflare origin path, enforces proxy and request controls, serves selected static assets from the standalone release, and forwards application traffic to Node.
@@ -230,7 +230,7 @@ Nginx and Next both defend the request boundary because they cover different fai
 | Portfolio facts & lab notes | Markdown files under `portfolio/content/facts/` and `portfolio/content/notes/` | Build-time embedding generation, `/notes` routes, and runtime bundle loading |
 | Retrieval bundle | Committed `portfolio/lib/facts.embeddings.json` | Read-only server runtime import |
 | Chat history integrity | Signed assistant payloads | Server verification before reuse |
-| Guestbook and feedback | GitHub Issues | Server-side GitHub API credentials |
+| Guestbook, matrix wall and feedback | Cloudflare D1, with Cloudflare Email Sending for new-note emails | Server-side API token limited to D1 and Email Sending |
 | Custom voice state | Persistent cache on the local TTS role | Server-only Python worker |
 | Provider and deployment secrets | Environment and protected VM configuration | Server and workflow execution only |
 

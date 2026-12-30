@@ -187,11 +187,11 @@ describe('feedback lifecycle and disclosure', () => {
     await act(async () => { await renderer.root.findAllByType('button').find((button) => button.children.includes('Send'))!.props.onClick(); });
   }
 
-  it('discloses public feedback and does not transmit browser fingerprint fields', async () => {
+  it('says who reads feedback and does not transmit browser fingerprint fields', async () => {
     const { renderer } = await opened();
     const contact = renderer.root.findByProps({ id: 'feedback-contact' });
-    expect(renderer.root.findByType('label').children.join('')).toMatch(/optional, public/i);
-    expect(renderer.root.findByProps({ id: contact.props['aria-describedby'] }).children.join('')).toMatch(/publicly on GitHub/);
+    expect(renderer.root.findByType('label').children.join('')).toMatch(/contact \(optional\)/i);
+    expect(renderer.root.findByProps({ id: contact.props['aria-describedby'] }).children.join('')).toMatch(/only Dhruv sees this/i);
     await act(async () => contact.props.onChange({ target: { value: '@visitor' } }));
     await send(renderer);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ category: 'bug', message: 'A helpful idea', contact: '@visitor', page: '/guestbook' });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { pageTurn, type PageTurn } from '@/lib/pageTurn';
 import { cn } from '@/lib/utils';
@@ -18,20 +18,48 @@ const PAGE_END = (
   </div>
 );
 
+/** Where each page was left. The browser restores only the document's scroll, and every page here scrolls its own box. */
+const scrollByPath = new Map<string, number>();
+
+/** Back and Forward reopen a page where it was left; a followed link starts at the top. */
+function useScrollRestoration(pathname: string) {
+  const shown = useRef(pathname);
+  const returningTo = useRef<string | null>(null);
+
+  // Added once: Next's router is a parent, so its listener comes later, and it swaps the page before it returns.
+  // Listeners on window run in the order they were added, whatever their capture flag.
+  useEffect(() => {
+    const onPopState = () => {
+      returningTo.current = window.location.pathname === shown.current ? null : window.location.pathname;
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  return useCallback((node: HTMLDivElement) => {
+    if (returningTo.current === pathname) node.scrollTop = scrollByPath.get(pathname) ?? 0;
+    returningTo.current = null;
+    shown.current = pathname;
+    return () => { scrollByPath.set(pathname, node.scrollTop); };
+  }, [pathname]);
+}
+
 export default function RouteScrollSurface({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const scrollRef = useScrollRestoration(pathname);
   const [trip, setTrip] = useState<{ path: string; turn?: PageTurn }>({ path: pathname });
   if (trip.path !== pathname) setTrip({ path: pathname, turn: pageTurn(trip.path, pathname) });
   const isChatRoute = pathname.startsWith('/chat');
 
   return (
-    // Keyed by route so each page mounts a fresh scroll container at the top.
+    // Keyed by route so each page mounts a fresh scroll container.
     <div
       key={pathname}
+      ref={scrollRef}
       className={cn(
         'relative z-10 h-full min-h-0',
         isChatRoute
-          // At 75rem the centred 300px underline clears the 390px tab rail, its 3rem inset and focus ring.
+          // From 75rem the title sits beside the tab rail; chat.css left-aligns it until there is room to centre it.
           ? 'min-h-0 min-w-0 max-w-full overflow-hidden p-0 pt-[var(--c-page-header-h)] min-[75rem]:pt-[max(1rem,env(safe-area-inset-top))]'
           : ROUTE_SCROLL_CLASSES,
       )}

@@ -9,6 +9,11 @@
 .chat-title { display: inline-block; transform: rotate(-1.5deg); }
 .chat-title .lettering { --max: 2.25rem; }
 .chat-sub { display: none; color: var(--c-ink-muted); font-size: var(--t-lead-md); }
+/* A centred title would run under the five tabs until the window is 100rem wide. */
+@media (min-width: 75rem) and (max-width: 100rem) {
+  .chat-head { padding-inline: 1.5rem; text-align: left; }
+  .chat-head > div { justify-content: flex-start; }
+}
 
 /* "Hear Dhruv" toggle pill — works cleanly on both the /chat header and the homepage desk widget. */
 .chat-hear-btn {

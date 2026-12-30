@@ -37,6 +37,25 @@ describe('finalizeAssistantReplyText', () => {
     expect(finalizeAssistantReplyText(raw)).toBe(expected);
   });
 
+  it.each([
+    'They reach Kusto and service health through structured tool calls.',
+    'It acts on the page through tool calls. Live demo at jarvis.whoisdhruv.com.',
+    'Each tool call (even a retry) is validated, and function calls never touch the DOM directly.',
+    'The hard part was an agent calling tools twice: every tool call: cheap, every mistake: not.',
+  ])('keeps sentences that talk about tool calls: %s', (reply) => {
+    expect(finalizeAssistantReplyText(reply)).toBe(reply);
+  });
+
+  it.each([
+    'On it\nTool call: navigate_to {"path":"/projects"}',
+    'On it. Calling tool open_project',
+    'On it\nfunction call: {"name":"set_theme"}',
+    'On it\ntool_call: do_something({"a":1})',
+    'On it\nTool call:',
+  ])('still strips a leaked call: %s', (raw) => {
+    expect(finalizeAssistantReplyText(raw)).toBe('On it.');
+  });
+
   it.each(['Already complete.', 'Really!', 'Why?', 'An ellipsis…', '~Open the project'])('preserves intentional terminal content: %s', (reply) => {
     expect(finalizeAssistantReplyText(reply)).toBe(reply);
   });

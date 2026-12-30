@@ -8,6 +8,7 @@ import DiscoFlagController from '@/components/DiscoFlagController';
 import SoundRouteListener from '@/components/SoundRouteListener';
 import ClickSoundListener from '@/components/ClickSoundListener';
 import AdminPrefsController from '@/components/AdminPrefsController';
+import BrowserChromeColor from '@/components/BrowserChromeColor';
 import ExperimentalFeaturesController from '@/components/ExperimentalFeaturesController';
 import VoiceModeController from '@/components/voice/VoiceModeController';
 
@@ -54,6 +55,7 @@ export default function EagerEnhancements() {
       <SoundRouteListener />
       <ClickSoundListener />
       <AdminPrefsController />
+      <BrowserChromeColor />
       <ExperimentalFeaturesController />
       <VoiceModeController />
       {isDesktop || hybridKeyboard.detected ? (

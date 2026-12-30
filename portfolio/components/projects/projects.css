@@ -245,6 +245,8 @@
 @container (min-width: 40rem) {
   /* Sits over the first column, however wide the page is around the wall. */
   .project-wall-title { margin-left: max(1.5rem, (100cqi - var(--c-project-wall-max-w)) / 2 + 1rem); }
+  /* Until the title fits left of the tabs, keep it under the one that hangs lowest. */
+  @media (max-width: 68rem) { .project-wall-title { margin-top: 1.25rem; } }
   .project-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.75rem 2.75rem; padding-top: 3rem; }
   .project-cards > li { rotate: var(--note-tilt); translate: 0 var(--note-drop); }
   .project-card-paper { padding: 2.25rem 1.5rem 1.25rem; }

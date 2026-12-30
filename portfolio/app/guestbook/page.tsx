@@ -58,12 +58,12 @@ export async function GuestbookWallSection({ currentPage }: { currentPage: numbe
   return (
     <>
       {!unavailable && !isEmpty && (
-        <p className="mt-6 text-center font-hand text-sm opacity-60">
+        <p className="mt-6 text-center font-hand text-sm text-[var(--c-ink-muted)]">
           {noteCount} {noteCount === 1 ? 'note' : 'notes'} pinned
           <span className="mx-2" aria-hidden="true">·</span>
           <Link
             href="/stickers"
-            className="underline decoration-dotted underline-offset-4 hover:opacity-100 transition-opacity"
+            className="underline decoration-dotted underline-offset-4 hover:text-[var(--c-ink)] transition-colors"
           >
             ✎ try the sticker album →
           </Link>

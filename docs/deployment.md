@@ -53,6 +53,8 @@ Static pages send `Cache-Control: public, s-maxage=86400, stale-while-revalidate
 
 Deploys and rollbacks copy the active release's `/_next/static` files into the release being activated and keep each build's files for three days after it stops serving, so edge-cached HTML from the previous build keeps working. Staging, production (in a dedicated post-canary job so partial rollouts still purge), and rollback workflows purge their hostname when `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CACHE_PURGE_TOKEN` (Zone → Cache Purge) secrets exist, retrying transient errors and failing loudly on error. `Authentication error` there means the token was rolled in Cloudflare after the secret was saved: save the new value with `gh secret set CLOUDFLARE_CACHE_PURGE_TOKEN`.
 
+Bot Fight Mode is off on purpose. The Free plan cannot exempt a crawler from it, and it challenged a resume-indexing bot and the GitHub runners that smoke-test each deploy, while stopping about ten scrapers a week. Verified search and AI crawlers were never blocked. The API routes keep their own protection: the WAF rules, rate limits, and origin checks.
+
 `no-transform` intentionally stops Cloudflare JavaScript Detections and Email Address Obfuscation from rewriting static pages. Cloudflare does not auto-inject the Web Analytics beacon on any route, so `components/Analytics.tsx` loads it on every page and reports to the zone's same-origin `/cdn-cgi/rum`; the zone-scoped token is rejected by `cloudflareinsights.com`.
 
 ## Operator Commands

@@ -36,7 +36,7 @@ export function GuestbookEmptyState() {
       </article>
 
       {/* Italic caption */}
-      <p className="font-hand italic text-lg md:text-xl text-[var(--c-ink)] opacity-60 mt-5 md:mt-6">
+      <p className="font-hand italic text-lg md:text-xl text-[var(--c-ink-muted)] mt-5 md:mt-6">
         be the first to sign ~
       </p>
     </div>

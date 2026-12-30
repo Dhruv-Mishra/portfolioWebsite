@@ -177,6 +177,38 @@ def chalk_grain(n=256, seed=10):
     return a
 
 
+def chalk_rub(w=216, h=232, takes=3, seed=41):
+    """Mask alpha: tabs rubbed in with the side of a chalk stick, `takes` of them side by side.
+
+    Slanted strokes (the slope the titles are hatched on) press the chalk against the tooth of the board, stop a little
+    short of the tab's edge or past it, and leave dust around it. Tabs hang from the top, so that edge runs off."""
+    rng, n, pitch, room, r = np.random.default_rng(seed), 512, 15, 9, 20
+
+    def take():
+        y, x = np.mgrid[0:h, 0:w].astype(float)
+        u, v = x * 0.447 - y * 0.894, x * 0.894 + y * 0.447  # along and across the strokes
+        at = lambda f, a, b: f[np.round(a).astype(int) % n, np.round(b).astype(int) % n]
+        grain, drag, slow = noise(rng, n, 0.75), noise(rng, n, 0.8, 16), noise(rng, n, 26)
+        corner = r - np.hypot(x - np.clip(x, room + r, w - room - r), y - np.minimum(y, h - room - r))
+        rounded = (y > h - room - r) & ((x < room + r) | (x > w - room - r))
+        pressure = np.full((h, w), -3.0)
+        for i, centre in enumerate(np.arange(v.min(), v.max() + pitch, pitch)):
+            half = pitch * rng.uniform(0.56, 0.72)
+            across = np.abs(v - centre - rng.normal(0, 1.6) - 1.4 * at(slow, u + i * 40, v * 0))
+            left, right, foot = rng.normal(0, 2.6, 3)
+            inside = np.minimum.reduce([x - room - left, w - room - right - x, h - room - foot - y])
+            inside = np.where(rounded, np.minimum(inside, corner), inside)
+            on = (1 - smoothstep(half - 2.5, half + 2.5, across)) * smoothstep(-1.6, 1.6, inside)
+            stroke = (rng.uniform(0.15, 0.65) + 0.25 * at(slow, u, v)) * on - 1.4 * (1 - on)
+            pressure = np.maximum(pressure, np.where(on > 0.02, stroke, -3))
+        tooth = 0.31 * at(grain, y, x) + 0.34 * at(drag, v, u)
+        chalk = 0.95 * smoothstep(-0.42, 0.42, pressure - tooth)
+        dust = blur(np.pad(chalk, 40, mode="edge"), 7)[40:-40, 40:-40]
+        return np.maximum(chalk, 0.2 * dust) * 255
+
+    return np.hstack([take() for _ in range(takes)])
+
+
 def wrap_apply(acc, patch, y0, x0, op):
     iy, ix = np.arange(y0, y0 + patch.shape[0]) % acc.shape[0], np.arange(x0, x0 + patch.shape[1]) % acc.shape[1]
     acc[np.ix_(iy, ix)] = op(acc[np.ix_(iy, ix)], patch)
@@ -380,16 +412,17 @@ def main():
         ("cork", lambda: cork(args.cache), 45_000, "quality"),
         ("wood-2", lambda: wood(args.cache), 9_000, "quality"),
         ("chalk-grain-2", lambda: white(chalk_grain(n=128)), 11_000, "alpha_quality"),
+        ("chalk-rub", lambda: white(half(chalk_rub())), 13_000, "alpha_quality"),
         ("coffee-ring-2", lambda: np.dstack([np.full((384, 384, 3), (0x7A, 0x4A, 0x1E), float), coffee_ring()]), 8_000, "alpha_quality"),
     ]
-    avif_overlays = {"chalk-smudge-2", "coffee-ring-2"}
+    avif_overlays = {"chalk-smudge-2": 68, "coffee-ring-2": 68, "chalk-rub": 34}
     for name, make, budget, knob in jobs:
         if not only or name in only:
             arr = make()
             save(args.out / f"{name}.webp", arr, budget, knob)
             if name in avif_overlays:
                 Image.fromarray(np.round(arr).clip(0, 255).astype(np.uint8), "RGBA").save(
-                    args.out / f"{name}.avif", "AVIF", quality=68, speed=2,
+                    args.out / f"{name}.avif", "AVIF", quality=avif_overlays[name], speed=2,
                 )
     # The book spine shows only a sliver of these, so it gets small crops of its own.
     spines = (("canvas-spine", "canvas-weave", lambda w, h: ((w - 64) // 2, 0, (w + 64) // 2, h)), ("wood-spine", "wood-2", lambda w, h: (0, 0, 16, h)))

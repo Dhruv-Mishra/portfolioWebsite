@@ -9,6 +9,7 @@
   --tex-cork: url("/resources/textures/cork.webp");
   --tex-wood: url("/resources/textures/wood-2.webp");
   --tex-chalk: url("/resources/textures/chalk-grain-2.webp");
+  --tex-rub: image-set(url("/resources/textures/chalk-rub.avif") type("image/avif"), url("/resources/textures/chalk-rub.webp") type("image/webp"));
   --tex-coffee: image-set(url("/resources/textures/coffee-ring-2.avif") type("image/avif"), url("/resources/textures/coffee-ring-2.webp") type("image/webp"));
 
   --c-grid-opacity: 0.1;
@@ -373,61 +374,38 @@ html:not(.dark):not([data-reduced-motion]) .decor {
   clip-path: polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%);
 }
 
-/* On the chalkboards each tab is a small slate in an oak frame, the wood of the board's own edge (.page-binding, same
-   condition). Its colour is hatched in like the titles, above the label so the words sit on clean slate, and the current
-   page is underlined. The frame comes out of the padding, so a slate is exactly the size of a paper tab. */
+/* On the chalkboards each tab is rubbed in with the side of the chalk, on the slant the titles are hatched on: three takes
+   in one image, so neighbours differ. The soft patch in the mask is the chalk pressed harder where the word sits, and
+   keeps it readable if the image never comes. The current page is gone over a second time, with another take. */
 html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]):not([data-disco="on"]):not([data-lite]) {
   & .nav-tab {
-    --frame: 4px;
-    --slate: color-mix(in srgb, var(--c-paper) 60%, #0c1311);
-    padding: var(--c-nav-tab-pt) calc(var(--c-nav-tab-px) - var(--frame)) calc(var(--c-nav-tab-py) - var(--frame));
     clip-path: none;
-    border: solid transparent;
-    border-width: 0 var(--frame) var(--frame);
-    border-radius: 0 0 .45rem .45rem;
-    color: var(--chalk);
-    background:
-      linear-gradient(var(--slate), var(--slate)) padding-box,
-      linear-gradient(rgb(255 226 180 / .14), rgb(40 18 0 / .22)) border-box,
-      url("/resources/textures/wood-spine.webp") 0 0 / 3rem 12rem border-box;
-    box-shadow: 0 0 0 var(--cel-w) var(--cel-line), inset 0 0 0 1px rgb(0 0 0 / .45), 0 7px 10px -2px rgb(0 0 0 / .55);
+    background: none;
+    color: color-mix(in srgb, var(--c-paper) 45%, #050a08);
   }
-  & .nav-tab::before {
-    inset: 0 4px 40%;
-    clip-path: none;
-    background:
-      linear-gradient(transparent 55%, var(--slate)),
-      repeating-linear-gradient(114deg, color-mix(in srgb, var(--chalk) 78%, transparent) 0 2.5px, transparent 3px 6.5px);
-  }
+  & .nav-tab::before,
   & .nav-tab::after {
     content: "";
     position: absolute;
-    right: 14%;
-    bottom: .2rem;
-    left: 14%;
-    height: 2px;
-    border-radius: 2px;
+    z-index: -1;
+    inset: -4px -2px -4px;
+    clip-path: none;
     background: var(--chalk);
-    rotate: -1.2deg;
-    scale: 0 1;
-    transform-origin: 0 50%;
-    transition: scale var(--dur-panel) var(--ease-paper);
+    mask:
+      radial-gradient(48% 22% at 50% 70%, rgb(0 0 0 / .7) 50%, transparent) no-repeat,
+      var(--tex-rub) var(--take, 0%) 0 / 300% 100%;
   }
-  /* The underline is drawn on the tap, under the tab being opened. */
+  & .nav-tab::after { --take: var(--again); opacity: 0; transition: opacity var(--dur-panel) var(--ease-paper); }
   & nav:not(:has([data-route-pending])) .nav-tab-link[aria-current] .nav-tab::after,
-  & .nav-tab-link:has([data-route-pending]) .nav-tab::after { scale: 1; }
-  & .nav-tab[data-color="pink"] { --chalk: #f6bccb; }
-  & .nav-tab[data-color="yellow"] { --chalk: #fbf0b0; }
-  & .nav-tab[data-color="blue"] { --chalk: #b3daf3; }
-  & .nav-tab[data-color="green"] { --chalk: #bfe6b0; }
-  & .nav-tab[data-color="coral"] { --chalk: #fbc7a2; }
+  & .nav-tab-link:has([data-route-pending]) .nav-tab::after { opacity: 1; }
+  & .nav-tab[data-color="pink"] { --chalk: #f3b1c2; --again: 50%; }
+  & .nav-tab[data-color="yellow"] { --chalk: #f7eba0; --take: 50%; --again: 100%; }
+  & .nav-tab[data-color="blue"] { --chalk: #a8d4f0; --take: 100%; --again: 0%; }
+  & .nav-tab[data-color="green"] { --chalk: #b4dda5; --again: 100%; }
+  & .nav-tab[data-color="coral"] { --chalk: #f7bf9a; --take: 50%; --again: 0%; }
 
   @media (min-width: 768px) {
-    & .nav-tab {
-      --frame: 6px;
-      padding: var(--c-nav-tab-pt-md) calc(var(--c-nav-tab-px-md) - var(--frame)) calc(var(--c-nav-tab-py-md) - var(--frame));
-    }
-    & .nav-tab::after { bottom: .3rem; }
+    & .nav-tab::before, & .nav-tab::after { inset-inline: -5px; }
   }
 }
 

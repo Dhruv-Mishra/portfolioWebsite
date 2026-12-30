@@ -333,6 +333,7 @@ describe('look preferences', () => {
     expect(links).toEqual([
       { rel: 'preload', as: 'image', fetchPriority: 'high', href: '/resources/textures/surface-grain.webp' },
       { rel: 'preload', as: 'image', fetchPriority: 'high', type: 'image/avif', href: '/resources/textures/chalk-smudge-2.avif' },
+      { rel: 'preload', as: 'image', fetchPriority: 'high', type: 'image/avif', crossOrigin: 'anonymous', href: '/resources/textures/chalk-rub.avif' },
     ]);
   });
 

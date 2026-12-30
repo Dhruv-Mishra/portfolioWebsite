@@ -11,7 +11,7 @@ const MASK = 'chalk-rub.avif';
 const grain = 'surface-grain.webp';
 const board = [grain, 'chalk-smudge-2.avif', MASK];
 const FIRST_PAINT_TEXTURES = {
-  light: { canvas: ['canvas-weave.webp'], paper: [grain], graph: [] },
+  light: { canvas: ['canvas-weave.avif'], paper: [grain], graph: [] },
   dark: { green: board, black: board, slate: [] },
 } as const satisfies { light: Record<LookPrefs['surface'], readonly string[]>; dark: Record<LookPrefs['chalkboard'], readonly string[]> };
 

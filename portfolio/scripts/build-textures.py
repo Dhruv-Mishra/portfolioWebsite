@@ -415,15 +415,16 @@ def main():
         ("chalk-rub", lambda: white(half(chalk_rub())), 13_000, "alpha_quality"),
         ("coffee-ring-2", lambda: np.dstack([np.full((384, 384, 3), (0x7A, 0x4A, 0x1E), float), coffee_ring()]), 8_000, "alpha_quality"),
     ]
-    avif_overlays = {"chalk-smudge-2": 68, "coffee-ring-2": 68, "chalk-rub": 34}
+    # AVIF softens the weave slightly, so its contrast is lifted by the same amount first.
+    avif = {"chalk-smudge-2": (68, 1), "coffee-ring-2": (68, 1), "chalk-rub": (34, 1), "canvas-weave": (50, 1.06)}
     for name, make, budget, knob in jobs:
         if not only or name in only:
             arr = make()
             save(args.out / f"{name}.webp", arr, budget, knob)
-            if name in avif_overlays:
-                Image.fromarray(np.round(arr).clip(0, 255).astype(np.uint8), "RGBA").save(
-                    args.out / f"{name}.avif", "AVIF", quality=avif_overlays[name], speed=2,
-                )
+            if name in avif:
+                quality, contrast = avif[name]
+                pixels = np.round(128 + (arr - 128) * contrast if contrast != 1 else arr).clip(0, 255).astype(np.uint8)
+                Image.fromarray(pixels, "RGBA" if arr.ndim == 3 else "L").save(args.out / f"{name}.avif", "AVIF", quality=quality, speed=2)
     # The book spine shows only a sliver of these, so it gets small crops of its own.
     spines = (("canvas-spine", "canvas-weave", lambda w, h: ((w - 64) // 2, 0, (w + 64) // 2, h)), ("wood-spine", "wood-2", lambda w, h: (0, 0, 16, h)))
     for name, src, box in spines:

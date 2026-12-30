@@ -302,8 +302,8 @@ describe('look preferences', () => {
 
   it.each([
     ['a lite device', null, { prefPaper: 'on', chalkboard: 'green', surface: 'canvas', lite: '' }, []],
-    ['a light canvas', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' }, ['canvas-weave']],
-    ['light drawing paper', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'paper' }, ['surface-grain']],
+    ['a light canvas', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'canvas' }, ['canvas-weave.avif']],
+    ['light drawing paper', 'light', { prefPaper: 'on', chalkboard: 'green', surface: 'paper' }, ['surface-grain.webp']],
     ['the flat slate', 'dark', { prefPaper: 'on', chalkboard: 'slate', surface: 'canvas' }, []],
     ['paper grain off', 'light', { chalkboard: 'green', surface: 'canvas' }, []],
   ])('preloads only the textures the visible surface paints: %s', async (_case, theme, dataset, textures) => {
@@ -313,9 +313,9 @@ describe('look preferences', () => {
     const local = { getItem: (key: string) => (key === 'theme' ? theme : null) };
     new Function('e', 'document', 'localStorage', 'matchMedia', TEXTURE_PRELOAD_SNIPPET)({ dataset }, doc, local, () => ({ matches: true }));
 
-    expect(links.map((link) => link.href)).toEqual(textures.map((name) => `/resources/textures/${name}.webp`));
+    expect(links.map((link) => link.href)).toEqual(textures.map((name) => `/resources/textures/${name}`));
     expect(links.every((link) => link.rel === 'preload' && link.as === 'image' && link.fetchPriority === 'high')).toBe(true);
-    expect(links.every((link) => link.type === undefined)).toBe(true);
+    expect(links.every((link) => link.type === (link.href.endsWith('.avif') ? 'image/avif' : undefined))).toBe(true);
   });
 
   it('preloads the default board with AVIF type detection on first visit', async () => {

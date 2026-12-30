@@ -307,10 +307,7 @@ const SuggestionStrip = memo(function SuggestionStrip({ text, isAction, onSelect
       className={cn('chat-chip focus-ring', kind !== 'disco' && 'patch')}
       style={getChipStyle(index)}
     >
-      <span className="chat-chip-kind">
-        {isDisco ? <span aria-hidden="true">🪩</span> : isAction ? <Zap size={10} aria-hidden="true" /> : null}
-        {kind}
-      </span>
+      {isDisco ? <span aria-hidden="true">🪩</span> : isAction ? <Zap size={13} aria-hidden="true" /> : null}
       {text}
     </button>
   );
@@ -329,11 +326,8 @@ const MatrixEscapeChip = memo(function MatrixEscapeChip({ onSelect, skipEntrance
       className="chat-chip focus-ring"
       data-clickable
     >
-      <span className="chat-chip-kind">
-        <span aria-hidden="true">&gt;_</span>
-        matrix
-      </span>
-      <span className="tracking-wide">Enter the Matrix →</span>
+      <span aria-hidden="true">&gt;_</span>
+      Enter the Matrix
     </button>
   );
 });
@@ -746,7 +740,8 @@ interface ChatInputAreaProps {
   hasMessages: boolean;
   onClear: () => void;
   composerRef: React.RefObject<HTMLDivElement | null>;
-  enableQueryPrefill?: boolean;
+  /** The home desk: no page link to prefill from, and the model's name stays on the full chat page. */
+  compact?: boolean;
 }
 
 const subscribeToComposerHydration = () => () => { };
@@ -802,14 +797,14 @@ const ConfirmContent = memo(function ConfirmContent({
   );
 });
 
-const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessages, onClear, composerRef, enableQueryPrefill = true }: ChatInputAreaProps) {
+const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessages, onClear, composerRef, compact = false }: ChatInputAreaProps) {
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<ChatImageAttachment | null>(null);
   const queryPrefillAppliedRef = useRef(false);
 
   // External ?q=... links prefill the composer only (never auto-send) to prevent link-driven LLM credit burn.
   useEffect(() => {
-    if (!enableQueryPrefill || queryPrefillAppliedRef.current) return;
+    if (compact || queryPrefillAppliedRef.current) return;
     queryPrefillAppliedRef.current = true;
     const prefill = readChatQueryPrefill();
     if (!prefill) return;
@@ -817,7 +812,7 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
       setInput((current) => current || prefill);
     }, 0);
     return () => clearTimeout(timer);
-  }, [enableQueryPrefill]);
+  }, [compact]);
   const [attachmentStatus, setAttachmentStatus] = useState<string | null>(null);
   const [isCompressingImage, setIsCompressingImage] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -1034,7 +1029,7 @@ const ChatInputArea = memo(function ChatInputArea({ onSend, isLoading, hasMessag
     pendingHistoryCaretRequestRef.current = null;
   }, [historyCaretRequest]);
 
-  const showModel = modelPrefHydrated && model;
+  const showModel = !compact && modelPrefHydrated && model;
 
   return (
     <div ref={composerRef} data-chat-composer className="chat-composer">
@@ -1799,7 +1794,7 @@ export default function StickyNoteChat({ variant = 'page', title = 'Pass me a no
     && !!lastAssistantId
     && readyForAssistantId === lastAssistantId
     && (baseSuggestions.length > 0 || extraSuggestions.length > 0 || matrixEscaped);
-  const chipSlots = 4 - (matrixEscaped ? 1 : 0);
+  const chipSlots = (isHome ? 3 : 4) - (matrixEscaped ? 1 : 0);
   const shownBaseSuggestions = baseSuggestions.slice(0, chipSlots);
   const shownExtraSuggestions = extraSuggestions.slice(0, Math.max(0, chipSlots - baseSuggestions.length));
 
@@ -1842,11 +1837,13 @@ export default function StickyNoteChat({ variant = 'page', title = 'Pass me a no
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-            <HearDhruvButton
-              enabled={speakByDefault}
-              isSpeaking={isTtsSpeaking}
-              onToggle={handleToggleHearDhruv}
-            />
+            {hasMessages || speakByDefault ? (
+              <HearDhruvButton
+                enabled={speakByDefault}
+                isSpeaking={isTtsSpeaking}
+                onToggle={handleToggleHearDhruv}
+              />
+            ) : null}
             <Tooltip label="Open full chat">
               <Link
                 href="/chat"
@@ -1945,7 +1942,7 @@ export default function StickyNoteChat({ variant = 'page', title = 'Pass me a no
           hasMessages={hasMessages}
           onClear={handleClearDesk}
           composerRef={composerRef}
-          enableQueryPrefill={!isHome}
+          compact={isHome}
         />
       </div>
 

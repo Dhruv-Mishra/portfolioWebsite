@@ -608,17 +608,14 @@ html[data-disco="on"] [data-terminal-placeholder] {
   opacity: 0.55;
 }
 
-html[data-disco="on"] [data-social-sidebar]>* {
+html[data-disco="on"] [data-site-dock]>* {
   animation: disco-bob 1100ms ease-in-out infinite;
   animation-delay: var(--disco-motion-delay, 0ms);
   will-change: transform;
 }
 
-html[data-disco="on"] [data-social-sidebar]>*:nth-child(1) { --disco-motion-delay: 0ms; }
-html[data-disco="on"] [data-social-sidebar]>*:nth-child(2) { --disco-motion-delay: 110ms; }
-html[data-disco="on"] [data-social-sidebar]>*:nth-child(3) { --disco-motion-delay: 220ms; }
-html[data-disco="on"] [data-social-sidebar]>*:nth-child(4) { --disco-motion-delay: 330ms; }
-html[data-disco="on"] [data-social-sidebar]>*:nth-child(5) { --disco-motion-delay: 440ms; }
+html[data-disco="on"] [data-site-dock]>*:nth-child(2) { --disco-motion-delay: 110ms; }
+html[data-disco="on"] [data-site-dock]>*:nth-child(3) { --disco-motion-delay: 220ms; }
 
 html[data-disco="on"] .master-volume-slider::-webkit-slider-thumb,
 html[data-disco="on"] .master-volume-slider::-moz-range-thumb {
@@ -640,7 +637,7 @@ html[data-reduced-motion][data-disco="on"] :where(
   h1,
   h2,
   h3,
-  [data-social-sidebar] > *,
+  [data-site-dock] > *,
   [data-disco-motion],
   [data-disco-bounce]
 ) {

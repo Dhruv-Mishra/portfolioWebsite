@@ -96,7 +96,7 @@
 }
 .chat-shell[data-variant="home"] .chat-chip {
   min-height: 2.35rem;
-  padding: .3rem .65rem .375rem;
+  padding: .3rem .75rem;
   font-size: .85rem;
 }
 .chat-shell[data-variant="home"] .chat-chip[data-kind="action"] {
@@ -435,10 +435,10 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
   --chip-tilt: .6deg;
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  gap: .375rem;
   min-height: 2.75rem;
-  padding: .375rem .75rem .5rem;
+  padding: .375rem .75rem;
   border-radius: 2px;
   color: var(--note-ink);
   background-color: var(--sheet-physical);
@@ -452,18 +452,6 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
 }
 .chat-chip:nth-child(even) { --chip-tilt: -.8deg; }
 .chat-chip:active { scale: .96; }
-
-.chat-chip-kind {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-  margin-bottom: .125rem;
-  color: color-mix(in srgb, currentColor 74%, transparent);
-  font-size: .625rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
 
 /* An action is a kraft luggage tag with a punched, reinforced hole. */
 .chat-chip[data-kind="action"] {
@@ -497,7 +485,6 @@ html:not([data-reduced-motion]) .chat-alert { animation: chat-note-place 420ms v
   font-family: var(--font-code);
   box-shadow: var(--shadow-sticker), 0 0 14px rgb(16 185 129 / .4);
 }
-.chat-chip[data-kind="matrix"] .chat-chip-kind { letter-spacing: .2em; }
 
 @media (hover: hover) and (pointer: fine) {
   .chat-chip:hover { translate: 0 -2px; rotate: 0deg; }
@@ -683,7 +670,7 @@ html.dark .chat-pad .dark\:text-red-400 { color: color-mix(in srgb, var(--color-
   .chat-retry { min-height: 2rem; }
 
   .chat-chips { gap: .875rem .75rem; margin-top: 0; }
-  .chat-chip { padding: .5rem 1rem .625rem; font-size: 1rem; }
+  .chat-chip { padding: .5rem 1rem; font-size: 1rem; }
   .chat-chip[data-kind="action"] { padding-left: 1.75rem; }
 
   .chat-composer { padding: 0 1.5rem max(1.25rem, env(safe-area-inset-bottom, 0px)); }

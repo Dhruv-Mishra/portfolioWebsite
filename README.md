@@ -6,7 +6,7 @@ Built by **Dhruv Mishra** — software engineer at Microsoft working on AI agent
 
 **[Visit whoisdhruv.com](https://whoisdhruv.com)** · [Staging preview](https://staging.whoisdhruv.com) · [Resume (PDF)](https://whoisdhruv.com/resources/resume.pdf) · [LinkedIn](https://www.linkedin.com/in/dhruv-mishra-id/) · [App & operator guide](portfolio/README.md)
 
-[![Dhruv's Sketchbook home page in dark green chalkboard mode with terminal, voice trigger, featured project clipboard, and inline chat](docs/screenshots/home-dark-desktop.webp)](https://whoisdhruv.com)
+[![Dhruv's Sketchbook home page in dark green chalkboard mode with the terminal, Talk and Resume notes, and the featured project clipboard](docs/screenshots/home-dark-desktop.webp)](https://whoisdhruv.com)
 
 ---
 
@@ -17,7 +17,7 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 - **Talk out loud** — tap **Talk to AI Dhruv** for a live, interruptible Gemini voice call that can navigate pages, open projects, flip themes, fill forms, or run terminal commands while you talk (with a live **Agent Scratchpad** showing every tool call).
 - **Pass a note (or drop an image)** — chat inline on the home page or on `/chat` across **7 selectable models** (Groq, NVIDIA, and three self-hosted local models on a $0 Arm VM), or toggle **Hear Dhruv** for custom server-side Pocket TTS speech.
 - **Poke the terminal** — run `neofetch`, `arch`, `notes`, or `draw`, and see what turns up if you keep exploring.
-- **Draw on the desk** — switch on **Chalk / Pen Doodle Mode** from the right rail, or leave a hand-drawn mini-sketch taped to the public `/guestbook` wall.
+- **Draw on the desk** — switch on **Chalk / Pen Doodle Mode** from **More** in the corner dock, or leave a hand-drawn mini-sketch taped to the public `/guestbook` wall.
 - **Hunt the Sticker Drawer** — 11 stickers sit locked behind cryptic clues on `/stickers` (*"poking around pays off"*). Some commands and interactions stay undocumented on purpose.
 - **Read it like an agent** — every core page also ships raw Markdown (`/index.md`, `/about.md`, `/projects.md`, `/notes.md`, `/resume.md`) alongside `/llms.txt` and `/llms-full.txt`.
 
@@ -27,7 +27,7 @@ Most portfolios are static brochures. This one behaves like a desk you can poke 
 
 | Light Sketchbook Home | Projects Wall |
 |---|---|
-| ![Light canvas sketchbook home with the cartoon Who is Dhruv? title, terminal, and inline chat](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
+| ![Light canvas sketchbook home with the cartoon Who is Dhruv? title, terminal, and featured project clipboard](docs/screenshots/home-desktop.webp) | ![Torn cardboard project cards taped to the sketchbook wall](docs/screenshots/projects-desktop.webp) |
 | **About, Resume & Timeline** | **Engineering Lab Notes** |
 | ![Cork pin board with inked notes, a portrait, and Resume and contact cards](docs/screenshots/about-desktop.webp) | ![Engineering Notes on green chalkboard with taped lined cards](docs/screenshots/notes-desktop.webp) |
 | **Multimodal AI Chat** | **Public Guestbook** |

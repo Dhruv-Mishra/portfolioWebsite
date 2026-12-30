@@ -24,7 +24,7 @@ A readability and mobile pass over the whole site, compared with production `v0.
 - Experience is an S-curve on wide columns with small logo tiles, and a straight line on phones. Superseded: experience is now instant photos on a wire mesh, each with its dates and one-line result in view (one column on phones, three on wide screens); clicking one opens the full story.
 
 **Controls and reading**
-- Floating buttons are gone. Desktop has one right-hand rail, phones a corner dock that tucks away while scrolling down plus a drawer.
+- Floating buttons are gone. Desktop has one right-hand rail, phones a corner dock that tucks away while scrolling down plus a drawer. Superseded: every screen now has one dock with Talk, Theme and More; see [look and feel](look-and-feel.md#getting-around).
 - Settings > Reading font: Handwritten (default) or Clean (Atkinson Hyperlegible Next, only downloaded when chosen).
 - The voice call uses synthesized Web Audio cues, an SVG ink orb and a CSS veil, replacing three MP3s and a 188 KB GIF.
 - Accessibility: the hidden "Loading..." status clears, a single `html[data-reduced-motion]` contract drives reduced motion, and focus rings are consistent.

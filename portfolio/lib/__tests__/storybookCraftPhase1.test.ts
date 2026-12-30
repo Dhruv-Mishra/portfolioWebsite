@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Navigation from '@/components/Navigation';
 import { pageTurn } from '@/lib/pageTurn';
 import RouteLink from '@/components/RouteLink';
-import StickerGlanceBadge from '@/components/StickerGlanceBadge';
+import { READING_TOKENS } from '@/lib/designTokens';
 
 const mockState = vi.hoisted(() => ({
   pathname: '/',
   linkPending: false,
-  stickerProgress: { unlocked: 0, total: 14, hasUnseenSticker: false },
+  focusInChrome: false,
 }));
 
 vi.mock('next/link', () => ({
@@ -26,19 +26,19 @@ vi.mock('@/hooks/useRoutePrefetch', () => ({
   useRoutePrefetch: () => ({}),
 }));
 
-vi.mock('@/hooks/useStickers', () => ({
-  useStickerProgress: () => mockState.stickerProgress,
-}));
-
 vi.mock('@/lib/haptics', () => ({
   useAppHaptics: () => ({ navigate: vi.fn() }),
 }));
 
-vi.mock('@/components/ui/Tooltip', () => ({
-  Tooltip: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 const renderers: TestRenderer.ReactTestRenderer[] = [];
+
+class FakeScroller {
+  scrollTop = 0;
+  clientHeight = 800;
+  scrollHeight = 4000;
+  isConnected = true;
+  matches = () => true;
+}
 
 async function render(element: React.ReactElement) {
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -56,19 +56,22 @@ beforeEach(() => {
   vi.stubGlobal('React', React);
   mockState.pathname = '/';
   mockState.linkPending = false;
-  mockState.stickerProgress = { unlocked: 0, total: 14, hasUnseenSticker: false };
+  mockState.focusInChrome = false;
   const doc = Object.assign(new EventTarget(), {
-    documentElement: { dataset: {} as Record<string, string> },
+    querySelector: () => mockState.focusInChrome ? {} : null,
   });
   const win = Object.assign(new EventTarget(), {
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     requestAnimationFrame: (cb: FrameRequestCallback) => globalThis.setTimeout(() => cb(performance.now()), 16),
     cancelAnimationFrame: (id: number) => globalThis.clearTimeout(id),
-    matchMedia: (query: string) => ({ matches: query.includes('fine') }),
+    location: { get pathname() { return mockState.pathname; } },
   });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', win);
+  vi.stubGlobal('requestAnimationFrame', win.requestAnimationFrame);
+  vi.stubGlobal('cancelAnimationFrame', win.cancelAnimationFrame);
+  vi.stubGlobal('HTMLElement', FakeScroller);
 });
 
 afterEach(async () => {
@@ -124,30 +127,91 @@ describe('Navigation and route feedback', () => {
   });
 });
 
-describe('StickerGlanceBadge discovery gating and gentle tuck', () => {
-  it('stays hidden when unlocked is 0', async () => {
-    mockState.stickerProgress = { unlocked: 0, total: 14, hasUnseenSticker: false };
-    const view = await render(React.createElement(StickerGlanceBadge));
-    expect(view.toJSON()).toBeNull();
+describe('Tabs step aside while reading down a page', () => {
+  let page: FakeScroller;
+  beforeEach(() => { page = new FakeScroller(); });
+  const scrollTo = (top: number) => act(async () => {
+    page.scrollTop = top;
+    const event = new Event('scroll');
+    Object.defineProperty(event, 'target', { value: page });
+    document.dispatchEvent(event);
+    await vi.advanceTimersByTimeAsync(20);
   });
 
-  it('enters smoothly when unlocked > 0 and tucks via opacity/translateY instead of unmounting', async () => {
-    mockState.stickerProgress = { unlocked: 3, total: 14, hasUnseenSticker: true };
-    const view = await render(React.createElement(StickerGlanceBadge));
+  it('tucks on the way down and returns on scroll-up, at the end, and on a new page', async () => {
+    const view = await render(React.createElement(Navigation));
+    const tucked = () => view.root.findByType('nav').props['data-tucked'];
+
+    await scrollTo(READING_TOKENS.hideAfterPx - 10);
+    expect(tucked()).toBeUndefined();
+    await scrollTo(900);
+    expect(tucked()).toBe(true);
+    await scrollTo(860);
+    expect(tucked()).toBeUndefined();
+    await scrollTo(1400);
+    expect(tucked()).toBe(true);
+    await scrollTo(page.scrollHeight - page.clientHeight);
+    expect(tucked()).toBeUndefined();
+
+    await scrollTo(1200);
+    await scrollTo(1400);
+    expect(tucked()).toBe(true);
+    page.scrollHeight = page.scrollTop + page.clientHeight;
     await act(async () => {
+      window.dispatchEvent(new Event('resize'));
       await vi.advanceTimersByTimeAsync(20);
     });
-    const link = view.root.findByType('a');
-    expect(link.props.className).toContain('opacity-100');
-    expect(link.props.className).toContain('translate-y-0');
+    expect(tucked()).toBeUndefined();
+  });
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(6000);
-    });
-    const tuckedLink = view.root.findByType('a');
-    expect(tuckedLink.props.className).toContain('opacity-0');
-    expect(tuckedLink.props.className).toContain('-translate-y-2');
-    expect(tuckedLink.props['aria-hidden']).toBe(true);
-    expect(tuckedLink.props.tabIndex).toBe(-1);
+  it('starts every page with its tabs in view, whatever the last one was doing', async () => {
+    const view = await render(React.createElement(Navigation));
+    const tucked = () => view.root.findByType('nav').props['data-tucked'];
+    const open = async (pathname: string) => {
+      page.isConnected = false;
+      page = new FakeScroller();
+      mockState.pathname = pathname;
+      await act(async () => view.update(React.createElement(Navigation)));
+    };
+
+    await scrollTo(400);
+    await scrollTo(900);
+    expect(tucked()).toBe(true);
+    await open('/projects');
+    expect(tucked()).toBeUndefined();
+    await open('/');
+    expect(tucked()).toBeUndefined();
+
+    await scrollTo(400);
+    page.scrollTop = 900;
+    const late = new Event('scroll');
+    Object.defineProperty(late, 'target', { value: page });
+    document.dispatchEvent(late);
+    await open('/projects');
+    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    expect(tucked()).toBeUndefined();
+
+    // Back restores the scroll position in one jump, which is not reading.
+    await scrollTo(2000);
+    expect(tucked()).toBeUndefined();
+  });
+
+  it('stays put for keyboard users, and a tap on a tucked tab brings the tabs back instead of navigating', async () => {
+    const view = await render(React.createElement(Navigation));
+    const nav = () => view.root.findByType('nav').props;
+
+    mockState.focusInChrome = true;
+    await scrollTo(200);
+    await scrollTo(900);
+    expect(nav()['data-tucked']).toBeUndefined();
+
+    mockState.focusInChrome = false;
+    await scrollTo(1300);
+    expect(nav()['data-tucked']).toBe(true);
+    const tap = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    await act(async () => nav().onClickCapture(tap));
+    expect(tap.preventDefault).toHaveBeenCalled();
+    expect(nav()['data-tucked']).toBeUndefined();
+    expect(nav().onClickCapture).toBeUndefined();
   });
 });

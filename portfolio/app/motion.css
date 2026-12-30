@@ -11,7 +11,6 @@
 @layer utilities {
   .animate-page-sheet { --from: translateY(10px); animation: enter var(--dur-panel) var(--ease-paper) backwards; }
   .animate-island-reveal { --from-opacity: .6; animation: enter var(--dur-quick) var(--ease-paper) backwards; }
-  .animate-social-link { --from: translateX(28px); animation: enter var(--dur-enter) var(--ease-paper) backwards; }
   .animate-theme-icon { --from: rotate(90deg) scale(.5); animation: enter var(--dur-quick) var(--ease-lift) backwards; }
   .animate-banner-in { --from: translateY(8px); animation: enter var(--dur-panel) var(--ease-paper) backwards; }
   .animate-feedback-pop { --from: scale(.9); animation: enter var(--dur-panel) var(--ease-lift) backwards; }
@@ -88,6 +87,13 @@ dialog:modal [data-route-pending] { display: inline; margin-inline-start: .35em;
 .nav-tab-link:has([data-route-pending]) .nav-tab { transform: translateY(var(--tab-active)); scale: 1.1; }
 /* The tab being left goes back up at the same time. */
 nav:has([data-route-pending]) .nav-tab-link[aria-current]:not(:has([data-route-pending])) .nav-tab { transform: translateY(var(--tab-rest)); scale: 1; }
+
+/* Reading down a page lifts the tabs until only their hems show; the open page's hangs lower with its name still
+   readable, so it always says where you are. */
+.site-tabs { transition: transform var(--dur-panel) var(--ease-paper); }
+.site-tabs[data-tucked] { transform: translateY(calc(-100% + var(--hem, 2.5rem))); }
+.site-tabs[data-tucked] .nav-tab-link:not([aria-current]) .nav-tab { transform: translateY(calc(var(--tab-rest) - var(--hem-lift, .25rem))); }
+@media (min-width: 768px) { .site-tabs { --hem: 3.375rem; --hem-lift: 1rem; } }
 
 /* ── Answers to a hover or a press ─────────────────────────────────────────── */
 

@@ -78,7 +78,7 @@ function NavTab({
             href={item.href}
             onClick={onPress}
             {...prefetchProps}
-            className="nav-tab-link touch-manipulation rounded-b-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            className="nav-tab-link touch-manipulation rounded-b-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-focus)]"
             aria-current={active ? 'page' : undefined}
         >
             <div

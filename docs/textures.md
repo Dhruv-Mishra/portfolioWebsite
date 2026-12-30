@@ -15,6 +15,7 @@ The chalkboard and paper pages share one grain tile at different CSS scales. Its
 | `wood.webp` | 512×256 seamless colour oak with horizontal grain | Poly Haven [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | CC0 1.0 | 21314 | `normal` |
 | `canvas-spine.webp`, `wood-spine.webp` | 64×512 and 16×256 crops of the two above for the book spine, which only ever shows a sliver | as above | CC0 1.0 | 6508, 814 | `soft-light` / `normal` |
 | `chalk-grain.webp` | 256² seamless white RGBA chalk coverage (mean alpha ≈ 175) | Procedural (seed 10) | CC0 1.0 | 24674 | `mask-image` |
+| `chalk-rub.avif`, `.webp` | 324×116 white RGBA, three tabs rubbed in on a slant with rough ends and dust | Procedural (seed 41) | CC0 1.0 | 10320, 12456 | `mask-image` |
 | `coffee-ring-2.webp` | 384² RGBA coffee-cup ring stain (#7a4a1e, alpha ≤ 150) | Procedural (seed 30) | CC0 1.0 | 7478 | `normal` |
 | `torn-{soft,card,plain}-{1,2,3}.svg` | 240² torn cardboard card for soft, bold and no ink: shadow, ink line, pale torn core, face | Procedural (seeds 71–73) | CC0 1.0 | 2532–3391 each | `border-image` (slice 24, `stretch`) |
 

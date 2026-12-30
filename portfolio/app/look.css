@@ -9,6 +9,7 @@
   --tex-cork: url("/resources/textures/cork.webp");
   --tex-wood: url("/resources/textures/wood-2.webp");
   --tex-chalk: url("/resources/textures/chalk-grain-2.webp");
+  --tex-rub: image-set(url("/resources/textures/chalk-rub.avif") type("image/avif"), url("/resources/textures/chalk-rub.webp") type("image/webp"));
   --tex-coffee: image-set(url("/resources/textures/coffee-ring-2.avif") type("image/avif"), url("/resources/textures/coffee-ring-2.webp") type("image/webp"));
 
   --c-grid-opacity: 0.1;
@@ -371,6 +372,41 @@ html:not(.dark):not([data-reduced-motion]) .decor {
   inset: 0 calc(var(--cel-w) * 1.5) calc(var(--cel-w) * 1.5);
   background: linear-gradient(transparent calc(100% - .5rem), var(--cel-band) 0) var(--tab-paper);
   clip-path: polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%);
+}
+
+/* On the chalkboards each tab is rubbed in with the side of the chalk, on the slant the titles are hatched on: three takes
+   in one image, so neighbours differ. The soft patch in the mask is the chalk pressed harder where the word sits, and
+   keeps it readable if the image never comes. The current page is gone over a second time, with another take. */
+html[data-pref-paper="on"].dark:not([data-chalkboard="slate"]):not([data-paper-stock]):not([data-disco="on"]):not([data-lite]) {
+  & .nav-tab {
+    clip-path: none;
+    background: none;
+    color: color-mix(in srgb, var(--c-paper) 45%, #050a08);
+  }
+  & .nav-tab::before,
+  & .nav-tab::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -4px -2px -4px;
+    clip-path: none;
+    background: var(--chalk);
+    mask:
+      radial-gradient(48% 22% at 50% 70%, rgb(0 0 0 / .7) 50%, transparent) no-repeat,
+      var(--tex-rub) var(--take, 0%) 0 / 300% 100%;
+  }
+  & .nav-tab::after { --take: var(--again); opacity: 0; transition: opacity var(--dur-panel) var(--ease-paper); }
+  & nav:not(:has([data-route-pending])) .nav-tab-link[aria-current] .nav-tab::after,
+  & .nav-tab-link:has([data-route-pending]) .nav-tab::after { opacity: 1; }
+  & .nav-tab[data-color="pink"] { --chalk: #f3b1c2; --again: 50%; }
+  & .nav-tab[data-color="yellow"] { --chalk: #f7eba0; --take: 50%; --again: 100%; }
+  & .nav-tab[data-color="blue"] { --chalk: #a8d4f0; --take: 100%; --again: 0%; }
+  & .nav-tab[data-color="green"] { --chalk: #b4dda5; --again: 100%; }
+  & .nav-tab[data-color="coral"] { --chalk: #f7bf9a; --take: 50%; --again: 0%; }
+
+  @media (min-width: 768px) {
+    & .nav-tab::before, & .nav-tab::after { inset-inline: -5px; }
+  }
 }
 
 /* The terminal screen catches the room's light: a soft diagonal glare and a darker rim. */

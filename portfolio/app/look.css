@@ -4,7 +4,7 @@
 
 :root {
   --tex-grain: url("/resources/textures/surface-grain.webp");
-  --tex-canvas: url("/resources/textures/canvas-weave.webp");
+  --tex-canvas: image-set(url("/resources/textures/canvas-weave.avif") type("image/avif"), url("/resources/textures/canvas-weave.webp") type("image/webp"));
   --tex-smudge: image-set(url("/resources/textures/chalk-smudge-2.avif") type("image/avif"), url("/resources/textures/chalk-smudge-2.webp") type("image/webp"));
   --tex-cork: url("/resources/textures/cork.webp");
   --tex-wood: url("/resources/textures/wood-2.webp");

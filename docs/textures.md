@@ -9,7 +9,7 @@ The chalkboard and paper pages share one grain tile at different CSS scales. Its
 | File | What it is | Source | License | Bytes | Blend |
 | --- | --- | --- | --- | ---: | --- |
 | `surface-grain.webp` | 256² seamless gray-50 grain with faint horizontal fibres (std ≈ 8.6) | Procedural (seed 12) | CC0 1.0 | 7998 | `soft-light` / `hard-light` |
-| `canvas-weave.webp` | 512² seamless gray-50 linen/canvas weave, about 4 px thread pitch (std ≈ 16) | Poly Haven [rough_linen](https://polyhaven.com/a/rough_linen) | CC0 1.0 | 34500 | `soft-light` / `overlay` |
+| `canvas-weave.avif`, `.webp` | 512² seamless gray-50 linen/canvas weave, about 4 px thread pitch (std ≈ 16) | Poly Haven [rough_linen](https://polyhaven.com/a/rough_linen) | CC0 1.0 | 20627, 34500 | `soft-light` / `overlay` |
 | `chalk-smudge-2.webp` | 512² (drawn at 1024², shown at 1024px) seamless white RGBA eraser smears, dust haze, and ghost writing (alpha ≤ 40) | Procedural (seed 20) | CC0 1.0 | 20346 | `normal` |
 | `cork.webp` | 512² seamless colour cork board | ambientCG [Cork004](https://ambientcg.com/view?id=Cork004) | CC0 1.0 | 44436 | `normal` |
 | `wood.webp` | 512×256 seamless colour oak with horizontal grain | Poly Haven [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | CC0 1.0 | 21314 | `normal` |
@@ -19,4 +19,4 @@ The chalkboard and paper pages share one grain tile at different CSS scales. Its
 | `coffee-ring-2.webp` | 384² RGBA coffee-cup ring stain (#7a4a1e, alpha ≤ 150) | Procedural (seed 30) | CC0 1.0 | 7478 | `normal` |
 | `torn-{soft,card,plain}-{1,2,3}.svg` | 240² torn cardboard card for soft, bold and no ink: shadow, ink line, pale torn core, face | Procedural (seeds 71–73) | CC0 1.0 | 2532–3391 each | `border-image` (slice 24, `stretch`) |
 
-Regenerate the files from `portfolio/` with `python scripts/build-textures.py [--cache DIR] [--only NAMES]`. You can also set `TEXTURE_CACHE` to choose where downloaded sources are stored. The script needs numpy and Pillow with WebP support. The faint RGBA overlays use lossy alpha and the soft chalk smudge is stored at half size; both stay within 3/255 of the full-quality draw once composited. The grain and colour maps are already at WebP's floor for their quality, so AVIF or a lower quality would only add error.
+Regenerate the files from `portfolio/` with `python scripts/build-textures.py [--cache DIR] [--only NAMES]`. You can also set `TEXTURE_CACHE` to choose where downloaded sources are stored. The script needs numpy and Pillow with WebP support. The faint RGBA overlays use lossy alpha and the soft chalk smudge is stored at half size; both stay within 3/255 of the full-quality draw once composited. The weave is light mode's largest paint, so it also ships as AVIF, with its contrast lifted 6% first to make up for what AVIF smooths away. The grain and colour maps are already at WebP's floor for their quality, so AVIF or a lower quality would only add error.

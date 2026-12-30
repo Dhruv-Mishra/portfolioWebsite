@@ -85,7 +85,7 @@ describe('Navigation and route feedback', () => {
     mockState.pathname = '/projects/hybrid-search';
     const view = await render(React.createElement(Navigation));
     const links = view.root.findAllByType('a');
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(5);
 
     const projectsLink = links.find((node) => node.props.href === '/projects')!;
     const homeLink = links.find((node) => node.props.href === '/')!;
@@ -102,7 +102,8 @@ describe('Navigation and route feedback', () => {
   it.each([
     ['/projects', '/', 'back'],
     ['/projects', '/about', 'forward'],
-    ['/notes/zero-latency-rag', '/chat', 'back'],
+    ['/notes/zero-latency-rag', '/chat', 'forward'],
+    ['/about', '/notes', 'back'],
     ['/projects', '/projects/cropio', 'forward'],
     ['/projects/cropio', '/projects', 'back'],
   ])('turns the page from %s to %s: %s', (from, to, turn) => {

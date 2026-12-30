@@ -368,7 +368,7 @@
   html[data-paper-stock="sage"]:not([data-disco="on"]) { --c-grid-line: #6ea885; }
 
   /* Narrow-viewport safety net (≤480px): WCAG 1.4.10 reflow at 320 CSS px and high zoom.
-     Tightens nav tabs so the 4-tab row fits an iPhone SE and caps the hero so "Hello World!" never clips. */
+     Tightens nav tabs so the 5-tab row fits an iPhone SE and caps the hero so "Hello World!" never clips. */
   @media (max-width: 480px) {
 
     :root {

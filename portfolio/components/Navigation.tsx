@@ -16,11 +16,12 @@ interface NavItem {
 const LINKS: NavItem[] = [
     { name: 'Home', href: '/' },
     { name: 'Projects', href: '/projects' },
+    { name: 'Notes', href: '/notes' },
     { name: 'About', href: '/about' },
     { name: 'Chat', href: '/chat' },
 ];
 
-const COLOR_ORDER = ['pink', 'yellow', 'green', 'coral'] as const;
+const COLOR_ORDER = ['pink', 'yellow', 'blue', 'green', 'coral'] as const;
 const NAV_STYLE = {
     zIndex: Z_INDEX.nav,
     '--tab-rest': `${NAV_POSITIONS.default}px`,

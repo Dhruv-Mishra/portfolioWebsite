@@ -209,7 +209,7 @@ export default function FeaturedCarousel({ slides }: { slides: readonly Featured
               <div className="min-w-0">
                 <h3 className="font-hand text-[length:var(--t-h3)] leading-[var(--lh-snug)] text-[var(--c-heading)]">
                   <Link
-                    href={`/projects?project=${slide.slug}`}
+                    href={`/projects/${slide.slug}`}
                     prefetch={false}
                     draggable={false}
                     className="rounded-sm after:absolute after:inset-0 focus-ring"

@@ -53,9 +53,11 @@ const STRUCTURED_DATA_LD = JSON.stringify({
       "@type": "WebSite",
       "@id": `${SITE.url}/#website`,
       "url": SITE.url,
-      "name": "Dhruv Mishra Portfolio",
+      "name": SITE.name,
+      "alternateName": ["Dhruv Mishra Portfolio", SITE.title, "whoisdhruv.com"],
       "description": SITE_DESCRIPTION,
-      "publisher": { "@id": "https://whoisdhruv.com/#person" }
+      "inLanguage": "en",
+      "publisher": { "@id": `${SITE.url}/#person` }
     },
     {
       "@type": "Person",
@@ -90,8 +92,10 @@ export const viewport: Viewport = {
   themeColor: '#213a30',
 };
 
+const HOME_TITLE = "Dhruv Mishra | Software Engineer at Microsoft, AI Agents";
+
 export const metadata: Metadata = {
-  title: "Dhruv Mishra | Software Engineer, AI Agents",
+  title: HOME_TITLE,
   description: SITE_DESCRIPTION,
   keywords: ["Dhruv Mishra", "Software Engineer", "Microsoft", "AI Agents", "LLM Agents", "MCP", "Model Context Protocol", "Voice AI", "RAG", "Azure", "Backend Engineer", "Distributed Systems", "C#", "TypeScript", "Python", "Competitive Programming"],
   authors: [{ name: SITE.name, url: PERSONAL_LINKS.linkedin }],
@@ -109,20 +113,21 @@ export const metadata: Metadata = {
   },
   alternates: {
     canonical: '/',
+    types: { 'text/markdown': '/index.md' },
   },
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: SITE.url,
-    title: "Dhruv Mishra | Software Engineer, AI Agents",
+    title: HOME_TITLE,
     description: SITE_DESCRIPTION,
-    siteName: "Dhruv Mishra Portfolio",
+    siteName: SITE.name,
     // 1200x630 sketchbook card generated from /resources/aboutPhoto.webp.
     images: [OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: "Dhruv Mishra | Software Engineer, AI Agents",
+    title: HOME_TITLE,
     description: SITE_DESCRIPTION,
     images: [OG_IMAGE.url],
   },

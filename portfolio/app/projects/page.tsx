@@ -9,15 +9,15 @@ import { PROJECT_TOKENS } from '@/lib/designTokens';
 import { pageMetadata } from '@/lib/pageMetadata';
 import type { ProjectSlug } from '@/lib/projectCatalog';
 import { PROJECTS, getProjectThumbnail } from '@/lib/projects';
-import { buildProjectHref } from '@/lib/siteActionEvents';
 import Lettering from '@/components/ui/Lettering';
 import title from '@/components/ui/titles/projects.json';
 import '@/components/projects/projects.css';
 
 export const metadata = pageMetadata({
-  title: 'Projects | Dhruv Mishra',
-  description: 'Projects by Dhruv Mishra: Invoke (voice-controlled coding agents), Jarvis (a voice dispatch agent), this site\'s live voice agent, Port Solace (a co-op voxel game in the browser), Fluent UI Android, and concurrency research.',
+  title: 'Projects: AI Agents, Voice AI and Games | Dhruv Mishra',
+  description: 'Projects by Dhruv Mishra: voice-controlled coding agents, a voice dispatch agent, a co-op voxel game in the browser, an AI headshot cropper and concurrency research.',
   path: '/projects',
+  markdown: '/projects.md',
 });
 
 const ICONS: Record<ProjectSlug, LucideIcon> = {
@@ -98,7 +98,7 @@ export default function Projects() {
                   <div className="project-card-head">
                     <h2 id={`${id}-name`} className="project-card-name font-hand ink-heavy">
                       <a
-                        href={buildProjectHref(project.slug)}
+                        href={`/projects/${project.slug}`}
                         data-project-slug={project.slug}
                         aria-describedby={`${id}-desc`}
                         className="project-card-link"

@@ -12,6 +12,8 @@
   --tex-coffee: image-set(url("/resources/textures/coffee-ring-2.avif") type("image/avif"), url("/resources/textures/coffee-ring-2.webp") type("image/webp"));
 
   --c-grid-opacity: 0.1;
+  /* The page itself. Notes, menus and dialogs are paper lying on it and keep --c-paper. */
+  --c-page: var(--c-paper);
   /* Physical notes and sheets keep their paper colour on the dark boards; ink inside them stays dark. */
   --note-physical: var(--note-paper);
   --sheet-physical: var(--c-sheet);
@@ -47,6 +49,13 @@ html.dark:not([data-chalkboard="slate"]):not([data-paper-stock]) { --c-grid-opac
 
 /* Board and canvas colours apply to the default cream stock; the other stocks keep their own palettes. */
 html[data-surface="canvas"]:not(.dark):not([data-paper-stock]):not([data-disco="on"]) { --c-paper: #f6f1e6; }
+/* `overlay` fades out as the colour under it nears white, so on cream the weave all but disappears. Raw linen is dark
+   enough to show it; secondary ink darkens with it to stay readable. */
+html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-disco="on"]):not([data-lite]) {
+  --c-page: color-mix(in srgb, var(--c-paper) 80%, #20241c);
+  --c-ink-muted: color-mix(in srgb, var(--c-ink) 86%, var(--c-paper));
+}
+html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-paper-stock]):not([data-disco="on"]):not([data-lite]) { --c-page: #cbcdc2; }
 html.dark[data-chalkboard="black"]:not([data-paper-stock]):not([data-disco="on"]) {
   --c-paper: #1d2220;
   --c-grid-line: #dfe7e2;
@@ -61,7 +70,7 @@ html.dark[data-chalkboard="green"]:not([data-paper-stock]):not([data-disco="on"]
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-color: var(--c-paper);
+  background-color: var(--c-page);
   transition: background-color 500ms;
   contain: strict;
 }

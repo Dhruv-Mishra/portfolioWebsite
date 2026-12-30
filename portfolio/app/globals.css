@@ -423,7 +423,7 @@
 }
 
 body {
-  background-color: var(--c-paper);
+  background-color: var(--c-page);
   background-image: var(--paper-pattern);
   color: var(--c-ink);
   font-family: var(--font-hand), cursive;

@@ -124,7 +124,7 @@ export default function StickerDrawerPage() {
         </div>
 
         {/* ─── Progress caption ─── */}
-        <p className="mt-6 md:mt-8 text-center font-hand italic text-lg md:text-xl text-[var(--c-ink)] opacity-50">
+        <p className="mt-6 md:mt-8 text-center font-hand italic text-lg md:text-xl text-[var(--c-ink-muted)]">
           {caption}
         </p>
 
@@ -133,7 +133,7 @@ export default function StickerDrawerPage() {
           {hasSuperuser ? 'You earned the Superuser sticker. Sudo terminal access unlocked.' : ''}
         </div>
 
-        <p className="mt-7 text-center font-hand text-sm text-[var(--c-ink)]/55 md:text-base">
+        <p className="mt-7 text-center font-hand text-sm text-[var(--c-ink-muted)] md:text-base">
           Sticker notifications and earning live in{' '}
           <Link
             href="/settings"

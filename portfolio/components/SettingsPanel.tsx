@@ -241,7 +241,7 @@ function SettingVolumeSlider({
         <span className="block text-base leading-tight text-[var(--c-heading)] md:text-lg">
           {label}
         </span>
-        <span className="mt-0.5 block text-sm leading-snug text-[var(--c-ink)]/55">
+        <span className="mt-0.5 block text-sm leading-snug text-[var(--c-ink-muted)]">
           {percent}%
         </span>
       </label>
@@ -282,7 +282,7 @@ function SettingToggle({
           {label}
         </span>
         {detail ? (
-          <span className="mt-0.5 block text-sm leading-snug text-[var(--c-ink)]/55">
+          <span className="mt-0.5 block text-sm leading-snug text-[var(--c-ink-muted)]">
             {detail}
           </span>
         ) : null}
@@ -326,7 +326,7 @@ function BuildChannelStatus({
   destinationUrl: string | null;
 }) {
   if (!info) {
-    return <p className="flex min-h-11 items-center font-hand text-base text-[var(--c-ink)]/55">Checking build...</p>;
+    return <p className="flex min-h-11 items-center font-hand text-base text-[var(--c-ink-muted)]">Checking build...</p>;
   }
 
   const label = {
@@ -402,7 +402,7 @@ function PaperStockPicker({
               <span className="block text-sm font-bold text-[var(--c-heading)] md:text-base">
                 {swatch.label}
               </span>
-              <span className="block text-xs text-[var(--c-ink)]/60">
+              <span className="block text-xs text-[var(--c-ink-muted)]">
                 {swatch.caption}
               </span>
             </span>
@@ -557,9 +557,9 @@ export default function SettingsPanel({ title }: { title: ReactNode }) {
             <Brush size={21} aria-hidden className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-xl font-bold md:text-2xl">Customization</span>
-              <span className="block text-sm text-[var(--c-ink)]/55 md:text-base">Paper, textures, doodles and motion</span>
+              <span className="block text-sm text-[var(--c-ink-muted)] md:text-base">Paper, textures, doodles and motion</span>
             </span>
-            <ChevronDown size={22} aria-hidden className="shrink-0 text-[var(--c-ink)]/60 transition-transform duration-200 group-open/custom:rotate-180" />
+            <ChevronDown size={22} aria-hidden className="shrink-0 text-[var(--c-ink-muted)] transition-transform duration-200 group-open/custom:rotate-180" />
           </summary>
 
           <CustomizationPart title="Paper">
@@ -598,7 +598,7 @@ export default function SettingsPanel({ title }: { title: ReactNode }) {
               options={MOTION_OPTIONS}
               onChange={(motionPreference) => setPref('motionPreference', motionPreference)}
             />
-            <p className="font-hand text-sm text-[var(--c-ink)]/55">
+            <p className="font-hand text-sm text-[var(--c-ink-muted)]">
               Always animate overrides your device&apos;s reduced-motion preference.
             </p>
           </CustomizationPart>
@@ -619,7 +619,7 @@ export default function SettingsPanel({ title }: { title: ReactNode }) {
             options={READING_FONT_OPTIONS}
             onChange={(readingFont) => setPref('readingFont', readingFont)}
           />
-          <p className="font-hand text-sm text-[var(--c-ink)]/55">
+          <p className="font-hand text-sm text-[var(--c-ink-muted)]">
             For paragraphs. Headings and notes stay handwritten.
           </p>
         </SettingsGroup>
@@ -725,7 +725,7 @@ export default function SettingsPanel({ title }: { title: ReactNode }) {
             options={VOICE_OPTIONS}
             onChange={setVoiceBackend}
           />
-          <p className="font-hand text-sm text-[var(--c-ink)]/55">
+          <p className="font-hand text-sm text-[var(--c-ink-muted)]">
             Whisper downloads about 60-170 MB on first use, depending on your browser.
           </p>
         </SettingsGroup>

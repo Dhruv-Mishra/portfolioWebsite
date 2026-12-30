@@ -14,7 +14,6 @@ import { useAppHaptics } from '@/lib/haptics';
 import { canWarmRoutes } from '@/lib/networkHints';
 import { onSocialPress, SOCIALS } from '@/lib/socialLinks';
 import { commitUserMasterVolume, soundManager } from '@/lib/soundManager';
-import { cn } from '@/lib/utils';
 import './site-dock.css';
 
 const ITEM = 'dock-item press wiggle touch-manipulation focus-ring';
@@ -115,7 +114,7 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
                 externalLink();
                 onSocialPress(social);
               }}
-              className={cn('more-link press wiggle touch-manipulation focus-ring', social.color)}
+              className="more-link press wiggle touch-manipulation focus-ring"
             >
               <social.icon size={22} strokeWidth={2} aria-hidden="true" />
               {social.name}

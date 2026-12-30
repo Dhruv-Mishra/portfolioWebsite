@@ -38,7 +38,7 @@ interface Sprite {
 const SPRITES: readonly Sprite[] = [
     {
         id: 'cloud', theme: 'any', tier: 'some', mobile: true,
-        place: { '--t': '1.5rem', '--l': '8.5rem', '--w': '92px', '--rot': '-3deg', '--mt': '6.5rem', '--ml': '0.25rem', '--mw': '54px', color: 'var(--d-slate)' },
+        place: { '--t': '1.5rem', '--l': '4.5rem', '--w': '92px', '--rot': '-3deg', '--mt': '6.5rem', '--ml': '0.25rem', '--mw': '54px', color: 'var(--d-slate)' },
         art: <svg viewBox="-2 -3 68 41" {...LINE}><path d="M14 34h36a10 10 0 0 0 1.5-19.9A14 14 0 0 0 24.6 9.6 11 11 0 0 0 7.2 19.4 7.5 7.5 0 0 0 14 34z" /></svg>,
     },
     {

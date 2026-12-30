@@ -36,6 +36,7 @@ class FakeScroller {
   scrollTop = 0;
   clientHeight = 800;
   scrollHeight = 4000;
+  isConnected = true;
   matches = () => true;
 }
 
@@ -127,7 +128,8 @@ describe('Navigation and route feedback', () => {
 });
 
 describe('Tabs step aside while reading down a page', () => {
-  const page = new FakeScroller();
+  let page: FakeScroller;
+  beforeEach(() => { page = new FakeScroller(); });
   const scrollTo = (top: number) => act(async () => {
     page.scrollTop = top;
     const event = new Event('scroll');
@@ -154,8 +156,43 @@ describe('Tabs step aside while reading down a page', () => {
     await scrollTo(1200);
     await scrollTo(1400);
     expect(tucked()).toBe(true);
-    mockState.pathname = '/projects';
-    await act(async () => view.update(React.createElement(Navigation)));
+    page.scrollHeight = page.scrollTop + page.clientHeight;
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(tucked()).toBeUndefined();
+  });
+
+  it('starts every page with its tabs in view, whatever the last one was doing', async () => {
+    const view = await render(React.createElement(Navigation));
+    const tucked = () => view.root.findByType('nav').props['data-tucked'];
+    const open = async (pathname: string) => {
+      page.isConnected = false;
+      page = new FakeScroller();
+      mockState.pathname = pathname;
+      await act(async () => view.update(React.createElement(Navigation)));
+    };
+
+    await scrollTo(400);
+    await scrollTo(900);
+    expect(tucked()).toBe(true);
+    await open('/projects');
+    expect(tucked()).toBeUndefined();
+    await open('/');
+    expect(tucked()).toBeUndefined();
+
+    await scrollTo(400);
+    page.scrollTop = 900;
+    const late = new Event('scroll');
+    Object.defineProperty(late, 'target', { value: page });
+    document.dispatchEvent(late);
+    await open('/projects');
+    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    expect(tucked()).toBeUndefined();
+
+    // Back restores the scroll position in one jump, which is not reading.
+    await scrollTo(2000);
     expect(tucked()).toBeUndefined();
   });
 

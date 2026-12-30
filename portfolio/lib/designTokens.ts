@@ -211,16 +211,6 @@ export const FEEDBACK_COLORS = {
   other: { bg: PAPER_PALETTE.green, text: 'text-green-900', border: 'border-green-300' },
 } as const;
 
-/** Hover colors for the links in the dock's More card */
-export const SOCIAL_COLORS = {
-  github: 'hover:text-gray-800',
-  linkedin: 'hover:text-blue-700',
-  codeforces: 'hover:text-yellow-600',
-  cpHistory: 'hover:text-amber-500',
-  email: 'hover:text-red-600',
-  resume: 'hover:text-emerald-700',
-} as const;
-
 /**
  * Z-Index Layer Stack — single source of truth for all global z-index values.
  *

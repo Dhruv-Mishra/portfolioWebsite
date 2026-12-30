@@ -112,7 +112,7 @@ export default function SiteDock({ onFeedbackClick }: { onFeedbackClick: () => v
         data-site-dock
         data-mobile-social-frame
         data-tucked={tucked && !open}
-        className="site-dock fixed bottom-[var(--c-dock-bottom)] right-[var(--c-dock-right)] flex -rotate-[1.5deg] items-center gap-1 rounded-full border-2 border-dashed border-[var(--c-grid)]/60 bg-[var(--c-paper)] p-1 shadow-sticker md:hidden"
+        className="site-dock patch fixed bottom-[var(--c-dock-bottom)] right-[var(--c-dock-right)] flex -rotate-[1.5deg] items-center gap-1 rounded-full border-2 border-dashed border-[var(--c-grid)]/60 bg-[var(--c-paper)] p-1 shadow-sticker md:hidden"
         style={DOCK_STYLE}
       >
         <GlobalVoiceFab

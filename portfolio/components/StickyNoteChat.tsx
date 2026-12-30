@@ -304,7 +304,7 @@ const SuggestionStrip = memo(function SuggestionStrip({ text, isAction, onSelect
       data-kind={kind}
       data-enter={skipEntrance ? undefined : ''}
       data-disco-motion={isDisco ? 'wiggle' : 'bob'}
-      className={cn('chat-chip focus-ring', kind !== 'disco' && 'paper-texture')}
+      className={cn('chat-chip focus-ring', kind !== 'disco' && 'patch')}
       style={getChipStyle(index)}
     >
       <span className="chat-chip-kind">

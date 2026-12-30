@@ -1,8 +1,9 @@
 # Look and feel
 
-A cartoon sketchbook. Two rules decide how anything new should look:
+A cartoon sketchbook. Three rules decide how anything new should look:
 
 - **The page is painted, the props are inked.** Page surfaces (canvas, chalkboard, cork, wood) are soft textures, like the background plate of a cartoon. Everything on them (notes, cards, tabs, pins, tape) is cel shaded: one outline, flat colour, one hard-edged shade, one hard cast shadow, lit from the top left. The default ink is soft: a thin pencil-brown line over a real, blurred shadow. No masks or blend modes on props.
+- **On canvas, what you press is felt and what you read is paper.** The default light page is linen, so tabs, buttons and chips are wool felt sewn on with a running stitch (`.patch` and `.nav-tab` in `app/look.css`), titles are worked in wool, doodles are backstitched and earned stickers are sewn badges. Notes, cards and sheets stay paper. It is all CSS on the same markup and turns on with the weave, so Save-Data, disco, the other light pages and dark keep taped paper and ink. A new small control gets the `patch` class.
 - **Motion answers someone.** The home title drops in once, and a page's own entrance plays only when the visit starts there. Everything else moves because somebody tapped it.
 
 ## Tokens
@@ -58,6 +59,6 @@ Paper grain, tape, sketch outlines and motion are toggles. The theme defaults to
 
 ## Assets
 
-- **Titles:** every page title is lettered like the home one: hatched chalk on the board, pen and marker on paper, in the same three colours. `scripts/build-lettering.py` redraws Titan One (SIL Open Font License) with a slightly unsteady hand into one file per page in `components/ui/titles`, and spaces letters by measuring their outlines so neighbours just overlap. `components/ui/Lettering.tsx` and `lettering.css` render them. To change a title, edit `TITLES` in the script and run it. No display font is downloaded.
+- **Titles:** every page title is lettered like the home one: hatched chalk on the board, wool with a rope-stitched edge on canvas, pen and marker on paper, in the same three colours. `scripts/build-lettering.py` redraws Titan One (SIL Open Font License) with a slightly unsteady hand into one file per page in `components/ui/titles`, and spaces letters by measuring their outlines so neighbours just overlap. `components/ui/Lettering.tsx` and `lettering.css` render them. To change a title, edit `TITLES` in the script and run it. No display font is downloaded.
 - **Project cards:** `torn-soft-*`, `torn-card-*` (bold) and `torn-plain-*` (off) are whole cards drawn as nine-slice `border-image` files, one set per ink strength, so a card costs one small image and no mask. Only the set in use is downloaded.
 - **Textures:** see [textures](textures.md). A texture downloads only once a rule that uses it matches.

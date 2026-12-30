@@ -249,7 +249,7 @@ function StickerCardImpl({ sticker, unlocked, index }: StickerCardProps) {
       <div
         className={cn(
           'mt-2 mb-2 transition-[filter,opacity] duration-300',
-          !unlocked && 'grayscale opacity-35',
+          unlocked ? 'sticker-badge relative' : 'grayscale opacity-35',
         )}
       >
         <StickerSvg id={sticker.id as StickerId} size={STICKER_TOKENS.size.card} />

@@ -28,13 +28,13 @@ const TONES: Record<NoteTone, { paper: string; icon: string; label: string }> = 
   },
 };
 
-/** The taped sticky-note face shared by note buttons and note links; the parent owns semantics and the `group`. */
+/** The small taped or sewn face shared by note buttons and note links; the parent owns semantics and the `group`. */
 export function NoteFace({ icon: Icon, iconClassName = 'size-5', label, tone, className }: { icon: ComponentType<SVGProps<SVGSVGElement>>; iconClassName?: string; label: string; tone: NoteTone; className?: string }) {
   const t = TONES[tone];
   return (
     <span
       className={cn(
-        'paper-texture relative flex min-h-11 items-center gap-2.5 px-4 py-2.5 shadow-sticker md:px-5 md:py-3 transition-transform duration-300 ease-paper md:group-hover:rotate-0',
+        'patch relative flex min-h-11 items-center gap-2.5 px-4 py-2.5 shadow-sticker md:px-5 md:py-3 transition-transform duration-300 ease-paper md:group-hover:rotate-0',
         t.paper,
         className,
       )}

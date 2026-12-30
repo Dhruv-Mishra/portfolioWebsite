@@ -25,6 +25,16 @@
   animation: enter var(--dur-panel) var(--ease-lift) var(--card-entrance-delay, 0s) backwards;
 }
 
+/* On canvas an earned sticker is a sewn badge: thread wound round its rim. */
+html[data-pref-paper="on"][data-surface="canvas"]:not(.dark):not([data-disco="on"]):not([data-lite]) .sticker-badge::after {
+  content: "";
+  position: absolute;
+  inset: 2.5%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 255 255 / .5) 0 2.5deg, rgb(20 12 4 / .28) 0 5deg);
+  mask: radial-gradient(closest-side, transparent 85%, #000 86%);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .sticker-card--unlocked { transition: transform var(--dur-quick) var(--ease-lift); }
   .sticker-card--unlocked:hover { transform: translateY(-4px) scale(1.045); }
